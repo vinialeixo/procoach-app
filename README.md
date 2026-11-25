@@ -18,7 +18,7 @@ Plataforma para **coaches** de treinamento e nutrição gerenciarem **atletas**,
 
 ## Stack Tecnológica
 
-- **Backend:** Java 17, Spring Boot 4.1.2, Spring Modulith 2.1.2, Spring Data JPA, Flyway (19 migrações `V100`–`V806`), Spring Security + OAuth2 Resource Server (JWT HMAC SHA-256), PostgreSQL 16 (`pgvector/pgvector:pg16` no `docker-compose.yml`) / H2 (perfil `h2`), Spring Mail, AMQP (RabbitMQ starter), SpringDoc OpenAPI (`/swagger-ui.html`), Testcontainers.
+- **Backend:** Java 17, Spring Boot 4.1.2, Spring Modulith 2.1.2, Spring Data JPA, Flyway (19 migrações `V100`–`V806`), Spring Security + OAuth2 Resource Server (JWT HMAC SHA-256), PostgreSQL 16 (`pgvector/pgvector:pg16` no `compose.yaml`) / H2 (perfil `h2`), Spring Mail, AMQP (RabbitMQ starter), SpringDoc OpenAPI (`/swagger-ui.html`), Testcontainers.
 - **Frontend:** React 19, TypeScript 5.9, Vite 8, React Router 7, TanStack Query 5, Axios, React Hook Form + Zod, Recharts, `qrcode`, Vitest + Testing Library, Playwright, ESLint.
 
 ---
@@ -201,16 +201,18 @@ Serviços disponíveis:
 ### 1. Banco de Dados e Backend
 
 ```bash
-# Subir PostgreSQL com pgvector (opcional se usar perfil H2)
-cd backend
+# Na raiz do repo: sobe o PostgreSQL 16 com pgvector
 docker compose up -d
 
-# Rodar API (porta 8080)
+# Em backend/: sobe a API (Postgres local, migrations Flyway no startup)
+cd backend
 ./mvnw spring-boot:run
 ```
 
-> Para rodar sem Docker/Postgres usando banco em memória H2: `./mvnw spring-boot:run -Dspring-boot.run.profiles=h2`.  
+> H2 é usado **apenas em testes de integração** (`./mvnw test -Dspring.profiles.active=h2`),
+> não para rodar a aplicação. A API local sempre usa o Postgres do compose.
 > Documentação OpenAPI/Swagger disponível em `http://localhost:8080/swagger-ui.html`.
+> Para subir API + banco em containers: `docker compose --profile app up -d --build`.
 
 ### 2. Frontend
 

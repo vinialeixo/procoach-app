@@ -1,28 +1,35 @@
 # syntax=docker/dockerfile:1
 
-FROM eclipse-temurin:17-jdk-alpine AS builder
-WORKDIR /app
+# ---- build ---------------------------------------------------------------
+FROM eclipse-temurin:21-jdk AS build
+WORKDIR /workspace
 
+# Camada de dependências: só é refeita quando pom.xml/mvnw mudam.
+COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
-COPY .mvn .mvn
-RUN chmod +x mvnw && ./mvnw -B dependency:go-offline
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && chmod +x mvnw \
+    && sed -i 's/\r$//' mvnw
 
-COPY src src
-RUN ./mvnw -B package -DskipTests
+COPY src ./src
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp -DskipTests package
 
-FROM eclipse-temurin:17-jre-alpine AS runtime
+# ---- runtime -------------------------------------------------------------
+FROM eclipse-temurin:21-jre
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system app \
+    && useradd --system --gid app --create-home app
+
 WORKDIR /app
+COPY --from=build --chown=app:app /workspace/target/*.jar app.jar
 
-RUN addgroup -S procoach && adduser -S procoach -G procoach
-
-COPY --from=builder /app/target/*.jar app.jar
-RUN chown procoach:procoach app.jar
-
-USER procoach
-
+# Config vem 100% por variáveis de ambiente (12-factor):
+# DB_URL, DB_USER, DB_PASSWORD, PROCOACH_JWT_SECRET, PORT.
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
 EXPOSE 8080
-
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD wget -q -O /dev/null http://127.0.0.1:8080/actuator/health || exit 1
-
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+USER app
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]

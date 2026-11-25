@@ -1,8 +1,14 @@
 target/
-.idea/
-*.iml
 reports/
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+*.log
 .env
 .env.*
 !.env.example
 .DS_Store
+Dockerfile
+.dockerignore

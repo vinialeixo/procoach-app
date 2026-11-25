@@ -1,0 +1,7 @@
+# Segredos locais — nunca commitar.
+.env
+.env.*
+!.env.example
+
+# Worktrees locais do OpenCode/git
+.worktrees/
