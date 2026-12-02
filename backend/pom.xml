@@ -35,10 +35,12 @@
 		<spring-modulith.version>2.2.0</spring-modulith.version>
 	</properties>
 	<dependencies>
+		<!-- H2 é exclusivamente ferramenta de teste de integração (perfil h2).
+		     A aplicação local roda com Postgres (docker compose). -->
 		<dependency>
 			<groupId>com.h2database</groupId>
 			<artifactId>h2</artifactId>
-			<scope>runtime</scope>
+			<scope>test</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.modulith</groupId>
@@ -48,10 +50,6 @@
 			<groupId>org.springframework.modulith</groupId>
 			<artifactId>spring-modulith-starter-test</artifactId>
 			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-h2console</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -181,6 +179,12 @@
 							<artifactId>lombok</artifactId>
 						</exclude>
 					</excludes>
+					<!-- `./mvnw spring-boot:run` sobe com o profile local (segredo JWT de
+					     desenvolvimento). O jar empacotado (inclusive em container) NÃO ativa
+					     esse profile: em ambiente dev o segredo vem de PROCOACH_JWT_SECRET. -->
+					<profiles>
+						<profile>local</profile>
+					</profiles>
 				</configuration>
 			</plugin>
 			<plugin>

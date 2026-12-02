@@ -1,0 +1,51 @@
+name: procoach
+
+# Uso local:
+#   docker compose up -d                 # só Postgres (dev com `./mvnw spring-boot:run`)
+#   docker compose --profile app up -d --build   # backend + Postgres em containers
+# Variáveis opcionais: copie .env.example para .env.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${DB_USER:-procoach}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-procoach}
+      POSTGRES_DB: ${DB_NAME:-procoach}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - procoach-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-procoach} -d ${DB_NAME:-procoach}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    profiles: ["app"]
+    build:
+      context: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-procoach}
+      DB_USER: ${DB_USER:-procoach}
+      DB_PASSWORD: ${DB_PASSWORD:-procoach}
+      PROCOACH_JWT_SECRET: ${PROCOACH_JWT_SECRET:-procoach-dev-jwt-secret-01234567}
+      PORT: 8080
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+volumes:
+  procoach-pgdata:
+    name: procoach-pgdata

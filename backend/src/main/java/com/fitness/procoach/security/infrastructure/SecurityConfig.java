@@ -61,7 +61,9 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/api/v1/auth/invites/*").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/v1/auth/invites/*/accept").permitAll()
 						.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+						// Sondas de liveness/readiness do Actuator (container/PaaS). Apenas
+						// leitura; o restante do Actuator continua autenticado.
+						.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(oauth2 -> oauth2
 						.jwt(jwt -> jwt.decoder(accessTokenDecoder(jwtSecretKey))

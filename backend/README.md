@@ -124,69 +124,70 @@ Mobile app (API reuse), advanced analytics/reports, expansion to other sports/ni
 
 ### Rodando o backend localmente (Windows / PowerShell)
 
-O profile correto para dev local é o **`postgres`** — ele aponta para o Postgres
-real do `docker-compose.yml` e aplica as migrations Flyway (que são Postgres-only:
-`TIMESTAMPTZ` etc.).
+O banco da aplicação é **Postgres em todos os ambientes**; H2 existe apenas para teste
+de integração (perfil `h2`, ver seção Testing). O fluxo local não exige flags:
 
 ```powershell
-# 1. Infra local (Postgres 16 + pgvector, porta 5432)
+# 1. Na raiz do repo: Postgres 16 + pgvector
 docker compose up -d
 
-# 2. Backend com o profile certo
-./mvnw spring-boot:run "-Dspring-boot.run.profiles=postgres"
+# 2. Em backend/: sobe a API
+./mvnw spring-boot:run
 ```
 
-Swagger: http://localhost:8080/swagger-ui.html • API docs: /v3/api-docs
+Como funciona:
 
-Alternativa sem flag toda vez: defina a variável de ambiente
-`SPRING_PROFILES_ACTIVE=postgres`.
+- `application.properties` aponta por default para `jdbc:postgresql://localhost:5432/procoach`
+  (sobrescreva com `DB_URL`/`DB_USER`/`DB_PASSWORD`).
+- O `spring-boot-maven-plugin` ativa o profile `local` automaticamente; ele contém
+  **somente** o segredo JWT de desenvolvimento.
+- O Flyway roda as migrations no startup; não é preciso `./mvnw flyway:migrate`.
+- Swagger: http://localhost:8080/swagger-ui.html | API docs: `/v3/api-docs`
+- Health: http://localhost:8080/actuator/health/readiness
+
+Tudo em containers (API + Postgres):
+
+```powershell
+docker compose --profile app up -d --build
+```
 
 ### Rodando no IntelliJ IDEA
 
-1. Suba o Docker primeiro (uma vez por sessão): abra o `docker-compose.yml` na IDE
-   e clique no ícone ▶ na gutter (Ultimate), ou `docker compose up -d` no terminal.
-2. `Run` → `Edit Configurations…` → `+` → **Spring Boot**:
+1. Suba o Postgres: `docker compose up -d` na raiz do repo.
+2. `Run` > `Edit Configurations...` > `+` > **Spring Boot**:
    - **Main class:** `com.fitness.procoach.ProcoachApplication`
-   - **Active profiles:** `postgres` (equivalente ao `-Dspring-boot.run.profiles=postgres`)
-   - **JRE:** 21 · **Working directory:** `backend/`
-3. Run ▶ — mesmo aviso de antes: sem o profile ativo na config, o erro de
-   `TIMESTAMPTZ` reaparece.
+   - **Active profiles:** `local`
+   - **JRE:** 21, **Working directory:** `backend/`
+3. Run.
 
-> ⚠️ **Não rode `./mvnw spring-boot:run` sem profile.** Sem profile ativo o Spring
-> usa um H2 em memória e o Flyway quebra com `Unknown data type: "TIMESTAMPTZ"`,
-> pois as migrations são PostgreSQL-only por design.
-> O profile `local` (também H2) não roda as migrations (`flyway.enabled=false`) e
-> serve apenas para experimentos rápidos, não para o fluxo normal de desenvolvimento.
+> Importante: em ambiente dev (jar/container) o profile `local` **não** é ativado.
+> Lá `PROCOACH_JWT_SECRET` é obrigatório; sem ele a aplicação falha no startup.
 
 ```bash
 # 1. Clone the repository
 git clone https://github.com/<org>/procoach.git
 cd procoach
 
-# 2. Start infrastructure (PostgreSQL + pgvector, broker, object storage)
+# 2. Start infrastructure (PostgreSQL + pgvector)
 docker compose up -d
 
-# 3. Run database migrations
-./mvnw flyway:migrate
+# 3. Start the transactional core (na pasta backend/)
+./mvnw spring-boot:run
 
-# 4. Start the transactional core
-./mvnw spring-boot:run -Dspring-boot.run.profiles=postgres
-
-# 5. (MVP2) Start the RAG service
+# 4. (MVP2) Start the RAG service
 cd rag-service
 pip install -r requirements.txt
 python -m app.main
 ```
 
-Environment variables (example):
+Environment variables (example, ambiente dev):
 
 ```env
-DB_URL=jdbc:postgresql://localhost:5432/team_kel_souza
-DB_USER=postgres
+DB_URL=jdbc:postgresql://<host>:5432/procoach
+DB_USER=procoach
 DB_PASSWORD=changeme
-S3_ENDPOINT=http://localhost:9000
-BROKER_URL=amqp://localhost:5672
-RAG_GRPC_ENDPOINT=localhost:50051
+PROCOACH_JWT_SECRET=<segredo-forte-com-32-bytes-ou-mais>
+PORT=8080
 ```
 
 ---
@@ -200,10 +201,15 @@ RAG_GRPC_ENDPOINT=localhost:50051
 # RAG service tests
 cd rag-service && pytest
 
-# Sem Docker: testes de integração em H2 (modo PostgreSQL); o schema vem das entidades JPA
-# e as migrações Flyway não são exercitadas. Use o comando acima (Testcontainers) para validá-las.
+# Sem Docker: H2 em memória para os testes de integração (o H2 é exclusivo de teste;
+# a aplicação local sempre usa Postgres). O schema vem das entidades JPA e as
+# migrações Flyway não são exercitadas. Use o comando acima (Testcontainers) para validá-las.
 ./mvnw test -Dspring.profiles.active=h2
 ```
+
+> `./mvnw test` sobe um Postgres descartável via Testcontainers e **exige o Docker rodando**
+> (`docker info` deve responder). Sem Docker, use o perfil `h2` (comando acima).
+> Se o teste falhar com "Could not find a valid Docker environment", é só iniciar o Docker Desktop.
 
 Testing focuses heavily on **auditability and non-overwriting versioning**, RBAC authorization,
 diet approval workflow, and the AI read-only guardrail.

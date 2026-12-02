@@ -67,8 +67,8 @@ Se a task pedida não existir em `TASKS.md`, avise em vez de inventar uma implem
 ## Comandos úteis
 
 ```bash
-docker compose up -d          # sobe Postgres+pgvector local
-./mvnw flyway:migrate         # roda migrações
+docker compose up -d          # na raiz do repo: sobe Postgres+pgvector local
 ./mvnw test                   # testes + verificação de boundaries do Spring Modulith
-./mvnw spring-boot:run        # roda o núcleo
+./mvnw test -Dspring.profiles.active=h2   # testes de integração sem Docker (H2)
+./mvnw spring-boot:run        # roda o núcleo (profile local automático, Postgres local)
 ```

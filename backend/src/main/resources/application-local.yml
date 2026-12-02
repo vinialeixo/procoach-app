@@ -1,21 +1,11 @@
-spring:
-  datasource:
-    url: jdbc:h2:mem:procoachdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
-  flyway:
-    enabled: false
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
-  jpa:
-    database-platform: org.hibernate.dialect.H2Dialect
-    hibernate:
-      ddl-auto: update
-
-# Chave JWT apenas para desenvolvimento local — nunca usar fora do profile local.
+# Profile `local`: somente o segredo JWT de desenvolvimento.
+#
+# O `spring-boot:run` ativa este profile automaticamente (ver pom.xml), então
+# `./mvnw spring-boot:run` funciona com o Postgres do compose sem flags.
+# O jar empacotado/container NÃO ativa `local`: em ambiente dev o segredo é
+# obrigatório via PROCOACH_JWT_SECRET (application.properties).
+#
+# Nunca use esta chave fora do desenvolvimento local.
 procoach:
   security:
     jwt:
