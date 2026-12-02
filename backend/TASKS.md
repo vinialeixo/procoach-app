@@ -72,7 +72,7 @@
 | [x] | **T-037** | E4 | US-10 | Modelo de periodização + treino (séries/reps/carga/intensidade/descanso) | Dev | Must | 3 | T-036 |
 | [ ] | **T-038** | E4 | US-11 | Criação de exercícios personalizados pelo coach | Dev | Should | 2 | T-036 |
 | [ ] | **T-039** | E4 | US-12 | Sugestão de exercícios semelhantes | Dev | Could | 2 | T-036 |
-| [ ] | **T-041** | E4/E8 | US-10/11/12/19 | Testes de treino e biblioteca | QA | Must | 3 | T-040 |
+| [x] | **T-041** | E4/E8 | US-10/11/12/19 | Testes de treino e biblioteca | QA | Must | 3 | T-040 |
 | [x] | **T-051** | E4 | US-12 | Criar módulo de domínio training + agregado TrainingPlan (com.procoach.core.training) | Dev | Must | 3 | T-004 |
 
 ## S6

@@ -1,7 +1,7 @@
 # ProCoach — Especificação (SPEC)
 
 > Plataforma **coach-led** baseada em evidências para profissionais de fisiculturismo.
-> Alta rastreabilidade e auditabilidade. Núcleo em Java 17 + Spring Boot 4.1.2 + Spring Modulith 2.1.2; RAG read-only em Python (planejado para MVP2).
+> Alta rastreabilidade e auditabilidade. Núcleo em Java 21 + Spring Boot 4.1.2 + Spring Modulith 2.1.2; RAG read-only em Python (planejado para MVP2).
 
 ---
 
@@ -109,7 +109,7 @@ Comunicação Core ↔ RAG: **gRPC read-only** (planejada para o MVP2; no MVP1 a
 
 ## 8. Stack
 
-- **Atual (MVP):** Java 17, Spring Boot 4.1.2, Spring Modulith 2.1.2, Spring Data JPA / Hibernate, Flyway, Spring Security + OAuth2 Resource Server (JWT HMAC SHA-256; RBAC; MFA desligado por flag), Spring Mail, RabbitMQ (starter AMQP), PostgreSQL 16 (`pgvector/pgvector:pg16`) / H2 (perfil `h2`), SpringDoc OpenAPI, Testcontainers, API REST.
+- **Atual (MVP):** Java 21, Spring Boot 4.1.2, Spring Modulith 2.1.2, Spring Data JPA / Hibernate, Flyway, Spring Security + OAuth2 Resource Server (JWT HMAC SHA-256; RBAC; MFA desligado por flag), Spring Mail, RabbitMQ (starter AMQP), PostgreSQL 16 (`pgvector/pgvector:pg16`) / H2 (perfil `h2`), SpringDoc OpenAPI, Testcontainers, API REST.
 - **Planejado (MVP2):** Object Storage S3 (MinIO/AWS), Python + LlamaIndex + LlamaParse (RAG) e comunicação Core ↔ RAG via gRPC read-only.
 
 ---
