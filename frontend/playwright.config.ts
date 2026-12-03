@@ -2,7 +2,13 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: ".",
+  // Só specs E2E: sem isso o Playwright também coleta os *.test.tsx do Vitest
+  // (testMatch padrão) e `npm run test:e2e` falha antes de rodar qualquer teste.
+  testMatch: /.*\.spec\.ts$/,
   fullyParallel: false,
+  // Os specs criam coach/atleta via API no mesmo backend; rodar em série evita
+  // flakiness de estado compartilhado (ex.: 401 intermitente no registro).
+  workers: 1,
   reporter: "list",
   use: {
     baseURL: "http://127.0.0.1:5173",
