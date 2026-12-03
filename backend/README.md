@@ -145,10 +145,16 @@ Como funciona:
 - Swagger: http://localhost:8080/swagger-ui.html | API docs: `/v3/api-docs`
 - Health: http://localhost:8080/actuator/health/readiness
 
-Tudo em containers (API + Postgres):
+Tudo em containers (API + Postgres + Mailpit):
 
 ```powershell
 docker compose --profile app up -d --build
+```
+
+Stack completa com a SPA em Nginx (`http://localhost:5173`):
+
+```powershell
+docker compose --profile pilot up -d --build
 ```
 
 ### Rodando no IntelliJ IDEA

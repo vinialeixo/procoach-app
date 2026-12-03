@@ -187,7 +187,7 @@ Resumo consolidado dos backlogs (`backend/TASKS.md`, `frontend/TASKS.md` e `TASK
 
 ```bash
 cp .env.example .env
-docker compose up -d --build
+docker compose --profile pilot up -d --build
 ```
 
 Serviços disponíveis:
@@ -212,7 +212,8 @@ cd backend
 > H2 é usado **apenas em testes de integração** (`./mvnw test -Dspring.profiles.active=h2`),
 > não para rodar a aplicação. A API local sempre usa o Postgres do compose.
 > Documentação OpenAPI/Swagger disponível em `http://localhost:8080/swagger-ui.html`.
-> Para subir API + banco em containers: `docker compose --profile app up -d --build`.
+> Para subir API + banco em containers: `docker compose --profile app up -d --build`
+> (inclui o Mailpit em `http://localhost:8025`).
 
 ### 2. Frontend
 

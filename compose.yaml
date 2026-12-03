@@ -1,9 +1,15 @@
 name: procoach
 
-# Uso local:
-#   docker compose up -d                 # só Postgres (dev com `./mvnw spring-boot:run`)
-#   docker compose --profile app up -d --build   # backend + Postgres em containers
-# Variáveis opcionais: copie .env.example para .env.
+# Compose canônico do ProCoach (não há outro arquivo compose no repo).
+#
+# Uso:
+#   docker compose up -d                          # só Postgres (dev com `./mvnw spring-boot:run`)
+#   docker compose --profile app up -d --build    # Postgres + API + Mailpit
+#   docker compose --profile pilot up -d --build  # stack completa (API + SPA Nginx + Mailpit)
+#
+# Variáveis opcionais: copie `.env.example` para `.env` (o Compose lê `.env`
+# automaticamente; o `./mvnw spring-boot:run` NÃO lê, ele usa os defaults de
+# `application.properties`).
 
 services:
   postgres:
@@ -23,8 +29,18 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # SMTP local para inspecionar convites/avisos (http://localhost:8025).
+  # Sobe junto com a API para que `SPRING_MAIL_HOST=mailpit` sempre resolva.
+  mailpit:
+    profiles: ["app", "pilot"]
+    image: axllent/mailpit:latest
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    restart: unless-stopped
+
   api:
-    profiles: ["app"]
+    profiles: ["app", "pilot"]
     build:
       context: ./backend
     environment:
@@ -32,18 +48,42 @@ services:
       DB_USER: ${DB_USER:-procoach}
       DB_PASSWORD: ${DB_PASSWORD:-procoach}
       PROCOACH_JWT_SECRET: ${PROCOACH_JWT_SECRET:-procoach-dev-jwt-secret-01234567}
+      PROCOACH_MFA_ENABLED: ${PROCOACH_MFA_ENABLED:-false}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-mailpit}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-1025}
+      PROCOACH_EMAIL_ENABLED: ${PROCOACH_EMAIL_ENABLED:-true}
+      PROCOACH_EMAIL_FROM: ${PROCOACH_EMAIL_FROM:-no-reply@procoach.local}
+      PROCOACH_PUSH_PROVIDER: ${PROCOACH_PUSH_PROVIDER:-none}
       PORT: 8080
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 40s
+    restart: unless-stopped
+
+  frontend:
+    profiles: ["pilot"]
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: /api/v1
+        VITE_USE_MOCKS: "false"
+    environment:
+      BACKEND_ORIGIN: http://api:8080
+    ports:
+      - "${FRONTEND_PORT:-5173}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
