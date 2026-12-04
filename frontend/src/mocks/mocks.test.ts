@@ -3,8 +3,12 @@ import { setupServer } from "msw/node";
 import { decodeJwtPayload } from "@/lib/jwt";
 import { handlers } from "./handlers";
 import {
+  MOCK_ADMIN_CREDENTIALS,
+  MOCK_ARCHIVED_COACH_ID,
   MOCK_ATHLETE_CREDENTIALS,
   MOCK_COACH_CREDENTIALS,
+  MOCK_PENDING_COACH_ID,
+  MOCK_SUSPENDED_COACH_ID,
   mockDb,
   resetMockDb,
 } from "./db";
@@ -43,9 +47,11 @@ async function jsonFetch<T>(url: string, init?: FetchOptions): Promise<{ status:
 
 describe("MSW mock layer", () => {
   it("resetMockDb() restores initial seed state after mutations", async () => {
-    expect(mockDb.athletes).toHaveLength(3);
+    expect(mockDb.coaches).toHaveLength(4);
+    expect(mockDb.adminAccounts).toHaveLength(2);
+    expect(mockDb.athletes).toHaveLength(6);
 
-    const created = await jsonFetch<{ id: string }>("/api/v1/athletes", {
+    const created = await jsonFetch<{ id: string; coachId: string }>("/api/v1/athletes", {
       method: "POST",
       body: JSON.stringify({
         name: "Atleta Temporário",
@@ -59,10 +65,21 @@ describe("MSW mock layer", () => {
     });
 
     expect(created.status).toBe(201);
-    expect(mockDb.athletes).toHaveLength(4);
+    expect(created.data.coachId).toBe(MOCK_COACH_CREDENTIALS.id);
+    expect(mockDb.athletes).toHaveLength(7);
+
+    const createdCoach = await jsonFetch<{ coachId: string }>("/api/v1/admin/coaches", {
+      method: "POST",
+      body: JSON.stringify({ name: "Coach Temp", email: "coach.temp@procoach.app" }),
+    });
+    expect(createdCoach.status).toBe(201);
+    expect(mockDb.coaches).toHaveLength(5);
 
     resetMockDb();
-    expect(mockDb.athletes).toHaveLength(3);
+    expect(mockDb.athletes).toHaveLength(6);
+    expect(mockDb.coaches).toHaveLength(4);
+    expect(mockDb.adminAccounts).toHaveLength(2);
+    expect(mockDb.currentCoachId).toBe(MOCK_COACH_CREDENTIALS.id);
   });
 
   it("authenticates coach and athlete with decodable JWTs and /auth/me", async () => {
@@ -342,5 +359,262 @@ describe("MSW mock layer", () => {
     expect(foodsSearch.status).toBe(200);
     expect(foodsSearch.data.totalElements).toBeGreaterThanOrEqual(1);
     expect(foodsSearch.data.content[0].name).toContain("frango");
+  });
+
+  it("enforces invite-only auth, admin login by username/email, RBAC and PASSWORD_CHANGE_REQUIRED", async () => {
+    // Cadastro público de coach não existe mais (BR-ADM-09)
+    const publicRegister = await jsonFetch<{ code: string }>("/api/v1/auth/register", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Coach Público",
+        email: "publico@procoach.app",
+        password: "password123",
+      }),
+    });
+    expect(publicRegister.status).toBe(404);
+
+    // Coach suspenso, arquivado ou com convite pendente não consegue logar (BR-ADM-03/05)
+    for (const blockedEmail of [
+      "bruno.cavalcanti@tracklab.io",
+      "maria.albuquerque@alta-performance.com.br",
+      "eduardo.rocha@legado-esporte.com",
+    ]) {
+      const blocked = await jsonFetch<{ code: string }>("/api/v1/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: blockedEmail, password: "any-password" }),
+      });
+      expect(blocked.status).toBe(401);
+    }
+
+    // Admin autentica por username ("admin") e /auth/me reflete ROLE_ADMIN
+    const adminLogin = await jsonFetch<{ accessToken: string; refreshToken: string }>(
+      "/api/v1/auth/login",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          email: MOCK_ADMIN_CREDENTIALS.username,
+          password: "procoach",
+        }),
+      }
+    );
+    expect(adminLogin.status).toBe(200);
+    expect(decodeJwtPayload(adminLogin.data.accessToken)?.role).toBe("ADMIN");
+
+    const adminMe = await jsonFetch<{ role: string; email: string }>("/api/v1/auth/me", {
+      headers: { Authorization: `Bearer ${adminLogin.data.accessToken}` },
+    });
+    expect(adminMe.status).toBe(200);
+    expect(adminMe.data.role).toBe("ADMIN");
+    expect(adminMe.data.email).toBe(MOCK_ADMIN_CREDENTIALS.email);
+
+    // Admin não acessa endpoints clínicos de coach (BR-ADM-02)
+    const adminClinical = await jsonFetch<{ code: string }>("/api/v1/athletes", {
+      headers: { Authorization: `Bearer ${adminLogin.data.accessToken}` },
+    });
+    expect(adminClinical.status).toBe(403);
+
+    // Coach não acessa /api/v1/admin/** (BR-ADM-01)
+    const coachLogin = await jsonFetch<{ accessToken: string }>("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: MOCK_COACH_CREDENTIALS.email, password: "secret" }),
+    });
+    const coachAdminCall = await jsonFetch<{ code: string }>("/api/v1/admin/coaches", {
+      headers: { Authorization: `Bearer ${coachLogin.data.accessToken}` },
+    });
+    expect(coachAdminCall.status).toBe(403);
+
+    // Admin com mustChangePassword=true recebe 403 PASSWORD_CHANGE_REQUIRED até trocar a senha
+    const pendingAdminLogin = await jsonFetch<{
+      accessToken: string;
+      refreshToken: string;
+      mustChangePassword: boolean;
+    }>("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: "beatriz.admin", password: "senha-inicial" }),
+    });
+    expect(pendingAdminLogin.status).toBe(200);
+    expect(pendingAdminLogin.data.mustChangePassword).toBe(true);
+
+    const blockedUntilChange = await jsonFetch<{ code: string }>("/api/v1/admin/coaches", {
+      headers: { Authorization: `Bearer ${pendingAdminLogin.data.accessToken}` },
+    });
+    expect(blockedUntilChange.status).toBe(403);
+    expect(blockedUntilChange.data.code).toBe("PASSWORD_CHANGE_REQUIRED");
+
+    // Reutilizar a senha default "procoach" é bloqueado (BR-ADM-12)
+    const reuseDefault = await jsonFetch<{ code: string }>("/api/v1/admin/me/password", {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${pendingAdminLogin.data.accessToken}` },
+      body: JSON.stringify({ currentPassword: "senha-inicial", newPassword: "procoach" }),
+    });
+    expect(reuseDefault.status).toBe(400);
+
+    // Troca válida libera o painel e invalida refresh token antigo
+    const changed = await jsonFetch<{ accessToken: string; mustChangePassword: boolean }>(
+      "/api/v1/admin/me/password",
+      {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${pendingAdminLogin.data.accessToken}` },
+        body: JSON.stringify({
+          currentPassword: "senha-inicial",
+          newPassword: "nova-senha-segura-2026",
+        }),
+      }
+    );
+    expect(changed.status).toBe(200);
+    expect(changed.data.mustChangePassword).toBe(false);
+
+    const unlocked = await jsonFetch<{ items: unknown[] }>("/api/v1/admin/coaches", {
+      headers: { Authorization: `Bearer ${changed.data.accessToken}` },
+    });
+    expect(unlocked.status).toBe(200);
+
+    const oldRefresh = await jsonFetch<{ code: string }>("/api/v1/auth/refresh", {
+      method: "POST",
+      body: JSON.stringify({ refreshToken: pendingAdminLogin.data.refreshToken }),
+    });
+    expect(oldRefresh.status).toBe(401);
+  });
+
+  it("isolates athlete rosters by coachId across multiple coaches and reflects them in admin APIs", async () => {
+    const adminLogin = await jsonFetch<{ accessToken: string }>("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: "admin", password: "procoach" }),
+    });
+    const adminHeaders = { Authorization: `Bearer ${adminLogin.data.accessToken}` };
+
+    // Summary agrega coaches não arquivados (3) e atletas ativos (2 do Vinícius + 1 do Bruno = 3)
+    const summary = await jsonFetch<{
+      totalCoaches: number;
+      activeCoaches: number;
+      suspendedCoaches: number;
+      cancelledCoaches: number;
+      pendingInvites: number;
+      activeAthletes: number;
+      adminCount: number;
+    }>("/api/v1/admin/summary", { headers: adminHeaders });
+    expect(summary.status).toBe(200);
+    expect(summary.data).toEqual({
+      totalCoaches: 3,
+      activeCoaches: 2,
+      suspendedCoaches: 1,
+      cancelledCoaches: 1,
+      pendingInvites: 1,
+      activeAthletes: 3,
+      adminCount: 2,
+    });
+
+    // Vinícius autenticado vê apenas os seus 3 atletas (não os do Bruno)
+    const coachLogin = await jsonFetch<{ accessToken: string }>("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: MOCK_COACH_CREDENTIALS.email, password: "secret" }),
+    });
+    const coachHeaders = { Authorization: `Bearer ${coachLogin.data.accessToken}` };
+    const coachRoster = await jsonFetch<Array<{ id: string; coachId: string }>>(
+      "/api/v1/athletes",
+      { headers: coachHeaders }
+    );
+    expect(coachRoster.status).toBe(200);
+    expect(coachRoster.data).toHaveLength(3);
+    expect(coachRoster.data.every((a) => a.coachId === MOCK_COACH_CREDENTIALS.id)).toBe(true);
+
+    // Vinícius não consegue acessar ficha de atleta do Bruno (403)
+    const brunoAthletes = await jsonFetch<Array<{ athleteId: string; name: string }>>(
+      `/api/v1/admin/coaches/${MOCK_SUSPENDED_COACH_ID}/athletes`,
+      { headers: adminHeaders }
+    );
+    expect(brunoAthletes.status).toBe(200);
+    expect(brunoAthletes.data).toHaveLength(2);
+    expect(brunoAthletes.data.map((a) => a.name)).toEqual(["Camila Andrade", "Diego Ferreira"]);
+
+    const crossTenant = await jsonFetch<{ code: string }>(
+      `/api/v1/athletes/${brunoAthletes.data[0].athleteId}`,
+      { headers: coachHeaders }
+    );
+    expect(crossTenant.status).toBe(403);
+
+    // Admin cria novo coach, convite é aceito e novo coach gerencia sua própria carteira vazia
+    const createdCoach = await jsonFetch<{
+      coachId: string;
+      invite: { token: string };
+    }>("/api/v1/admin/coaches", {
+      method: "POST",
+      headers: adminHeaders,
+      body: JSON.stringify({ name: "Carla Coach", email: "carla.coach@procoach.app" }),
+    });
+    expect(createdCoach.status).toBe(201);
+
+    const accepted = await jsonFetch<{ accessToken: string }>(
+      `/api/v1/auth/coach-invites/${createdCoach.data.invite.token}/accept`,
+      {
+        method: "POST",
+        body: JSON.stringify({ password: "senha-carla-123" }),
+      }
+    );
+    expect(accepted.status).toBe(200);
+
+    // Convite é de uso único: reuso responde 404
+    const reuseInvite = await jsonFetch<{ code: string }>(
+      `/api/v1/auth/coach-invites/${createdCoach.data.invite.token}`
+    );
+    expect(reuseInvite.status).toBe(404);
+
+    // Novo coach começa com carteira vazia e cadastra atleta próprio
+    const carlaHeaders = { Authorization: `Bearer ${accepted.data.accessToken}` };
+    const initialCarlaAthletes = await jsonFetch<unknown[]>("/api/v1/athletes", {
+      headers: carlaHeaders,
+    });
+    expect(initialCarlaAthletes.data).toHaveLength(0);
+
+    const newAthlete = await jsonFetch<{ id: string; coachId: string }>("/api/v1/athletes", {
+      method: "POST",
+      headers: carlaHeaders,
+      body: JSON.stringify({
+        name: "Atleta da Carla",
+        sex: "FEMALE",
+        birthDate: "1997-02-14",
+        height: 164,
+        weight: 59,
+        goal: "HYPERTROPHY",
+      }),
+    });
+    expect(newAthlete.status).toBe(201);
+    expect(newAthlete.data.coachId).toBe(createdCoach.data.coachId);
+
+    // Admin enxerga o atleta no detalhe da Carla (visão operacional)
+    const adminCarlaAthletes = await jsonFetch<Array<{ name: string; goal: string }>>(
+      `/api/v1/admin/coaches/${createdCoach.data.coachId}/athletes`,
+      { headers: adminHeaders }
+    );
+    expect(adminCarlaAthletes.status).toBe(200);
+    expect(adminCarlaAthletes.data).toHaveLength(1);
+    expect(adminCarlaAthletes.data[0]).toMatchObject({
+      name: "Atleta da Carla",
+      goal: "HYPERTROPHY",
+    });
+
+    // Revogar convite pendente da Maria invalida o token anterior (404)
+    const revoked = await jsonFetch<null>(
+      `/api/v1/admin/coaches/${MOCK_PENDING_COACH_ID}/invites`,
+      { method: "DELETE", headers: adminHeaders }
+    );
+    expect(revoked.status).toBe(204);
+
+    const mariaPreviewAfterRevoke = await jsonFetch<{ code: string }>(
+      "/api/v1/auth/coach-invites/mock-coach-invite-maria"
+    );
+    expect(mariaPreviewAfterRevoke.status).toBe(404);
+
+    // Coach arquivado não pode voltar a ACTIVE (409)
+    const reactivateArchived = await jsonFetch<{ code: string }>(
+      `/api/v1/admin/coaches/${MOCK_ARCHIVED_COACH_ID}/status`,
+      {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify({ status: "ACTIVE", reason: "Tentativa inválida" }),
+      }
+    );
+    expect(reactivateArchived.status).toBe(409);
+    expect(reactivateArchived.data.code).toBe("INVALID_COACH_STATUS_TRANSITION");
   });
 });

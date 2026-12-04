@@ -94,7 +94,7 @@ Critério: a task entra em `frontend/` se o entregável é código da SPA (tasks
 
 | Status | Task ID | Épico | User Story | Task | Tipo | Prioridade | Estimativa (d) | Depende de |
 |---|---|---|---|---|---|---|---|---|
-| [ ] | **T-111** | E9 | US-043 | QA/mocks do painel admin: mocks MSW com vários coaches e `coachId` no atleta, credencial admin, testes Vitest/Playwright e checklist de aceite da US-043. *(GitHub #224.)* | QA | Must | 2 | T-108, T-109, T-110 |
+| [x] | **T-111** | E9 | US-043 | QA/mocks do painel admin: mocks MSW com vários coaches e `coachId` no atleta, credencial admin, testes Vitest/Playwright e checklist de aceite da US-043. *(GitHub #224.)* | QA | Must | 2 | T-108, T-109, T-110 |
 
 ### Resumo do adendo — Painel Admin (QA)
 

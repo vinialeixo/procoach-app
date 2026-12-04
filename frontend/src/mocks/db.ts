@@ -18,16 +18,24 @@ import type {
   DevicePlatform,
   NotificationPreferences,
 } from "@/lib/notifications";
-import type { AdminAccount, AdminCoach } from "@/lib/admin";
+import type { AdminAccount, CoachAccessStatus, CoachStatus } from "@/lib/admin";
+import { extractBearerPayload } from "./jwt";
 
 export type MockCoach = {
   id: string;
   name: string;
   email: string;
+  status: CoachStatus;
+  accessStatus: CoachAccessStatus;
+  createdAt: string;
+  inviteExpiresAt?: string | null;
+  /** Senha apenas no mock em memória; nunca é devolvida pela API. */
+  password?: string | null;
 };
 
 export type MockApiAthlete = {
   id: string;
+  coachId: string;
   name: string;
   email: string | null;
   sex: Sex;
@@ -48,6 +56,8 @@ export type MockInviteRecord = AthleteInvite & {
 export type MockAdminAccount = AdminAccount & {
   /** Senha apenas no mock em memória; nunca é devolvida pela API. */
   password: string;
+  /** Timestamp (ms) da última troca/reset de senha para invalidar refresh tokens antigos. */
+  passwordChangedAt: number | null;
 };
 
 export type MockCoachInvite = {
@@ -56,7 +66,7 @@ export type MockCoachInvite = {
   coachName: string;
   email: string;
   expiresAt: string;
-  status: "PENDING" | "ACCEPTED";
+  status: "PENDING" | "ACCEPTED" | "REVOKED";
 };
 
 export type MockApiAssessment = {
@@ -80,8 +90,8 @@ export type MockDeviceRecord = {
 };
 
 export type MockDbState = {
-  coach: MockCoach;
-  adminCoaches: AdminCoach[];
+  coaches: MockCoach[];
+  currentCoachId: string;
   adminAccounts: MockAdminAccount[];
   coachInvites: MockCoachInvite[];
   athletes: MockApiAthlete[];
@@ -111,6 +121,10 @@ export const MOCK_COACH_CREDENTIALS = {
   email: "coach@procoach.app",
 };
 
+export const MOCK_PENDING_COACH_ID = "11111111-1111-4111-8111-111111111112";
+export const MOCK_SUSPENDED_COACH_ID = "11111111-1111-4111-8111-111111111113";
+export const MOCK_ARCHIVED_COACH_ID = "11111111-1111-4111-8111-111111111114";
+
 export const MOCK_ATHLETE_CREDENTIALS = {
   athleteId: "22222222-2222-4222-8222-222222222201",
   name: "Lucas Silva",
@@ -129,52 +143,57 @@ function createInitialState(): MockDbState {
   const lucasId = MOCK_ATHLETE_CREDENTIALS.athleteId;
   const marianaId = "22222222-2222-4222-8222-222222222202";
   const rafaelId = "22222222-2222-4222-8222-222222222203";
+  const camilaId = "22222222-2222-4222-8222-222222222204";
+  const diegoId = "22222222-2222-4222-8222-222222222205";
+  const fernandaId = "22222222-2222-4222-8222-222222222206";
 
   const futureExpiry = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+  const pendingCoachInviteExpiry = new Date(
+    Date.now() + 6 * 60 * 60 * 1000
+  ).toISOString();
 
   return {
-    coach: { ...MOCK_COACH_CREDENTIALS },
-    adminCoaches: [
+    currentCoachId: coachId,
+    coaches: [
       {
-        coachId: MOCK_COACH_CREDENTIALS.id,
+        id: MOCK_COACH_CREDENTIALS.id,
         name: MOCK_COACH_CREDENTIALS.name,
         email: MOCK_COACH_CREDENTIALS.email,
         status: "ACTIVE",
         accessStatus: "ACTIVE",
-        athleteCount: 3,
-        activeAthleteCount: 2,
         createdAt: "2026-01-10T12:00:00Z",
+        inviteExpiresAt: null,
+        password: null,
       },
       {
-        coachId: "11111111-1111-4111-8111-111111111112",
+        id: MOCK_PENDING_COACH_ID,
         name: "Maria Fernanda de Albuquerque Vasconcelos",
         email: "maria.albuquerque@alta-performance.com.br",
         status: "ACTIVE",
         accessStatus: "INVITE_PENDING",
-        athleteCount: 0,
-        activeAthleteCount: 0,
         createdAt: "2026-11-25T09:30:00Z",
-        inviteExpiresAt: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+        inviteExpiresAt: pendingCoachInviteExpiry,
+        password: null,
       },
       {
-        coachId: "11111111-1111-4111-8111-111111111113",
+        id: MOCK_SUSPENDED_COACH_ID,
         name: "Bruno Henrique Cavalcanti",
         email: "bruno.cavalcanti@tracklab.io",
         status: "SUSPENDED",
         accessStatus: "DISABLED",
-        athleteCount: 6,
-        activeAthleteCount: 4,
         createdAt: "2026-06-03T14:00:00Z",
+        inviteExpiresAt: null,
+        password: null,
       },
       {
-        coachId: "11111111-1111-4111-8111-111111111114",
+        id: MOCK_ARCHIVED_COACH_ID,
         name: "Eduardo Silveira Rocha",
         email: "eduardo.rocha@legado-esporte.com",
         status: "CANCELLED",
         accessStatus: "DISABLED",
-        athleteCount: 8,
-        activeAthleteCount: 0,
         createdAt: "2025-02-14T10:00:00Z",
+        inviteExpiresAt: null,
+        password: null,
       },
     ],
     adminAccounts: [
@@ -186,6 +205,7 @@ function createInitialState(): MockDbState {
         mustChangePassword: false,
         createdAt: "2026-01-01T09:00:00Z",
         password: "procoach",
+        passwordChangedAt: null,
       },
       {
         id: "00000000-0000-4000-8000-000000000002",
@@ -195,21 +215,23 @@ function createInitialState(): MockDbState {
         mustChangePassword: true,
         createdAt: "2026-11-20T10:15:00Z",
         password: "senha-inicial",
+        passwordChangedAt: null,
       },
     ],
     coachInvites: [
       {
         token: "mock-coach-invite-maria",
-        coachId: "11111111-1111-4111-8111-111111111112",
+        coachId: MOCK_PENDING_COACH_ID,
         coachName: "Maria Fernanda de Albuquerque Vasconcelos",
         email: "maria.albuquerque@alta-performance.com.br",
-        expiresAt: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+        expiresAt: pendingCoachInviteExpiry,
         status: "PENDING",
       },
     ],
     athletes: [
       {
         id: lucasId,
+        coachId,
         name: "Lucas Silva",
         email: "lucas@procoach.app",
         sex: "MALE",
@@ -224,6 +246,7 @@ function createInitialState(): MockDbState {
       },
       {
         id: marianaId,
+        coachId,
         name: "Mariana Costa",
         email: "mariana@procoach.app",
         sex: "FEMALE",
@@ -242,6 +265,7 @@ function createInitialState(): MockDbState {
       },
       {
         id: rafaelId,
+        coachId,
         name: "Rafael Mendes",
         email: "rafael@procoach.app",
         sex: "MALE",
@@ -251,6 +275,51 @@ function createInitialState(): MockDbState {
         goal: "RECOMPOSITION",
         status: "PAUSED",
         createdAt: "2026-07-15T09:00:00.000Z",
+        hasCredential: false,
+        pendingInvite: null,
+      },
+      {
+        id: camilaId,
+        coachId: MOCK_SUSPENDED_COACH_ID,
+        name: "Camila Andrade",
+        email: "camila.andrade@tracklab.io",
+        sex: "FEMALE",
+        birthDate: "1996-03-19",
+        height: 168,
+        weight: 61.5,
+        goal: "HYPERTROPHY",
+        status: "ACTIVE",
+        createdAt: "2026-06-15T11:00:00.000Z",
+        hasCredential: true,
+        pendingInvite: null,
+      },
+      {
+        id: diegoId,
+        coachId: MOCK_SUSPENDED_COACH_ID,
+        name: "Diego Ferreira",
+        email: "diego.ferreira@tracklab.io",
+        sex: "MALE",
+        birthDate: "1990-11-02",
+        height: 180,
+        weight: 86.0,
+        goal: "CUTTING",
+        status: "PAUSED",
+        createdAt: "2026-07-02T16:20:00.000Z",
+        hasCredential: false,
+        pendingInvite: null,
+      },
+      {
+        id: fernandaId,
+        coachId: MOCK_ARCHIVED_COACH_ID,
+        name: "Fernanda Lima",
+        email: "fernanda.lima@legado-esporte.com",
+        sex: "FEMALE",
+        birthDate: "1993-08-08",
+        height: 162,
+        weight: 58.0,
+        goal: "MAINTENANCE",
+        status: "FINISHED",
+        createdAt: "2025-03-01T10:00:00.000Z",
         hasCredential: false,
         pendingInvite: null,
       },
@@ -853,4 +922,23 @@ export function resetMockDb(): MockDbState {
   idCounter = 100;
   mockDb = createInitialState();
   return mockDb;
+}
+
+/**
+ * Resolve o coachId efetivo de uma requisição mockada: usa `sub` do JWT quando
+ * autenticado como COACH, ou cai no `mockDb.currentCoachId` para testes sem header.
+ */
+export function resolveMockCoachId(request?: Request): string {
+  const payload = request ? extractBearerPayload(request) : null;
+  if (payload?.role === "COACH" && payload.sub) {
+    return payload.sub;
+  }
+  return mockDb.currentCoachId;
+}
+
+export function findMockCoach(coachId: string): MockCoach {
+  return (
+    mockDb.coaches.find((c) => c.id === coachId) ??
+    mockDb.coaches[0]
+  );
 }

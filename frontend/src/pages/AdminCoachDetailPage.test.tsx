@@ -87,11 +87,17 @@ describe("AdminCoachDetailPage (T-109)", () => {
     });
   });
 
-  it("reactivates a suspended coach", async () => {
+  it("reactivates a suspended coach and displays their isolated athlete roster", async () => {
     const user = userEvent.setup();
     renderDetail(SUSPENDED_COACH_ID);
 
-    await screen.findByRole("heading", { name: "Bruno Henrique Cavalcanti" });
+    const heading = await screen.findByRole("heading", {
+      name: "Bruno Henrique Cavalcanti",
+    });
+    expect(screen.getByText("Camila Andrade")).toBeInTheDocument();
+    expect(screen.getByText("Diego Ferreira")).toBeInTheDocument();
+    expect(screen.queryByText("Lucas Silva")).not.toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "Reativar" }));
     await user.type(screen.getByLabelText("Motivo"), "Situação regularizada");
     await user.click(screen.getByRole("button", { name: "Reativar coach" }));
@@ -99,8 +105,9 @@ describe("AdminCoachDetailPage (T-109)", () => {
     expect(
       await screen.findByText(/Bruno Henrique Cavalcanti foi reativado/i)
     ).toBeInTheDocument();
+    const header = heading.closest("header")!;
     await waitFor(() => {
-      expect(screen.getByText("Ativo")).toBeInTheDocument();
+      expect(header).toHaveTextContent("Ativo");
     });
   });
 
