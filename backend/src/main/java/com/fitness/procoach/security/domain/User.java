@@ -21,12 +21,15 @@ public class User {
 	private UUID athleteId;
 	private boolean mfaEnabled;
 	private String mfaSecret;
+	private boolean mustChangePassword;
+	private Instant passwordChangedAt;
 	private final Instant createdAt;
 	private Instant updatedAt;
 	private long version;
 
 	private User(UUID id, String username, String email, String passwordHash, boolean enabled, Set<UUID> roleIds,
-			UUID athleteId, boolean mfaEnabled, String mfaSecret, Instant createdAt, Instant updatedAt, long version) {
+			UUID athleteId, boolean mfaEnabled, String mfaSecret, boolean mustChangePassword, Instant passwordChangedAt,
+			Instant createdAt, Instant updatedAt, long version) {
 		this.id = id;
 		this.username = username;
 		this.email = email;
@@ -36,21 +39,45 @@ public class User {
 		this.athleteId = athleteId;
 		this.mfaEnabled = mfaEnabled;
 		this.mfaSecret = mfaSecret;
+		this.mustChangePassword = mustChangePassword;
+		this.passwordChangedAt = passwordChangedAt;
 		this.createdAt = createdAt;
 		this.updatedAt = updatedAt;
 		this.version = version;
 	}
 
 	public static User create(String username, String email, String passwordHash, Set<UUID> roleIds) {
+		return create(username, email, passwordHash, roleIds, false);
+	}
+
+	public static User create(String username, String email, String passwordHash, Set<UUID> roleIds,
+			boolean mustChangePassword) {
 		Instant now = Instant.now();
-		return new User(UUID.randomUUID(), username, email, passwordHash, true, roleIds, null, false, null, now, now, 0);
+		return new User(UUID.randomUUID(), username, email, passwordHash, true, roleIds, null, false, null,
+				mustChangePassword, null, now, now, 0);
 	}
 
 	public static User reconstruct(UUID id, String username, String email, String passwordHash, boolean enabled,
-			Set<UUID> roleIds, UUID athleteId, boolean mfaEnabled, String mfaSecret, Instant createdAt,
-			Instant updatedAt, long version) {
+			Set<UUID> roleIds, UUID athleteId, boolean mfaEnabled, String mfaSecret, boolean mustChangePassword,
+			Instant passwordChangedAt, Instant createdAt, Instant updatedAt, long version) {
 		return new User(id, username, email, passwordHash, enabled, roleIds, athleteId, mfaEnabled, mfaSecret,
-				createdAt, updatedAt, version);
+				mustChangePassword, passwordChangedAt, createdAt, updatedAt, version);
+	}
+
+	/**
+	 * Troca a senha da conta. Limpa a exigência de troca no primeiro acesso e
+	 * registra o instante da alteração (âncora da invalidação de refresh tokens
+	 * emitidos antes da troca).
+	 */
+	public void changePassword(String newPasswordHash) {
+		if (newPasswordHash == null || newPasswordHash.isBlank()) {
+			throw new IllegalArgumentException("Hash da nova senha não pode ser vazio");
+		}
+		Instant now = Instant.now();
+		this.passwordHash = newPasswordHash;
+		this.mustChangePassword = false;
+		this.passwordChangedAt = now;
+		this.updatedAt = now;
 	}
 
 	public void assignRole(UUID roleId) {
@@ -141,6 +168,14 @@ public class User {
 
 	public String getMfaSecret() {
 		return mfaSecret;
+	}
+
+	public boolean isMustChangePassword() {
+		return mustChangePassword;
+	}
+
+	public Instant getPasswordChangedAt() {
+		return passwordChangedAt;
 	}
 
 	public Instant getCreatedAt() {

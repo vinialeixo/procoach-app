@@ -39,6 +39,16 @@ public class CoachApplicationService {
 	}
 
 	/**
+	 * O coach vinculado ao usuário pode autenticar? Usuário sem Coach (ou com
+	 * Coach SUSPENDED/CANCELLED) não pode logar nem renovar token (T-102).
+	 */
+	public boolean isCoachAccessAllowed(UUID userId) {
+		return repository.findByUserId(userId)
+				.map(coach -> coach.status() == CoachStatus.ACTIVE)
+				.orElse(false);
+	}
+
+	/**
 	 * Resolve o agregado Coach ACTIVE vinculado ao usuário autenticado.
 	 * Mesma semântica de {@link #requireCoachIdByUserId}, mas devolve o agregado
 	 * para operações que precisam dos invariantes de domínio (ex.: carteira).

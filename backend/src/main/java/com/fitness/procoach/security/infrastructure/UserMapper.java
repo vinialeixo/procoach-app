@@ -18,6 +18,8 @@ final class UserMapper {
 		entity.setAthleteId(user.getAthleteId());
 		entity.setMfaEnabled(user.isMfaEnabled());
 		entity.setMfaSecret(user.getMfaSecret());
+		entity.setMustChangePassword(user.isMustChangePassword());
+		entity.setPasswordChangedAt(user.getPasswordChangedAt());
 		entity.setCreatedAt(user.getCreatedAt());
 		entity.setUpdatedAt(user.getUpdatedAt());
 		entity.setVersion(user.getVersion());
@@ -27,6 +29,7 @@ final class UserMapper {
 	static User toDomain(UserJpaEntity entity) {
 		return User.reconstruct(entity.getId(), entity.getUsername(), entity.getEmail(), entity.getPasswordHash(),
 				entity.isEnabled(), entity.getRoleIds(), entity.getAthleteId(), entity.isMfaEnabled(),
-				entity.getMfaSecret(), entity.getCreatedAt(), entity.getUpdatedAt(), entity.getVersion());
+				entity.getMfaSecret(), entity.isMustChangePassword(), entity.getPasswordChangedAt(),
+				entity.getCreatedAt(), entity.getUpdatedAt(), entity.getVersion());
 	}
 }

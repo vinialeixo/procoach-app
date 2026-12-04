@@ -1,5 +1,6 @@
 package com.fitness.procoach.security.application;
 
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -32,6 +33,7 @@ import com.fitness.procoach.security.domain.UserRepository;
 @Service
 public class AuthService {
 
+	public static final String ADMIN_ROLE = "ADMIN";
 	public static final String COACH_ROLE = "COACH";
 	public static final String ATHLETE_ROLE = "ATHLETE";
 
@@ -127,15 +129,22 @@ public class AuthService {
 		return new CoachRegistration(saved.getId(), issueTokens(user));
 	}
 
+	/**
+	 * Etapa 1 do login. O identificador aceita e-mail (qualquer papel) ou
+	 * username (ex.: {@code admin}), conforme US-043.
+	 */
 	@Transactional
-	public LoginResult login(String email, String rawPassword) {
-		User user = userRepository.findByEmail(email)
+	public LoginResult login(String login, String rawPassword) {
+		User user = findByLogin(login)
 				.filter(User::isEnabled)
 				.orElseThrow(InvalidCredentialsException::new);
 		if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
 			throw new InvalidCredentialsException();
 		}
 		if (user.getAthleteId() != null && !athleteAccessService.isAccessAllowed(user.getAthleteId())) {
+			throw new InvalidCredentialsException();
+		}
+		if (isCoach(user) && !coachService.isCoachAccessAllowed(user.getId())) {
 			throw new InvalidCredentialsException();
 		}
 		if (mfaEnabled && user.isMfaEnabled()) {
@@ -151,6 +160,9 @@ public class AuthService {
 		Jwt challenge = tokenService.parse(challengeId);
 		tokenService.requireType(challenge, JwtTokenService.TYPE_MFA_CHALLENGE);
 		User user = loadEnabledUser(challenge.getSubject());
+		if (isCoach(user) && !coachService.isCoachAccessAllowed(user.getId())) {
+			throw new InvalidCredentialsException();
+		}
 		if (!user.isMfaEnabled() || !totpService.verify(user.getMfaSecret(), code)) {
 			throw new InvalidMfaCodeException();
 		}
@@ -208,6 +220,9 @@ public class AuthService {
 		if (user.getAthleteId() != null && !athleteAccessService.isAccessAllowed(user.getAthleteId())) {
 			throw new InvalidTokenException("Acesso do atleta revogado");
 		}
+		if (isCoach(user) && !coachService.isCoachAccessAllowed(user.getId())) {
+			throw new InvalidTokenException("Acesso do coach revogado");
+		}
 		return issueTokens(user);
 	}
 
@@ -220,14 +235,18 @@ public class AuthService {
 	private AuthTokens issueTokens(User user) {
 		String role = primaryRole(user);
 		return new AuthTokens(tokenService.issueAccessToken(user, role), tokenService.issueRefreshToken(user),
-				"Bearer", tokenService.accessTokenExpiresInSeconds(), role, user.getAthleteId());
+				"Bearer", tokenService.accessTokenExpiresInSeconds(), role, user.getAthleteId(),
+				user.isMustChangePassword());
 	}
 
-	/** Papel principal do usuário: COACH tem precedência sobre ATHLETE. */
+	/**
+	 * Papel principal do usuário: ADMIN tem precedência sobre COACH, que tem
+	 * precedência sobre ATHLETE (US-043). Só papéis ativos contam.
+	 */
 	private String primaryRole(User user) {
-		Set<String> names = new java.util.TreeSet<>();
-		for (UUID roleId : user.getRoleIds()) {
-			roleRepository.findById(roleId).filter(Role::isActive).ifPresent(role -> names.add(role.getName()));
+		Set<String> names = roleNames(user);
+		if (names.contains(ADMIN_ROLE)) {
+			return ADMIN_ROLE;
 		}
 		if (names.contains(COACH_ROLE)) {
 			return COACH_ROLE;
@@ -236,6 +255,27 @@ public class AuthService {
 			return ATHLETE_ROLE;
 		}
 		return names.stream().findFirst().orElseThrow(InvalidCredentialsException::new);
+	}
+
+	private Set<String> roleNames(User user) {
+		Set<String> names = new java.util.TreeSet<>();
+		for (UUID roleId : user.getRoleIds()) {
+			roleRepository.findById(roleId).filter(Role::isActive).ifPresent(role -> names.add(role.getName()));
+		}
+		return names;
+	}
+
+	private boolean isCoach(User user) {
+		return roleNames(user).contains(COACH_ROLE);
+	}
+
+	private Optional<User> findByLogin(String login) {
+		if (login == null || login.isBlank()) {
+			return Optional.empty();
+		}
+		String identifier = login.trim();
+		Optional<User> byEmail = userRepository.findByEmail(identifier);
+		return byEmail.isPresent() ? byEmail : userRepository.findByUsername(identifier);
 	}
 
 	private User loadEnabledUser(String subject) {

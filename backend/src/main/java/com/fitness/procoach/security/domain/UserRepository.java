@@ -23,6 +23,9 @@ public interface UserRepository {
 
 	List<User> findAll();
 
+	/** Existe credencial com este papel? Usado pelo bootstrap do admin (T-102). */
+	boolean existsByRoleId(UUID roleId);
+
 	/** Já existe credencial vinculada a este atleta? */
 	boolean existsByAthleteId(UUID athleteId);
 

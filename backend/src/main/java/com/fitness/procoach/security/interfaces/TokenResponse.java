@@ -11,10 +11,10 @@ import com.fitness.procoach.security.application.AuthTokens;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record TokenResponse(String accessToken, String refreshToken, String tokenType, long expiresIn, String role,
-		UUID athleteId) {
+		UUID athleteId, boolean mustChangePassword) {
 
 	public static TokenResponse from(AuthTokens tokens) {
 		return new TokenResponse(tokens.accessToken(), tokens.refreshToken(), tokens.tokenType(), tokens.expiresIn(),
-				tokens.role(), tokens.athleteId());
+				tokens.role(), tokens.athleteId(), tokens.mustChangePassword());
 	}
 }

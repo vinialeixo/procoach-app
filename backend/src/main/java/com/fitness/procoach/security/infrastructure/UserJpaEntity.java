@@ -47,6 +47,12 @@ public class UserJpaEntity {
 	@Column(name = "mfa_secret", length = 64)
 	private String mfaSecret;
 
+	@Column(name = "must_change_password", nullable = false)
+	private boolean mustChangePassword;
+
+	@Column(name = "password_changed_at")
+	private Instant passwordChangedAt;
+
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
 
@@ -129,6 +135,22 @@ public class UserJpaEntity {
 
 	public void setMfaSecret(String mfaSecret) {
 		this.mfaSecret = mfaSecret;
+	}
+
+	public boolean isMustChangePassword() {
+		return mustChangePassword;
+	}
+
+	public void setMustChangePassword(boolean mustChangePassword) {
+		this.mustChangePassword = mustChangePassword;
+	}
+
+	public Instant getPasswordChangedAt() {
+		return passwordChangedAt;
+	}
+
+	public void setPasswordChangedAt(Instant passwordChangedAt) {
+		this.passwordChangedAt = passwordChangedAt;
 	}
 
 	public Instant getCreatedAt() {
