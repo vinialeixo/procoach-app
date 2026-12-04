@@ -1,5 +1,6 @@
 package com.fitness.procoach.coach.infrastructure;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,4 +13,6 @@ public interface CoachJpaRepository extends JpaRepository<CoachJpaEntity, UUID> 
 	Optional<CoachJpaEntity> findByUserId(UUID userId);
 
 	boolean existsByUserId(UUID userId);
+
+	List<CoachJpaEntity> findAllByOrderByNameAsc();
 }

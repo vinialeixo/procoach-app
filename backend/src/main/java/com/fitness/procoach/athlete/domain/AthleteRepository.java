@@ -1,5 +1,6 @@
 package com.fitness.procoach.athlete.domain;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,4 +19,10 @@ public interface AthleteRepository {
 
 	/** Atletas não removidos (soft-delete) da carteira do coach. */
 	List<Athlete> findActiveByCoachId(UUID coachId);
+
+	/**
+	 * Atletas não removidos de várias carteiras em uma única consulta — evita
+	 * N+1 na listagem administrativa de coaches (T-104).
+	 */
+	List<Athlete> findActiveByCoachIds(Collection<UUID> coachIds);
 }

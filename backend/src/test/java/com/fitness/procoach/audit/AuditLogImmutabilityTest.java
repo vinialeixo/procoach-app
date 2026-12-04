@@ -82,13 +82,16 @@ class AuditLogImmutabilityTest {
     }
 
     @Test
-    void findByAthlete_returnsReverseChronologicalOrder() {
+    void findByAthlete_returnsReverseChronologicalOrder() throws InterruptedException {
         UUID athleteId = UUID.randomUUID();
         UUID actorId = UUID.randomUUID();
 
-        // Create events in order: first DIET_CREATED, then ASSESSMENT_REGISTERED, then TRAINING_PLAN_VERSIONED
+        // Create events in order: first DIET_CREATED, then ASSESSMENT_REGISTERED, then TRAINING_PLAN_VERSIONED.
+        // Pequeno espaçamento evita occurredAt empatado (ordenação depende do timestamp).
         auditService.record("Diet", UUID.randomUUID(), athleteId, "DIET_CREATED", actorId, "{}");
+        Thread.sleep(5);
         auditService.record("Assessment", UUID.randomUUID(), athleteId, "ASSESSMENT_REGISTERED", actorId, "{}");
+        Thread.sleep(5);
         auditService.record("TrainingPlan", UUID.randomUUID(), athleteId, "TRAINING_PLAN_VERSIONED", actorId, "{}");
 
         List<AuditLog> logs = auditLogRepository.findByAthlete(athleteId);

@@ -4,6 +4,8 @@ import com.fitness.procoach.coach.domain.Coach;
 import com.fitness.procoach.coach.domain.CoachId;
 import com.fitness.procoach.coach.domain.CoachRepository;
 import com.fitness.procoach.coach.domain.CoachStatus;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -73,5 +75,37 @@ public class CoachApplicationService {
 		}
 		Coach coach = Coach.register(CoachId.generate(), userId, name);
 		return repository.save(coach).id();
+	}
+
+	/**
+	 * Lista administrativa de coaches (T-104/US-043), sem expor o agregado.
+	 * Filtra por status e, por padrão, esconde arquivados ({@code CANCELLED}).
+	 */
+	public List<CoachSummary> list(CoachStatus status, boolean includeArchived) {
+		return repository.findAll().stream()
+				.filter(coach -> includeArchived || coach.status() != CoachStatus.CANCELLED)
+				.filter(coach -> status == null || coach.status() == status)
+				.map(CoachApplicationService::toSummary)
+				.toList();
+	}
+
+	/**
+	 * Resumo administrativo de um coach; 404 genérico quando não existe.
+	 * A visibilidade de arquivados é decidida pela camada admin.
+	 */
+	public CoachSummary requireSummaryById(UUID coachId) {
+		return repository.findById(CoachId.of(coachId))
+				.map(CoachApplicationService::toSummary)
+				.orElseThrow(() -> new CoachNotFoundException(coachId));
+	}
+
+	private static CoachSummary toSummary(Coach coach) {
+		return new CoachSummary(coach.id().value(), coach.userId(), coach.name(), coach.status(),
+				coach.createdAt(), coach.updatedAt());
+	}
+
+	/** Dados públicos do coach para leitura administrativa (nunca expõe JPA). */
+	public record CoachSummary(UUID id, UUID userId, String name, CoachStatus status,
+			Instant createdAt, Instant updatedAt) {
 	}
 }

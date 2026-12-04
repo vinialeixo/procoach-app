@@ -1,5 +1,6 @@
 package com.fitness.procoach.security.infrastructure;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -71,5 +72,20 @@ public class JpaUserRepository implements UserRepository {
 	@Transactional(readOnly = true)
 	public boolean existsByRoleId(UUID roleId) {
 		return jpaRepository.existsByRoleId(roleId);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<User> findAllByIdIn(Collection<UUID> ids) {
+		if (ids == null || ids.isEmpty()) {
+			return List.of();
+		}
+		return jpaRepository.findAllByIdIn(ids).stream().map(UserMapper::toDomain).toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public long countByRoleId(UUID roleId) {
+		return jpaRepository.countByRoleId(roleId);
 	}
 }
