@@ -57,7 +57,8 @@ public class JwtTokenService {
 	public String issueAccessToken(User user, String role) {
 		JwtClaimsSet.Builder claims = baseClaims(user, accessTokenTtl)
 				.claim(CLAIM_TYPE, TYPE_ACCESS)
-				.claim("role", role);
+				.claim("role", role)
+				.claim("mustChangePassword", user.isMustChangePassword());
 		if (user.getAthleteId() != null) {
 			claims.claim("athleteId", user.getAthleteId().toString());
 		}

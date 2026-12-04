@@ -12,14 +12,14 @@ import com.fitness.procoach.security.application.AuthService;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record LoginResponse(boolean mfaRequired, String challengeId, String accessToken, String refreshToken,
-		String tokenType, Long expiresIn, String role, UUID athleteId) {
+		String tokenType, Long expiresIn, String role, UUID athleteId, Boolean mustChangePassword) {
 
 	public static LoginResponse from(AuthService.LoginResult result) {
 		if (result.mfaRequired()) {
-			return new LoginResponse(true, result.challengeId(), null, null, null, null, null, null);
+			return new LoginResponse(true, result.challengeId(), null, null, null, null, null, null, null);
 		}
 		return new LoginResponse(false, null, result.tokens().accessToken(), result.tokens().refreshToken(),
 				result.tokens().tokenType(), result.tokens().expiresIn(), result.tokens().role(),
-				result.tokens().athleteId());
+				result.tokens().athleteId(), result.tokens().mustChangePassword());
 	}
 }

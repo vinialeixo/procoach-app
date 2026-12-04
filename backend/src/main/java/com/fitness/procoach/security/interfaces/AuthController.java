@@ -5,7 +5,6 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,23 +51,9 @@ public class AuthController {
 		}
 	}
 
-	@Operation(summary = "Cadastrar coach",
-			description = "Cria a conta do coach (ROLE_COACH) e já abre a sessão (auto-login): retorna o id do "
-					+ "usuário e o par de tokens. O MFA está desligado por padrão (procoach.security.mfa.enabled; backlog T-059).")
-	@ApiResponses({
-			@ApiResponse(responseCode = "201", description = "Conta criada com sucesso"),
-			@ApiResponse(responseCode = "400", description = "Campos inválidos ou ausentes"),
-			@ApiResponse(responseCode = "409", description = "E-mail já cadastrado") })
-	@PostMapping("/register")
-	public ResponseEntity<RegisterCoachResponse> register(@Valid @RequestBody RegisterCoachRequest request) {
-		AuthService.CoachRegistration registration = authService.registerCoach(request.name(), request.email(),
-				request.password());
-		return ResponseEntity.status(HttpStatus.CREATED).body(RegisterCoachResponse.from(registration));
-	}
-
 	@Operation(summary = "Login (etapa 1)",
-			description = "Valida e-mail/senha. Se o MFA estiver ativo, retorna mfaRequired=true + challengeId "
-					+ "(chamar /mfa/verify com o código do autenticador); senão, retorna o par de tokens.")
+			description = "Valida e-mail ou username + senha. Se o MFA estiver ativo, retorna mfaRequired=true + "
+					+ "challengeId (chamar /mfa/verify com o código do autenticador); senão, retorna o par de tokens.")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Autenticado ou desafio de MFA emitido"),
 			@ApiResponse(responseCode = "401", description = "Credenciais inválidas") })

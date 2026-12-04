@@ -66,4 +66,10 @@ public class JpaUserRepository implements UserRepository {
 	public List<User> findAll() {
 		return jpaRepository.findAll().stream().map(UserMapper::toDomain).toList();
 	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public boolean existsByRoleId(UUID roleId) {
+		return jpaRepository.existsByRoleId(roleId);
+	}
 }

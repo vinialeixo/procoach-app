@@ -61,19 +61,12 @@ class AuthControllerTest {
 		return "Bearer " + token;
 	}
 
-	private String registerCoachViaHttp(String email) throws Exception {
-		MvcResult result = mockMvc
-				.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{"name": "Coach Teste", "email": "%s", "password": "senha123!"}
-								""".formatted(email)))
-				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.userId").isString())
-				.andExpect(jsonPath("$.accessToken").isString())
-				.andExpect(jsonPath("$.refreshToken").isString())
-				.andExpect(jsonPath("$.role").value("COACH"))
-				.andReturn();
-		return JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+	/**
+	 * Cria um coach pelo serviço de aplicação: o cadastro público foi removido
+	 * (T-102). O token continua real, emitido pelo AuthService.
+	 */
+	private String createCoachSession(String email) throws Exception {
+		return authService.registerCoach("Coach Teste", email, "senha123!").tokens().accessToken();
 	}
 
 	@Test
@@ -85,8 +78,20 @@ class AuthControllerTest {
 	}
 
 	@Test
-	void registerCreatesCoachAndTokenGrantsAccess() throws Exception {
-		String coachToken = registerCoachViaHttp(uniqueEmail("coach"));
+	void publicCoachRegistrationEndpointNoLongerExists() throws Exception {
+		String coachToken = createCoachSession(uniqueEmail("coach-sem-registro"));
+
+		mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+						.header("Authorization", bearer(coachToken))
+						.content("""
+								{"name": "Coach Teste", "email": "%s", "password": "senha123!"}
+								""".formatted(uniqueEmail("novo"))))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void createdCoachSessionGrantsAccess() throws Exception {
+		String coachToken = createCoachSession(uniqueEmail("coach"));
 
 		// O coach autenticado consegue ler a própria carteira (atleta criado por ele).
 		String athleteId = registerAthleteViaHttp(coachToken);
@@ -112,7 +117,7 @@ class AuthControllerTest {
 	@Test
 	void loginWithoutMfaReturnsTokensAndWrongPasswordReturns401() throws Exception {
 		String email = uniqueEmail("login");
-		registerCoachViaHttp(email);
+		createCoachSession(email);
 
 		mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -141,7 +146,7 @@ class AuthControllerTest {
 	@Test
 	void twoStepLoginWithMfaOverHttp() throws Exception {
 		String email = uniqueEmail("mfa");
-		String coachToken = registerCoachViaHttp(email);
+		String coachToken = createCoachSession(email);
 
 		// Ativa o MFA: setup gera o segredo, confirm valida o primeiro código.
 		MvcResult setup = mockMvc
@@ -204,7 +209,7 @@ class AuthControllerTest {
 	 */
 	@Test
 	void concurrentMfaSetupCallsNeverFailWithServerError() throws Exception {
-		String coachToken = registerCoachViaHttp(uniqueEmail("mfa-concorrente"));
+		String coachToken = createCoachSession(uniqueEmail("mfa-concorrente"));
 		int clients = 4;
 		ExecutorService executor = Executors.newFixedThreadPool(clients);
 		CountDownLatch start = new CountDownLatch(1);
@@ -234,7 +239,7 @@ class AuthControllerTest {
 	@Test
 	void refreshRotatesTokensAndRejectsAccessTokenAsRefresh() throws Exception {
 		String email = uniqueEmail("refresh");
-		registerCoachViaHttp(email);
+		createCoachSession(email);
 
 		MvcResult login = mockMvc
 				.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -281,7 +286,7 @@ class AuthControllerTest {
 
 	@Test
 	void athleteCanOnlyAccessOwnData() throws Exception {
-		String coachToken = registerCoachViaHttp(uniqueEmail("coach"));
+		String coachToken = createCoachSession(uniqueEmail("coach"));
 		UUID athleteA = UUID.fromString(registerAthleteViaHttp(coachToken));
 		UUID athleteB = UUID.randomUUID();
 		String tokenA = authService.registerAthleteCredential(uniqueEmail("athlete-a"), "senha123!", athleteA)
@@ -310,7 +315,7 @@ class AuthControllerTest {
 
 	@Test
 	void softDeleteRevokesAthleteAccessAndPendingInvites() throws Exception {
-		String coachToken = registerCoachViaHttp(uniqueEmail("coach"));
+		String coachToken = createCoachSession(uniqueEmail("coach"));
 		String athleteId = registerAthleteViaHttp(coachToken);
 		String athleteEmail = uniqueEmail("athlete-del");
 
@@ -388,7 +393,7 @@ class AuthControllerTest {
 
 	@Test
 	void finishedStatusRevokesAthleteAccessWhilePausedKeepsReadAccess() throws Exception {
-		String coachToken = registerCoachViaHttp(uniqueEmail("coach"));
+		String coachToken = createCoachSession(uniqueEmail("coach"));
 		String athleteId = registerAthleteViaHttp(coachToken);
 		String athleteEmail = uniqueEmail("athlete-fin");
 		var tokens = authService.registerAthleteCredential(athleteEmail, "senha123!", UUID.fromString(athleteId))

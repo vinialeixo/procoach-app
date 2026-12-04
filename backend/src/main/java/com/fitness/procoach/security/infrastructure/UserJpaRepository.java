@@ -4,6 +4,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface UserJpaRepository extends JpaRepository<UserJpaEntity, UUID> {
 
@@ -16,4 +18,7 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, UUID> {
 	boolean existsByAthleteId(UUID athleteId);
 
 	Optional<UserJpaEntity> findByAthleteId(UUID athleteId);
+
+	@Query("select count(u) > 0 from UserJpaEntity u where :roleId member of u.roleIds")
+	boolean existsByRoleId(@Param("roleId") UUID roleId);
 }

@@ -4,11 +4,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fitness.procoach.security.application.AuthService;
 import com.jayway.jsonpath.JsonPath;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.context.support.WebApplicationContextUtils;
 
 /**
  * Suporte de testes de integração (T-058): registra coaches e atletas com token
@@ -29,19 +31,16 @@ public final class CoachAthleteTestSupport {
 	}
 
 	/**
-	 * Registra um coach via HTTP e devolve o access token. O cadastro também
-	 * cria o agregado Coach vinculado ao User (T-058).
+	 * Cria um coach autenticado e devolve o access token. O cadastro público foi
+	 * removido na T-102 (convite-only), então o suporte usa a fachada da aplicação
+	 * diretamente — o token continua sendo JWT real emitido pelo AuthService e o
+	 * agregado Coach é criado como no fluxo de negócio (T-058).
 	 */
 	public static String registerCoach(MockMvc mockMvc, String email) throws Exception {
-		MvcResult result = mockMvc
-				.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-						.content("""
-								{"name": "Coach Teste", "email": "%s", "password": "senha123!"}
-								""".formatted(email)))
-				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.accessToken").isString())
-				.andReturn();
-		return JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+		AuthService authService = WebApplicationContextUtils
+				.getRequiredWebApplicationContext(mockMvc.getDispatcherServlet().getServletContext())
+				.getBean(AuthService.class);
+		return authService.registerCoach("Coach Teste", email, "senha123!").tokens().accessToken();
 	}
 
 	/**

@@ -50,12 +50,14 @@ public class SecurityConfig {
 				.csrf(csrf -> csrf.disable())
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(authorize -> authorize
-						// Públicos: login, cadastro de coach e as etapas autenticadas
-						// por token próprio (desafio de MFA / refresh token no corpo).
+						// Públicos: login e as etapas autenticadas por token próprio
+						// (desafio de MFA / refresh token no corpo). O cadastro público de
+						// coach foi removido (T-102/US-043): coach só entra por convite.
 						// Já /api/v1/auth/mfa/setup e /setup/confirm exigem Bearer válido.
-						.requestMatchers("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/mfa/verify",
-								"/api/v1/auth/refresh")
+						.requestMatchers("/api/v1/auth/login", "/api/v1/auth/mfa/verify", "/api/v1/auth/refresh")
 						.permitAll()
+						// Painel administrativo (T-102/T-104): exclusivo do papel ADMIN.
+						.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 						// Convite do atleta: consultar e aceitar são públicos (o token do convite é a
 						// credencial); gerar o convite (POST /invites) exige coach autenticado.
 						.requestMatchers(HttpMethod.GET, "/api/v1/auth/invites/*").permitAll()
