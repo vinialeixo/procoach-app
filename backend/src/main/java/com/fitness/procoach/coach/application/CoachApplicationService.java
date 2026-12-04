@@ -103,8 +103,41 @@ public class CoachApplicationService {
 	 * A visibilidade de arquivados é decidida pela camada admin.
 	 */
 	public CoachSummary requireSummaryById(UUID coachId) {
+		return toSummary(requireCoach(coachId));
+	}
+
+	/**
+	 * Suspende um coach ACTIVE (T-105/US-043). Transição inválida lança
+	 * {@link IllegalStateException}; a camada admin traduz para 409.
+	 */
+	public CoachSummary suspend(UUID coachId) {
+		Coach coach = requireCoach(coachId);
+		coach.suspend();
+		return toSummary(repository.save(coach));
+	}
+
+	/**
+	 * Reativa um coach SUSPENDED (T-105/US-043). Transição inválida lança
+	 * {@link IllegalStateException}; a camada admin traduz para 409.
+	 */
+	public CoachSummary reactivate(UUID coachId) {
+		Coach coach = requireCoach(coachId);
+		coach.reactivate();
+		return toSummary(repository.save(coach));
+	}
+
+	/**
+	 * Arquiva (soft-delete) um coach ACTIVE/SUSPENDED (T-105/US-043). O bloqueio
+	 * por atletas ativos é decidido pela camada admin antes de chamar este método.
+	 */
+	public CoachSummary cancel(UUID coachId) {
+		Coach coach = requireCoach(coachId);
+		coach.cancel();
+		return toSummary(repository.save(coach));
+	}
+
+	private Coach requireCoach(UUID coachId) {
 		return repository.findById(CoachId.of(coachId))
-				.map(CoachApplicationService::toSummary)
 				.orElseThrow(() -> new CoachNotFoundException(coachId));
 	}
 

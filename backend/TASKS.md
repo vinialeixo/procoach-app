@@ -294,7 +294,7 @@
 | [x] | **T-102** | E9 | US-043 | Papel `ADMIN` + `MANAGE_COACHES`, bootstrap `admin`/`procoach`, login por usuário/e-mail, troca obrigatória de senha e remoção do cadastro público (convite-only). *(GitHub #215.)* | Dev | Must | 3 | — |
 | [x] | **T-103** | E9 | US-043 | Convite de coach: agregado `CoachInvite`, migration `V810`, e-mail, preview/aceite público e vínculo da credencial. *(GitHub #216.)* | Dev | Must | 2 | T-102 |
 | [x] | **T-104** | E9 | US-043 | Módulo `admin` + API de leitura: `/admin/summary`, lista/detalhe de coaches e atletas por coach (sem conteúdo clínico). *(GitHub #217.)* | Dev | Must | 2 | T-102 |
-| [ ] | **T-105** | E9 | US-043 | Admin cria coach por convite, reenvia/revoga convite e suspende/reativa/arquiva com motivo, auditoria e bloqueio com atletas ativos. *(GitHub #218.)* | Dev | Must | 2 | T-103, T-104 |
+| [x] | **T-105** | E9 | US-043 | Admin cria coach por convite, reenvia/revoga convite e suspende/reativa/arquiva com motivo, auditoria e bloqueio com atletas ativos. *(GitHub #218.)* | Dev | Must | 2 | T-103, T-104 |
 | [ ] | **T-106** | E9 | US-043 | Gestão de admins: listar/criar, trocar a própria senha e resetar senha de outro admin, com invalidação de refresh e auditoria. *(GitHub #219.)* | Dev | Must | 2 | T-102 |
 
 ### Resumo do adendo — Painel Admin
