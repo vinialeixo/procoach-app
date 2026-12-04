@@ -1,5 +1,7 @@
 package com.fitness.procoach.security.infrastructure;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,4 +23,9 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, UUID> {
 
 	@Query("select count(u) > 0 from UserJpaEntity u where :roleId member of u.roleIds")
 	boolean existsByRoleId(@Param("roleId") UUID roleId);
+
+	List<UserJpaEntity> findAllByIdIn(Collection<UUID> ids);
+
+	@Query("select count(u) from UserJpaEntity u where :roleId member of u.roleIds")
+	long countByRoleId(@Param("roleId") UUID roleId);
 }

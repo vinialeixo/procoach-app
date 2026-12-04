@@ -3,6 +3,7 @@ package com.fitness.procoach.athlete.infrastructure;
 import com.fitness.procoach.athlete.domain.Athlete;
 import com.fitness.procoach.athlete.domain.AthleteId;
 import com.fitness.procoach.athlete.domain.AthleteRepository;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,6 +39,17 @@ public class AthleteRepositoryAdapter implements AthleteRepository {
 	@Transactional(readOnly = true)
 	public List<Athlete> findActiveByCoachId(UUID coachId) {
 		return jpaRepository.findByCoachIdAndDeletedFalseOrderByCreatedAtDesc(coachId).stream()
+				.map(AthleteMapper::toDomain)
+				.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<Athlete> findActiveByCoachIds(Collection<UUID> coachIds) {
+		if (coachIds == null || coachIds.isEmpty()) {
+			return List.of();
+		}
+		return jpaRepository.findByCoachIdInAndDeletedFalse(coachIds).stream()
 				.map(AthleteMapper::toDomain)
 				.toList();
 	}

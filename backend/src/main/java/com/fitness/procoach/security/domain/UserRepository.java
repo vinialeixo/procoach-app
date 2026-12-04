@@ -1,5 +1,6 @@
 package com.fitness.procoach.security.domain;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,4 +32,10 @@ public interface UserRepository {
 
 	/** Credencial vinculada ao atleta, se ele já criou o acesso. */
 	Optional<User> findByAthleteId(UUID athleteId);
+
+	/** Credenciais por id em lote — evita N+1 no painel admin (T-104). */
+	List<User> findAllByIdIn(Collection<UUID> ids);
+
+	/** Quantidade de credenciais com o papel informado (contagem de admins). */
+	long countByRoleId(UUID roleId);
 }

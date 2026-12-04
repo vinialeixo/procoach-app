@@ -14,9 +14,14 @@ import com.fitness.procoach.athlete.domain.Weight;
 import com.fitness.procoach.coach.application.CoachApplicationService;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.BeansException;
 import org.springframework.context.ApplicationContext;
@@ -274,6 +279,76 @@ public class AthleteApplicationService implements ApplicationContextAware {
 	}
 
 	public record RemoveAthleteCommand(UUID userId, UUID athleteId) {
+	}
+
+	/**
+	 * Leitura administrativa por {@code coachId} (T-104/US-043), sem depender
+	 * do usuário autenticado. Devolve apenas dados operacionais do atleta —
+	 * nunca dieta, treino ou avaliação.
+	 */
+	public List<AthleteSummary> listByCoachId(UUID coachId, String status) {
+		AthleteStatus filter = parseStatus(status);
+		return repository.findActiveByCoachId(coachId).stream()
+				.filter(athlete -> filter == null || athlete.status() == filter)
+				.map(AthleteApplicationService::toSummary)
+				.toList();
+	}
+
+	/** Quantidade de atletas {@code ACTIVE} por coach, em lote (sem N+1). */
+	public Map<UUID, Long> countActiveByCoachIds(Collection<UUID> coachIds) {
+		return countByCoachIds(coachIds).entrySet().stream()
+				.collect(java.util.stream.Collectors.toMap(Map.Entry::getKey,
+						entry -> entry.getValue().active(), (a, b) -> a, LinkedHashMap::new));
+	}
+
+	/** Contagens por status de atleta para vários coaches, em uma única consulta. */
+	public Map<UUID, AthleteCounts> countByCoachIds(Collection<UUID> coachIds) {
+		Map<UUID, AthleteCounts> counts = new LinkedHashMap<>();
+		if (coachIds == null || coachIds.isEmpty()) {
+			return counts;
+		}
+		coachIds.forEach(coachId -> counts.put(coachId, AthleteCounts.empty()));
+		for (Athlete athlete : repository.findActiveByCoachIds(coachIds)) {
+			counts.computeIfPresent(athlete.coachId(), (id, current) -> current.plus(athlete.status()));
+		}
+		return counts;
+	}
+
+	private static AthleteStatus parseStatus(String status) {
+		if (status == null || status.isBlank()) {
+			return null;
+		}
+		try {
+			return AthleteStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
+		} catch (IllegalArgumentException ex) {
+			throw new IllegalArgumentException("Status de atleta inválido: " + status);
+		}
+	}
+
+	private static AthleteSummary toSummary(Athlete athlete) {
+		return new AthleteSummary(athlete.id().value(), athlete.coachId(), athlete.name().value(),
+				athlete.status().name(), athlete.goal().name(), athlete.email(), athlete.createdAt());
+	}
+
+	/** Visão operacional do atleta para o painel admin (T-104). */
+	public record AthleteSummary(UUID id, UUID coachId, String name, String status, String goal,
+			String email, Instant createdAt) {
+	}
+
+	/** Contagens da carteira por status. */
+	public record AthleteCounts(long total, long active, long paused, long finished) {
+
+		public static AthleteCounts empty() {
+			return new AthleteCounts(0, 0, 0, 0);
+		}
+
+		AthleteCounts plus(AthleteStatus status) {
+			return switch (status) {
+				case ACTIVE -> new AthleteCounts(total + 1, active + 1, paused, finished);
+				case PAUSED -> new AthleteCounts(total + 1, active, paused + 1, finished);
+				case FINISHED -> new AthleteCounts(total + 1, active, paused, finished + 1);
+			};
+		}
 	}
 
 	/**

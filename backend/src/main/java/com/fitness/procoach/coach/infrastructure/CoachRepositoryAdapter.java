@@ -3,6 +3,7 @@ package com.fitness.procoach.coach.infrastructure;
 import com.fitness.procoach.coach.domain.Coach;
 import com.fitness.procoach.coach.domain.CoachId;
 import com.fitness.procoach.coach.domain.CoachRepository;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
@@ -43,5 +44,11 @@ public class CoachRepositoryAdapter implements CoachRepository {
 	@Transactional(readOnly = true)
 	public boolean existsByUserId(UUID userId) {
 		return jpaRepository.existsByUserId(userId);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<Coach> findAll() {
+		return jpaRepository.findAllByOrderByNameAsc().stream().map(CoachMapper::toDomain).toList();
 	}
 }

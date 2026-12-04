@@ -1,5 +1,6 @@
 package com.fitness.procoach.coach.domain;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,4 +18,7 @@ public interface CoachRepository {
 	Optional<Coach> findByUserId(UUID userId);
 
 	boolean existsByUserId(UUID userId);
+
+	/** Todos os coaches, ordenados por nome (leitura administrativa — T-104). */
+	List<Coach> findAll();
 }
