@@ -59,22 +59,42 @@ login (`AuthLayout.tsx`).
 - Cor: base grafite claro, navy profundo como ação primária, cobre como
   destaque pontual.
 
-## Integração com o núcleo (autenticação — T-008/T-011)
+## Integração com o núcleo (autenticação e painel admin — T-008/T-011/US-043)
 
-As telas de login/registro/MFA consomem os endpoints reais do módulo
-`com.fitness.procoach.security` (Spring Security + JWT + TOTP), documentados
-no Swagger do núcleo (`/swagger-ui.html`):
+A autenticação consome os endpoints reais do módulo `com.fitness.procoach.security`
+(Spring Security + JWT), documentados no Swagger do núcleo (`/swagger-ui.html`):
 
-- `POST /api/v1/auth/login` — se `mfaRequired`, o fluxo segue para
-  `POST /api/v1/auth/mfa/verify` com o `challengeId`; senão devolve
-  `accessToken`/`refreshToken` direto.
-- `POST /api/v1/auth/register`, `POST /api/v1/auth/mfa/setup` e
-  `POST /api/v1/auth/mfa/setup/confirm` — cadastro de coach + ativação do MFA.
+- `POST /api/v1/auth/login` — aceita e-mail ou usuário (`admin`) + senha e devolve `accessToken`/`refreshToken`.
+- `POST /api/v1/auth/refresh` — renova a sessão (recusa tokens anteriores à troca/reset de senha ou coaches suspensos/arquivados).
+- **Onboarding de coach é convite-only (US-043):** o cadastro público (`/registro` e `POST /api/v1/auth/register`) foi removido. Novos coaches são criados pelo administrador em `/admin/coaches` e ativam o acesso via link de uso único `/convite-coach/:token` (`GET/POST /api/v1/auth/coach-invites/{token}`).
 
-O `src/lib/api-client.ts` anexa `Authorization: Bearer <token>` em toda
-requisição e limpa a sessão em 401. O `ProtectedRoute`/`RoleRedirect` usam o
-claim `role` do JWT apenas para navegação (COACH → `/coach`, ATHLETE →
-`/athlete`) — a autorização real é sempre validada no núcleo (RBAC, RN-01).
+O `src/lib/api-client.ts` anexa `Authorization: Bearer <token>` em toda requisição, limpa a sessão em `401` e redireciona para `/admin/alterar-senha` em `403 PASSWORD_CHANGE_REQUIRED`. O `ProtectedRoute`/`RoleRedirect` usam o claim `role` do JWT apenas para navegação (`ADMIN` → `/admin`, `COACH` → `/coach`, `ATHLETE` → `/athlete`) — a autorização real é sempre validada no núcleo (RBAC, RN-01).
+
+## Modo standalone com mocks (MSW)
+
+Para desenvolver ou demonstrar todas as personas sem subir o backend Java:
+
+```bash
+npm run dev:mocks
+```
+
+Os mocks em `src/mocks/` são carregados **apenas** quando `VITE_USE_MOCKS === "true"` (preservando o *tree-shaking* do build de produção) e trazem seed com múltiplos coaches (ativo com atletas, convite pendente, suspenso e arquivado), atletas isolados por `coachId` e 2 contas administrativas:
+
+- **Admin:** `admin` (`admin@procoach.local`) / senha `procoach` (ou `beatriz.admin` / `senha-inicial` para testar a troca obrigatória de senha).
+- **Coach:** `coach@procoach.app` (qualquer senha exceto `wrong`).
+- **Atleta:** `lucas@procoach.app` (qualquer senha exceto `wrong`).
+- O `MockBanner` no topo permite alternar rapidamente entre **Admin**, **Coach**, **Atleta** e resetar os dados em memória.
+
+## Testes automatizados e E2E (Playwright)
+
+```bash
+npm test                                    # Vitest (unitários, telas e camada MSW)
+npm run lint                                # ESLint
+npm run build                               # TypeScript + Vite build de produção
+npx playwright test admin-panel.spec.ts     # E2E do Painel Admin (US-043)
+```
+
+O `playwright.config.ts` sobe automaticamente o backend Java com H2 em memória (`127.0.0.1:8080`, criando o admin default `admin`/`procoach`) e o Vite (`127.0.0.1:5173`). Para rodar em um ambiente limpo, certifique-se de que as portas `8080` e `5173` estejam livres (ou pare instâncias anteriores do backend, já que a troca de senha do admin persiste enquanto o processo H2 estiver ativo). Checklist completo de aceite em [`../docs/qa/us-043-checklist.md`](../docs/qa/us-043-checklist.md).
 
 ## Próximos passos (backlog)
 

@@ -1,10 +1,8 @@
 import { http, HttpResponse } from "msw";
 import {
-  MOCK_ADMIN_CREDENTIALS,
   MOCK_ATHLETE_CREDENTIALS,
-  MOCK_COACH_CREDENTIALS,
+  findMockCoach,
   mockDb,
-  nextMockId,
 } from "../db";
 import { createMockJwt, extractBearerPayload } from "../jwt";
 
@@ -13,118 +11,248 @@ type LoginBody = {
   password?: string;
 };
 
-type RegisterBody = {
-  name?: string;
-  email?: string;
-  password?: string;
+type RefreshBody = {
+  refreshToken?: string;
 };
 
 type AcceptCoachInviteBody = {
   password?: string;
 };
 
+function makeRefreshToken(userId: string): string {
+  return `mock-refresh:${userId}:${Date.now()}`;
+}
+
+function parseRefreshToken(token?: string): { userId: string; issuedAt: number } | null {
+  if (!token) return null;
+  if (token.startsWith("mock-refresh:")) {
+    const parts = token.split(":");
+    if (parts.length === 3) {
+      const issuedAt = Number(parts[2]);
+      if (Number.isFinite(issuedAt)) {
+        return { userId: parts[1], issuedAt };
+      }
+    }
+  }
+  if (token.startsWith("mock-refresh-")) {
+    return { userId: token.slice("mock-refresh-".length), issuedAt: Date.now() };
+  }
+  return null;
+}
+
 export const authHandlers = [
   http.post("/api/v1/auth/login", async ({ request }) => {
     const body = (await request.json()) as LoginBody;
-    const email = body.email?.trim().toLowerCase() ?? "";
+    const identifier = body.email?.trim().toLowerCase() ?? "";
+    const password = body.password ?? "";
 
-    if (!email || !body.password || body.password === "wrong") {
+    if (!identifier || !password || password === "wrong") {
       return HttpResponse.json(
         { code: "INVALID_CREDENTIALS", message: "E-mail ou senha incorretos." },
         { status: 401 }
       );
     }
 
-    if (
-      email === MOCK_ADMIN_CREDENTIALS.username ||
-      email === MOCK_ADMIN_CREDENTIALS.email
-    ) {
+    // 1) Administradores (aceita username ou e-mail — BR-ADM-10)
+    const admin = mockDb.adminAccounts.find(
+      (item) =>
+        item.email.toLowerCase() === identifier ||
+        item.username.toLowerCase() === identifier
+    );
+    if (admin) {
+      if (!admin.enabled || password !== admin.password) {
+        return HttpResponse.json(
+          { code: "INVALID_CREDENTIALS", message: "E-mail ou senha incorretos." },
+          { status: 401 }
+        );
+      }
       const accessToken = createMockJwt({
-        sub: MOCK_ADMIN_CREDENTIALS.id,
+        sub: admin.id,
         role: "ADMIN",
-        email: MOCK_ADMIN_CREDENTIALS.email,
-        name: MOCK_ADMIN_CREDENTIALS.name,
-        mustChangePassword: false,
+        email: admin.email,
+        name: admin.username,
+        mustChangePassword: admin.mustChangePassword,
       });
       return HttpResponse.json({
         accessToken,
-        refreshToken: `mock-refresh-${MOCK_ADMIN_CREDENTIALS.id}`,
+        refreshToken: makeRefreshToken(admin.id),
+        tokenType: "Bearer",
+        role: "ADMIN",
+        mustChangePassword: admin.mustChangePassword,
       });
     }
 
+    // 2) Atletas com credencial ativa
     const athlete = mockDb.athletes.find(
-      (item) => item.email?.toLowerCase() === email && item.hasCredential
+      (item) => item.email?.toLowerCase() === identifier && item.hasCredential
     );
-
     if (athlete) {
       const accessToken = createMockJwt({
         sub: athlete.id,
         role: "ATHLETE",
         athleteId: athlete.id,
-        email: athlete.email ?? email,
+        email: athlete.email ?? identifier,
         name: athlete.name,
       });
       return HttpResponse.json({
         accessToken,
-        refreshToken: `mock-refresh-${athlete.id}`,
+        refreshToken: makeRefreshToken(athlete.id),
+        tokenType: "Bearer",
+        role: "ATHLETE",
+        athleteId: athlete.id,
+        mustChangePassword: false,
       });
     }
 
-    const accessToken = createMockJwt({
-      sub: mockDb.coach.id,
-      role: "COACH",
-      email: email || MOCK_COACH_CREDENTIALS.email,
-      name: mockDb.coach.name,
-    });
-
-    return HttpResponse.json({
-      accessToken,
-      refreshToken: `mock-refresh-${mockDb.coach.id}`,
-    });
-  }),
-
-  http.post("/api/v1/auth/register", async ({ request }) => {
-    const body = (await request.json()) as RegisterBody;
-    const email = body.email?.trim().toLowerCase() ?? "";
-    const name = body.name?.trim() || "Novo Coach";
-
-    if (!email || !body.password) {
-      return HttpResponse.json(
-        { code: "VALIDATION_ERROR", message: "Dados obrigatórios ausentes." },
-        { status: 400 }
-      );
+    // 3) Coaches cadastrados (bloqueia SUSPENDED, CANCELLED ou convite pendente — BR-ADM-03/05)
+    const coach = mockDb.coaches.find(
+      (item) => item.email.toLowerCase() === identifier
+    );
+    if (coach) {
+      if (coach.status !== "ACTIVE" || coach.accessStatus !== "ACTIVE") {
+        return HttpResponse.json(
+          { code: "INVALID_CREDENTIALS", message: "E-mail ou senha incorretos." },
+          { status: 401 }
+        );
+      }
+      if (coach.password && password !== coach.password) {
+        return HttpResponse.json(
+          { code: "INVALID_CREDENTIALS", message: "E-mail ou senha incorretos." },
+          { status: 401 }
+        );
+      }
+      mockDb.currentCoachId = coach.id;
+      const accessToken = createMockJwt({
+        sub: coach.id,
+        role: "COACH",
+        email: coach.email,
+        name: coach.name,
+      });
+      return HttpResponse.json({
+        accessToken,
+        refreshToken: makeRefreshToken(coach.id),
+        tokenType: "Bearer",
+        role: "COACH",
+        mustChangePassword: false,
+      });
     }
 
-    const userId = nextMockId("coach");
-    mockDb.coach = { id: userId, name, email };
-
-    const accessToken = createMockJwt({
-      sub: userId,
-      role: "COACH",
-      email,
-      name,
-    });
-
     return HttpResponse.json(
-      {
-        userId,
-        accessToken,
-        refreshToken: `mock-refresh-${userId}`,
-      },
-      { status: 201 }
+      { code: "INVALID_CREDENTIALS", message: "E-mail ou senha incorretos." },
+      { status: 401 }
     );
   }),
 
-  http.post("/api/v1/auth/refresh", () => {
+  // Cadastro público de coach removido (BR-ADM-09 — convite-only)
+  http.post("/api/v1/auth/register", () => {
+    return HttpResponse.json(
+      {
+        code: "NOT_FOUND",
+        message: "Cadastro público desativado. Novos coaches entram apenas por convite.",
+      },
+      { status: 404 }
+    );
+  }),
+
+  http.post("/api/v1/auth/refresh", async ({ request }) => {
+    let body: RefreshBody;
+    try {
+      body = (await request.json()) as RefreshBody;
+    } catch {
+      body = {};
+    }
+
+    const parsed = parseRefreshToken(body.refreshToken);
+    if (parsed) {
+      const admin = mockDb.adminAccounts.find((a) => a.id === parsed.userId);
+      if (admin) {
+        if (
+          !admin.enabled ||
+          (admin.passwordChangedAt !== null && parsed.issuedAt < admin.passwordChangedAt)
+        ) {
+          return HttpResponse.json(
+            { code: "INVALID_REFRESH_TOKEN", message: "Sessão invalidada." },
+            { status: 401 }
+          );
+        }
+        const accessToken = createMockJwt({
+          sub: admin.id,
+          role: "ADMIN",
+          email: admin.email,
+          name: admin.username,
+          mustChangePassword: admin.mustChangePassword,
+        });
+        return HttpResponse.json({
+          accessToken,
+          refreshToken: makeRefreshToken(admin.id),
+          tokenType: "Bearer",
+          role: "ADMIN",
+          mustChangePassword: admin.mustChangePassword,
+        });
+      }
+
+      const coach = mockDb.coaches.find((c) => c.id === parsed.userId);
+      if (coach) {
+        if (coach.status !== "ACTIVE" || coach.accessStatus !== "ACTIVE") {
+          return HttpResponse.json(
+            { code: "INVALID_REFRESH_TOKEN", message: "Sessão invalidada." },
+            { status: 401 }
+          );
+        }
+        const accessToken = createMockJwt({
+          sub: coach.id,
+          role: "COACH",
+          email: coach.email,
+          name: coach.name,
+        });
+        return HttpResponse.json({
+          accessToken,
+          refreshToken: makeRefreshToken(coach.id),
+          tokenType: "Bearer",
+          role: "COACH",
+          mustChangePassword: false,
+        });
+      }
+
+      const athlete = mockDb.athletes.find((a) => a.id === parsed.userId);
+      if (athlete && athlete.hasCredential) {
+        const accessToken = createMockJwt({
+          sub: athlete.id,
+          role: "ATHLETE",
+          athleteId: athlete.id,
+          email: athlete.email ?? MOCK_ATHLETE_CREDENTIALS.email,
+          name: athlete.name,
+        });
+        return HttpResponse.json({
+          accessToken,
+          refreshToken: makeRefreshToken(athlete.id),
+          tokenType: "Bearer",
+          role: "ATHLETE",
+          athleteId: athlete.id,
+          mustChangePassword: false,
+        });
+      }
+    }
+
+    const activeCoach = findMockCoach(mockDb.currentCoachId);
+    if (activeCoach.status !== "ACTIVE" || activeCoach.accessStatus !== "ACTIVE") {
+      return HttpResponse.json(
+        { code: "INVALID_REFRESH_TOKEN", message: "Sessão invalidada." },
+        { status: 401 }
+      );
+    }
     const accessToken = createMockJwt({
-      sub: mockDb.coach.id,
+      sub: activeCoach.id,
       role: "COACH",
-      email: mockDb.coach.email,
-      name: mockDb.coach.name,
+      email: activeCoach.email,
+      name: activeCoach.name,
     });
     return HttpResponse.json({
       accessToken,
-      refreshToken: `mock-refresh-${mockDb.coach.id}`,
+      refreshToken: makeRefreshToken(activeCoach.id),
+      tokenType: "Bearer",
+      role: "COACH",
+      mustChangePassword: false,
     });
   }),
 
@@ -135,6 +263,17 @@ export const authHandlers = [
         { code: "UNAUTHORIZED", message: "Sessão inválida." },
         { status: 401 }
       );
+    }
+
+    if (payload.role === "ADMIN") {
+      const admin = mockDb.adminAccounts.find((item) => item.id === payload.sub);
+      return HttpResponse.json({
+        id: payload.sub ?? admin?.id,
+        role: "ADMIN",
+        name: admin?.username ?? payload.name ?? "admin",
+        email: admin?.email ?? payload.email ?? "admin@procoach.local",
+        mustChangePassword: admin?.mustChangePassword ?? payload.mustChangePassword ?? false,
+      });
     }
 
     if (payload.role === "ATHLETE") {
@@ -151,11 +290,12 @@ export const authHandlers = [
       });
     }
 
+    const coach = findMockCoach(payload.sub ?? mockDb.currentCoachId);
     return HttpResponse.json({
-      id: payload.sub ?? mockDb.coach.id,
+      id: coach.id,
       role: "COACH",
-      name: mockDb.coach.name,
-      email: mockDb.coach.email,
+      name: coach.name,
+      email: coach.email,
     });
   }),
 
@@ -205,12 +345,12 @@ export const authHandlers = [
     }
 
     invite.status = "ACCEPTED";
-    const coach = mockDb.adminCoaches.find(
-      (item) => item.coachId === invite.coachId
-    );
+    const coach = mockDb.coaches.find((item) => item.id === invite.coachId);
     if (coach) {
       coach.accessStatus = "ACTIVE";
       coach.inviteExpiresAt = null;
+      coach.password = password;
+      mockDb.currentCoachId = coach.id;
     }
 
     const accessToken = createMockJwt({
@@ -221,7 +361,7 @@ export const authHandlers = [
     });
     return HttpResponse.json({
       accessToken,
-      refreshToken: `mock-refresh-${invite.coachId}`,
+      refreshToken: makeRefreshToken(invite.coachId),
       tokenType: "Bearer",
       role: "COACH",
       mustChangePassword: false,

@@ -1,7 +1,13 @@
 import { http, HttpResponse } from "msw";
 import type { AthleteStatus, Goal, Sex } from "@/lib/athletes";
-import { mockDb, nextMockId, type MockApiAthlete, type MockInviteRecord } from "../db";
-import { createMockJwt } from "../jwt";
+import {
+  mockDb,
+  nextMockId,
+  resolveMockCoachId,
+  type MockApiAthlete,
+  type MockInviteRecord,
+} from "../db";
+import { createMockJwt, extractBearerPayload } from "../jwt";
 
 type CreateAthleteBody = {
   name: string;
@@ -29,29 +35,59 @@ type AcceptInviteBody = {
 
 export const athletesHandlers = [
   http.get("/api/v1/athletes", ({ request }) => {
+    const payload = extractBearerPayload(request);
+    if (payload?.role === "ADMIN") {
+      return HttpResponse.json(
+        { code: "FORBIDDEN", message: "Admin não acessa endpoints clínicos de coach." },
+        { status: 403 }
+      );
+    }
+    const coachId = resolveMockCoachId(request);
     const url = new URL(request.url);
     const status = url.searchParams.get("status");
-    const items = status
-      ? mockDb.athletes.filter((athlete) => athlete.status === status)
-      : mockDb.athletes;
+    const roster = mockDb.athletes.filter((athlete) => athlete.coachId === coachId);
+    const items = status ? roster.filter((athlete) => athlete.status === status) : roster;
     return HttpResponse.json(items);
   }),
 
-  http.get("/api/v1/athletes/:id", ({ params }) => {
+  http.get("/api/v1/athletes/:id", ({ params, request }) => {
+    const payload = extractBearerPayload(request);
+    if (payload?.role === "ADMIN") {
+      return HttpResponse.json(
+        { code: "FORBIDDEN", message: "Admin não acessa ficha clínica do atleta." },
+        { status: 403 }
+      );
+    }
     const athlete = mockDb.athletes.find((item) => item.id === params.id);
     if (!athlete) {
       return HttpResponse.json({ message: "Atleta não encontrado." }, { status: 404 });
+    }
+    if (payload?.role === "ATHLETE" && payload.athleteId !== athlete.id) {
+      return HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 });
+    }
+    if (payload?.role === "COACH" && athlete.coachId !== payload.sub) {
+      return HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 });
     }
     return HttpResponse.json(athlete);
   }),
 
   http.post("/api/v1/athletes", async ({ request }) => {
+    const payload = extractBearerPayload(request);
+    if (payload?.role === "ADMIN") {
+      return HttpResponse.json(
+        { code: "FORBIDDEN", message: "Admin não cadastra atletas." },
+        { status: 403 }
+      );
+    }
+    const coachId = resolveMockCoachId(request);
     const body = (await request.json()) as CreateAthleteBody;
     const cleanEmail = body.email?.trim().toLowerCase() || null;
 
     if (
       cleanEmail &&
-      mockDb.athletes.some((item) => item.email?.toLowerCase() === cleanEmail)
+      (mockDb.athletes.some((item) => item.email?.toLowerCase() === cleanEmail) ||
+        mockDb.coaches.some((item) => item.email.toLowerCase() === cleanEmail) ||
+        mockDb.adminAccounts.some((item) => item.email.toLowerCase() === cleanEmail))
     ) {
       return HttpResponse.json(
         { code: "EMAIL_IN_USE", message: "Já existe um atleta com este e-mail." },
@@ -61,6 +97,7 @@ export const athletesHandlers = [
 
     const created: MockApiAthlete = {
       id: nextMockId("athlete"),
+      coachId,
       name: body.name.trim(),
       email: cleanEmail,
       sex: body.sex,
@@ -115,7 +152,8 @@ export const athletesHandlers = [
 
     const email = body.email.trim().toLowerCase();
     const emailUsedByAnother =
-      email === mockDb.coach.email.toLowerCase() ||
+      mockDb.coaches.some((item) => item.email.toLowerCase() === email) ||
+      mockDb.adminAccounts.some((item) => item.email.toLowerCase() === email) ||
       mockDb.athletes.some(
         (item) =>
           item.id !== athlete.id &&

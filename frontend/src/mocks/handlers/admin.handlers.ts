@@ -3,7 +3,7 @@ import {
   mockDb,
   nextMockId,
   MOCK_ADMIN_CREDENTIALS,
-  MOCK_COACH_CREDENTIALS,
+  type MockCoach,
 } from "../db";
 import { createMockJwt, extractBearerPayload } from "../jwt";
 import type {
@@ -47,61 +47,104 @@ function withoutPassword(account: AdminAccount): AdminAccount {
   };
 }
 
-function adminAthletesFor(coachId: string): AdminAthlete[] {
-  // O mock ainda concentra a carteira operacional no coach principal.
-  // Atletas de outros coaches entram na sincronização de mocks da T-111.
-  if (coachId !== MOCK_COACH_CREDENTIALS.id) return [];
+/**
+ * Defesa de RBAC e troca obrigatória de senha no mock.
+ * Quando um Bearer token está presente:
+ *  - role !== ADMIN -> 403 FORBIDDEN (BR-ADM-01)
+ *  - mustChangePassword === true (exceto PUT /admin/me/password) -> 403 PASSWORD_CHANGE_REQUIRED (BR-ADM-10)
+ * Requisições sem header continuam permitidas para testes de componente que montam telas isoladas.
+ */
+function guardAdminAccess(
+  request: Request,
+  options?: { allowWhenPasswordChangeRequired?: boolean }
+): Response | null {
+  const payload = extractBearerPayload(request);
+  if (!payload) return null;
 
-  return mockDb.athletes.map((athlete) => ({
-    athleteId: athlete.id,
-    name: athlete.name,
-    status: athlete.status,
-    goal: athlete.goal,
-    accessStatus: athlete.hasCredential
-      ? "HAS_ACCESS"
-      : athlete.pendingInvite
-        ? "INVITE_PENDING"
-        : "NO_ACCESS",
-    createdAt: athlete.createdAt,
-  }));
+  if (payload.role !== "ADMIN") {
+    return HttpResponse.json(
+      { code: "FORBIDDEN", message: "Acesso restrito a administradores." },
+      { status: 403 }
+    );
+  }
+
+  if (!options?.allowWhenPasswordChangeRequired && payload.mustChangePassword === true) {
+    return HttpResponse.json(
+      {
+        code: "PASSWORD_CHANGE_REQUIRED",
+        message: "Altere sua senha inicial antes de acessar o painel.",
+      },
+      { status: 403 }
+    );
+  }
+
+  return null;
 }
 
-function detailFor(coach: AdminCoach): AdminCoachDetail {
-  const athletes = adminAthletesFor(coach.coachId);
-  const hasMockRoster = athletes.length > 0;
-  const activeAthleteCount = hasMockRoster
-    ? athletes.filter((athlete) => athlete.status === "ACTIVE").length
-    : coach.activeAthleteCount;
-  const pausedAthleteCount = athletes.filter((athlete) => athlete.status === "PAUSED").length;
-  const finishedAthleteCount = athletes.filter(
-    (athlete) => athlete.status === "FINISHED"
-  ).length;
+function adminAthletesFor(coachId: string): AdminAthlete[] {
+  return mockDb.athletes
+    .filter((athlete) => athlete.coachId === coachId)
+    .map((athlete) => ({
+      athleteId: athlete.id,
+      name: athlete.name,
+      status: athlete.status,
+      goal: athlete.goal,
+      accessStatus: athlete.hasCredential
+        ? "HAS_ACCESS"
+        : athlete.pendingInvite
+          ? "INVITE_PENDING"
+          : "NO_ACCESS",
+      createdAt: athlete.createdAt,
+    }));
+}
+
+function toAdminCoach(coach: MockCoach): AdminCoach {
+  const athletes = adminAthletesFor(coach.id);
+  const activeAthleteCount = athletes.filter((a) => a.status === "ACTIVE").length;
+  return {
+    coachId: coach.id,
+    name: coach.name,
+    email: coach.email,
+    status: coach.status,
+    accessStatus: coach.accessStatus,
+    athleteCount: athletes.length,
+    activeAthleteCount,
+    createdAt: coach.createdAt,
+    inviteExpiresAt: coach.inviteExpiresAt ?? null,
+  };
+}
+
+function detailFor(coach: MockCoach): AdminCoachDetail {
+  const summary = toAdminCoach(coach);
+  const athletes = adminAthletesFor(coach.id);
+  const pausedAthleteCount = athletes.filter((a) => a.status === "PAUSED").length;
+  const finishedAthleteCount = athletes.filter((a) => a.status === "FINISHED").length;
 
   return {
-    ...coach,
-    athleteCount: hasMockRoster ? athletes.length : coach.athleteCount,
-    activeAthleteCount,
-    pausedAthleteCount: hasMockRoster
-      ? pausedAthleteCount
-      : Math.max(0, coach.athleteCount - coach.activeAthleteCount),
+    ...summary,
+    pausedAthleteCount,
     finishedAthleteCount,
   };
 }
 
 export const adminHandlers = [
-  http.get("/api/v1/admin/summary", () => {
-    const activeCoaches = mockDb.adminCoaches.filter((c) => c.status === "ACTIVE").length;
-    const suspendedCoaches = mockDb.adminCoaches.filter((c) => c.status === "SUSPENDED").length;
-    const cancelledCoaches = mockDb.adminCoaches.filter((c) => c.status === "CANCELLED").length;
-    const pendingInvites = mockDb.adminCoaches.filter(
+  http.get("/api/v1/admin/summary", ({ request }) => {
+    const denied = guardAdminAccess(request);
+    if (denied) return denied;
+
+    const coaches = mockDb.coaches.map(toAdminCoach);
+    const activeCoaches = coaches.filter((c) => c.status === "ACTIVE").length;
+    const suspendedCoaches = coaches.filter((c) => c.status === "SUSPENDED").length;
+    const cancelledCoaches = coaches.filter((c) => c.status === "CANCELLED").length;
+    const pendingInvites = coaches.filter(
       (c) => c.accessStatus === "INVITE_PENDING" && c.status !== "CANCELLED"
     ).length;
-    const activeAthletes = mockDb.adminCoaches
+    const activeAthletes = coaches
       .filter((c) => c.status !== "CANCELLED")
       .reduce((acc, c) => acc + c.activeAthleteCount, 0);
 
     return HttpResponse.json({
-      totalCoaches: mockDb.adminCoaches.filter((c) => c.status !== "CANCELLED").length,
+      totalCoaches: coaches.filter((c) => c.status !== "CANCELLED").length,
       activeCoaches,
       suspendedCoaches,
       cancelledCoaches,
@@ -112,13 +155,16 @@ export const adminHandlers = [
   }),
 
   http.get("/api/v1/admin/coaches", ({ request }) => {
+    const denied = guardAdminAccess(request);
+    if (denied) return denied;
+
     const url = new URL(request.url);
     const status = url.searchParams.get("status") as CoachStatus | null;
     const accessStatus = url.searchParams.get("accessStatus") as CoachAccessStatus | null;
     const search = url.searchParams.get("search")?.trim().toLowerCase() ?? "";
     const includeArchived = url.searchParams.get("includeArchived") === "true";
 
-    const items = mockDb.adminCoaches.filter((c) => {
+    const items = mockDb.coaches.map(toAdminCoach).filter((c) => {
       if (!includeArchived && c.status === "CANCELLED") return false;
       if (status && c.status !== status) return false;
       if (accessStatus && c.accessStatus !== accessStatus) return false;
@@ -135,8 +181,11 @@ export const adminHandlers = [
     return HttpResponse.json({ items, total: items.length });
   }),
 
-  http.get("/api/v1/admin/coaches/:coachId", ({ params }) => {
-    const coach = mockDb.adminCoaches.find((c) => c.coachId === params.coachId);
+  http.get("/api/v1/admin/coaches/:coachId", ({ params, request }) => {
+    const denied = guardAdminAccess(request);
+    if (denied) return denied;
+
+    const coach = mockDb.coaches.find((c) => c.id === params.coachId);
     if (!coach || coach.status === "CANCELLED") {
       return HttpResponse.json({ code: "COACH_NOT_FOUND" }, { status: 404 });
     }
@@ -144,19 +193,25 @@ export const adminHandlers = [
   }),
 
   http.get("/api/v1/admin/coaches/:coachId/athletes", ({ params, request }) => {
-    const coach = mockDb.adminCoaches.find((c) => c.coachId === params.coachId);
+    const denied = guardAdminAccess(request);
+    if (denied) return denied;
+
+    const coach = mockDb.coaches.find((c) => c.id === params.coachId);
     if (!coach || coach.status === "CANCELLED") {
       return HttpResponse.json({ code: "COACH_NOT_FOUND" }, { status: 404 });
     }
     const status = new URL(request.url).searchParams.get("status");
-    const athletes = adminAthletesFor(coach.coachId).filter(
+    const athletes = adminAthletesFor(coach.id).filter(
       (athlete) => !status || athlete.status === status
     );
     return HttpResponse.json(athletes);
   }),
 
   http.post("/api/v1/admin/coaches/:coachId/status", async ({ params, request }) => {
-    const coach = mockDb.adminCoaches.find((c) => c.coachId === params.coachId);
+    const denied = guardAdminAccess(request);
+    if (denied) return denied;
+
+    const coach = mockDb.coaches.find((c) => c.id === params.coachId);
     if (!coach) {
       return HttpResponse.json({ code: "COACH_NOT_FOUND" }, { status: 404 });
     }
@@ -195,7 +250,7 @@ export const adminHandlers = [
     }
 
     if (target === "CANCELLED") {
-      const activeAthletes = adminAthletesFor(coach.coachId).filter(
+      const activeAthletes = adminAthletesFor(coach.id).filter(
         (athlete) => athlete.status === "ACTIVE"
       ).length;
       if (activeAthletes > 0) {
@@ -213,20 +268,28 @@ export const adminHandlers = [
     coach.status = target;
     if (target === "SUSPENDED" || target === "CANCELLED") {
       coach.accessStatus = "DISABLED";
+      for (const inv of mockDb.coachInvites) {
+        if (inv.coachId === coach.id && inv.status === "PENDING") {
+          inv.status = "REVOKED";
+        }
+      }
     } else {
       coach.accessStatus = "ACTIVE";
     }
     coach.inviteExpiresAt = null;
 
     return HttpResponse.json({
-      id: coach.coachId,
-      coachId: coach.coachId,
+      id: coach.id,
+      coachId: coach.id,
       name: coach.name,
       status: coach.status,
     });
   }),
 
   http.post("/api/v1/admin/coaches", async ({ request }) => {
+    const denied = guardAdminAccess(request);
+    if (denied) return denied;
+
     const body = (await request.json()) as CreateCoachBody;
     const name = body.name?.trim() ?? "";
     const email = body.email?.trim().toLowerCase() ?? "";
@@ -238,7 +301,10 @@ export const adminHandlers = [
       );
     }
 
-    const exists = mockDb.adminCoaches.some((c) => c.email.toLowerCase() === email);
+    const exists =
+      mockDb.coaches.some((c) => c.email.toLowerCase() === email) ||
+      mockDb.adminAccounts.some((a) => a.email.toLowerCase() === email) ||
+      mockDb.athletes.some((a) => a.hasCredential && a.email?.toLowerCase() === email);
     if (exists) {
       return HttpResponse.json(
         {
@@ -254,19 +320,18 @@ export const adminHandlers = [
     const token = `tok_${nextMockId("invite")}`;
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-    const newCoach: AdminCoach = {
-      coachId,
+    const newCoach: MockCoach = {
+      id: coachId,
       name,
       email,
       status: "ACTIVE",
       accessStatus: "INVITE_PENDING",
-      athleteCount: 0,
-      activeAthleteCount: 0,
       createdAt: new Date().toISOString(),
       inviteExpiresAt: expiresAt,
+      password: null,
     };
 
-    mockDb.adminCoaches.unshift(newCoach);
+    mockDb.coaches.unshift(newCoach);
     mockDb.coachInvites.unshift({
       token,
       coachId,
@@ -290,8 +355,11 @@ export const adminHandlers = [
     );
   }),
 
-  http.post("/api/v1/admin/coaches/:coachId/invites/resend", ({ params }) => {
-    const coach = mockDb.adminCoaches.find((c) => c.coachId === params.coachId);
+  http.post("/api/v1/admin/coaches/:coachId/invites/resend", ({ params, request }) => {
+    const denied = guardAdminAccess(request);
+    if (denied) return denied;
+
+    const coach = mockDb.coaches.find((c) => c.id === params.coachId);
     if (!coach) {
       return HttpResponse.json({ code: "COACH_NOT_FOUND" }, { status: 404 });
     }
@@ -305,22 +373,27 @@ export const adminHandlers = [
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     coach.accessStatus = "INVITE_PENDING";
     coach.inviteExpiresAt = expiresAt;
-    mockDb.coachInvites = mockDb.coachInvites.filter(
-      (invite) => invite.coachId !== coach.coachId
-    );
+    for (const inv of mockDb.coachInvites) {
+      if (inv.coachId === coach.id && inv.status === "PENDING") {
+        inv.status = "REVOKED";
+      }
+    }
     mockDb.coachInvites.unshift({
       token,
-      coachId: coach.coachId,
+      coachId: coach.id,
       coachName: coach.name,
       email: coach.email,
       expiresAt,
       status: "PENDING",
     });
-    return HttpResponse.json({ token, expiresAt, emailSent: false });
+    return HttpResponse.json({ token, expiresAt, emailSent: false }, { status: 201 });
   }),
 
-  http.delete("/api/v1/admin/coaches/:coachId/invites", ({ params }) => {
-    const coach = mockDb.adminCoaches.find((c) => c.coachId === params.coachId);
+  http.delete("/api/v1/admin/coaches/:coachId/invites", ({ params, request }) => {
+    const denied = guardAdminAccess(request);
+    if (denied) return denied;
+
+    const coach = mockDb.coaches.find((c) => c.id === params.coachId);
     if (!coach) {
       return HttpResponse.json({ code: "COACH_NOT_FOUND" }, { status: 404 });
     }
@@ -332,14 +405,25 @@ export const adminHandlers = [
     }
     coach.accessStatus = "DISABLED";
     coach.inviteExpiresAt = null;
+    for (const inv of mockDb.coachInvites) {
+      if (inv.coachId === coach.id && inv.status === "PENDING") {
+        inv.status = "REVOKED";
+      }
+    }
     return new HttpResponse(null, { status: 204 });
   }),
 
-  http.get("/api/v1/admin/admins", () => {
+  http.get("/api/v1/admin/admins", ({ request }) => {
+    const denied = guardAdminAccess(request);
+    if (denied) return denied;
+
     return HttpResponse.json(mockDb.adminAccounts.map(withoutPassword));
   }),
 
   http.post("/api/v1/admin/admins", async ({ request }) => {
+    const denied = guardAdminAccess(request);
+    if (denied) return denied;
+
     const body = (await request.json()) as CreateAdminBody;
     const username = body.username?.trim() ?? "";
     const email = body.email?.trim().toLowerCase() ?? "";
@@ -364,9 +448,8 @@ export const adminHandlers = [
       );
     }
     if (
-      mockDb.adminAccounts.some(
-        (account) => account.email.toLowerCase() === email
-      )
+      mockDb.adminAccounts.some((account) => account.email.toLowerCase() === email) ||
+      mockDb.coaches.some((coach) => coach.email.toLowerCase() === email)
     ) {
       return HttpResponse.json(
         { code: "EMAIL_IN_USE", message: "E-mail já está em uso." },
@@ -382,15 +465,21 @@ export const adminHandlers = [
       mustChangePassword: true,
       createdAt: new Date().toISOString(),
       password,
+      passwordChangedAt: null,
     };
     mockDb.adminAccounts.push(account);
     return HttpResponse.json(withoutPassword(account), { status: 201 });
   }),
 
   http.put("/api/v1/admin/admins/:userId/password", async ({ params, request }) => {
+    const denied = guardAdminAccess(request);
+    if (denied) return denied;
+
+    const payload = extractBearerPayload(request);
+    const actingAdminId = payload?.sub ?? MOCK_ADMIN_CREDENTIALS.id;
     const body = (await request.json()) as PasswordBody;
     const newPassword = body.newPassword ?? "";
-    if (params.userId === MOCK_ADMIN_CREDENTIALS.id) {
+    if (params.userId === actingAdminId) {
       return HttpResponse.json(
         {
           code: "SELF_PASSWORD_RESET_NOT_ALLOWED",
@@ -405,9 +494,7 @@ export const adminHandlers = [
         { status: 400 }
       );
     }
-    const account = mockDb.adminAccounts.find(
-      (item) => item.id === params.userId
-    );
+    const account = mockDb.adminAccounts.find((item) => item.id === params.userId);
     if (!account) {
       return HttpResponse.json(
         { code: "ADMIN_NOT_FOUND", message: "Administrador não encontrado." },
@@ -416,10 +503,14 @@ export const adminHandlers = [
     }
     account.password = newPassword;
     account.mustChangePassword = false;
+    account.passwordChangedAt = Date.now();
     return new HttpResponse(null, { status: 204 });
   }),
 
   http.put("/api/v1/admin/me/password", async ({ request }) => {
+    const denied = guardAdminAccess(request, { allowWhenPasswordChangeRequired: true });
+    if (denied) return denied;
+
     const payload = extractBearerPayload(request);
     if (!payload?.sub) {
       return HttpResponse.json(
@@ -458,8 +549,10 @@ export const adminHandlers = [
       );
     }
 
+    const changedAt = Date.now();
     account.password = newPassword;
     account.mustChangePassword = false;
+    account.passwordChangedAt = changedAt;
     const accessToken = createMockJwt({
       sub: account.id,
       role: "ADMIN",
@@ -469,7 +562,7 @@ export const adminHandlers = [
     });
     return HttpResponse.json({
       accessToken,
-      refreshToken: `mock-refresh-${account.id}`,
+      refreshToken: `mock-refresh:${account.id}:${changedAt}`,
       tokenType: "Bearer",
       role: "ADMIN",
       mustChangePassword: false,

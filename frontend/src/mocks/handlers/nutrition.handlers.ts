@@ -12,7 +12,7 @@ import {
   type Meal,
   type MealItem,
 } from "@/lib/diets";
-import { mockDb, nextMockId } from "../db";
+import { mockDb, nextMockId, resolveMockCoachId } from "../db";
 
 type CreateDietBody = {
   athleteId: string;
@@ -204,10 +204,11 @@ export const nutritionHandlers = [
   http.post("/api/v1/diets", async ({ request }) => {
     const body = (await request.json()) as CreateDietBody;
     const now = new Date().toISOString();
+    const coachId = resolveMockCoachId(request);
 
     const created: ApiDiet = {
       id: nextMockId("diet"),
-      coachId: mockDb.coach.id,
+      coachId,
       athleteId: body.athleteId,
       objective: body.objective,
       calories: body.calories,
@@ -222,8 +223,8 @@ export const nutritionHandlers = [
       updatedAt: now,
       readOnly: false,
       deleted: false,
-      createdBy: mockDb.coach.id,
-      updatedBy: mockDb.coach.id,
+      createdBy: coachId,
+      updatedBy: coachId,
       meals: [],
       totals: {
         calories: body.calories,
@@ -258,9 +259,10 @@ export const nutritionHandlers = [
     }
 
     const now = new Date().toISOString();
+    const coachId = resolveMockCoachId(request);
     source.readOnly = true;
     source.updatedAt = now;
-    source.updatedBy = mockDb.coach.id;
+    source.updatedBy = coachId;
 
     const highestVersion = mockDb.diets
       .filter((item) => item.athleteId === source.athleteId && !item.deleted)
@@ -284,8 +286,8 @@ export const nutritionHandlers = [
       updatedAt: now,
       readOnly: false,
       deleted: false,
-      createdBy: mockDb.coach.id,
-      updatedBy: mockDb.coach.id,
+      createdBy: coachId,
+      updatedBy: coachId,
       meals: clonedMeals,
     };
     recalculateDietTotals(created);
@@ -320,7 +322,7 @@ export const nutritionHandlers = [
 
     diet.status = body.status;
     diet.updatedAt = new Date().toISOString();
-    diet.updatedBy = mockDb.coach.id;
+    diet.updatedBy = resolveMockCoachId(request);
 
     return HttpResponse.json(diet);
   }),
@@ -354,12 +356,12 @@ export const nutritionHandlers = [
     diet.meals = [...meals, createdMeal].sort((a, b) => a.order - b.order);
     recalculateDietTotals(diet);
     diet.updatedAt = new Date().toISOString();
-    diet.updatedBy = mockDb.coach.id;
+    diet.updatedBy = resolveMockCoachId(request);
 
     return HttpResponse.json(diet, { status: 201 });
   }),
 
-  http.delete("/api/v1/diets/:id/meals/:mealId", ({ params }) => {
+  http.delete("/api/v1/diets/:id/meals/:mealId", ({ params, request }) => {
     const diet = mockDb.diets.find((item) => item.id === params.id && !item.deleted);
     if (!diet) {
       return HttpResponse.json({ message: "Dieta não encontrada." }, { status: 404 });
@@ -379,7 +381,7 @@ export const nutritionHandlers = [
     diet.meals = meals.filter((meal) => meal.id !== params.mealId);
     recalculateDietTotals(diet);
     diet.updatedAt = new Date().toISOString();
-    diet.updatedBy = mockDb.coach.id;
+    diet.updatedBy = resolveMockCoachId(request);
 
     return HttpResponse.json(diet);
   }),
@@ -421,12 +423,12 @@ export const nutritionHandlers = [
     meal.items.push(createdItem);
     recalculateDietTotals(diet);
     diet.updatedAt = new Date().toISOString();
-    diet.updatedBy = mockDb.coach.id;
+    diet.updatedBy = resolveMockCoachId(request);
 
     return HttpResponse.json(diet, { status: 201 });
   }),
 
-  http.delete("/api/v1/diets/:id/meals/:mealId/items/:itemId", ({ params }) => {
+  http.delete("/api/v1/diets/:id/meals/:mealId/items/:itemId", ({ params, request }) => {
     const diet = mockDb.diets.find((item) => item.id === params.id && !item.deleted);
     if (!diet) {
       return HttpResponse.json({ message: "Dieta não encontrada." }, { status: 404 });
@@ -446,7 +448,7 @@ export const nutritionHandlers = [
     meal.items = meal.items.filter((item) => item.id !== params.itemId);
     recalculateDietTotals(diet);
     diet.updatedAt = new Date().toISOString();
-    diet.updatedBy = mockDb.coach.id;
+    diet.updatedBy = resolveMockCoachId(request);
 
     return HttpResponse.json(diet);
   }),

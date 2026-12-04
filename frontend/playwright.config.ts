@@ -1,5 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
+const mavenWrapper = process.platform === "win32" ? "mvnw.cmd" : "./mvnw";
+
 export default defineConfig({
   testDir: ".",
   // Só specs E2E: sem isso o Playwright também coleta os *.test.tsx do Vitest
@@ -17,16 +19,17 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "mvn spring-boot:run",
+      command: `${mavenWrapper} spring-boot:run -Dspring-boot.run.profiles=h2 -Dspring-boot.run.useTestClasspath=true`,
       cwd: "../backend",
       url: "http://127.0.0.1:8080/actuator/health",
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,
       env: {
-        MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository",
         SPRING_PROFILES_ACTIVE: "h2",
         SPRING_DATASOURCE_URL:
           "jdbc:h2:mem:procoach-e2e;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=YEAR",
+        SPRING_DATASOURCE_USERNAME: "sa",
+        SPRING_DATASOURCE_PASSWORD: "",
         SPRING_DATASOURCE_DRIVER_CLASS_NAME: "org.h2.Driver",
         SPRING_FLYWAY_ENABLED: "false",
         SPRING_JPA_HIBERNATE_DDL_AUTO: "create-drop",

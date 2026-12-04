@@ -17,9 +17,20 @@ export function MockBanner() {
 
   async function handleSwitchRole(role: Role) {
     const [
-      { MOCK_ADMIN_CREDENTIALS, MOCK_ATHLETE_CREDENTIALS, MOCK_COACH_CREDENTIALS },
+      { MOCK_ADMIN_CREDENTIALS, MOCK_ATHLETE_CREDENTIALS, MOCK_COACH_CREDENTIALS, mockDb },
       { createMockJwt },
     ] = await Promise.all([import("@/mocks/db"), import("@/mocks/jwt")]);
+
+    if (role === "COACH") {
+      mockDb.currentCoachId = MOCK_COACH_CREDENTIALS.id;
+    }
+
+    const subjectId =
+      role === "ADMIN"
+        ? MOCK_ADMIN_CREDENTIALS.id
+        : role === "ATHLETE"
+          ? MOCK_ATHLETE_CREDENTIALS.athleteId
+          : MOCK_COACH_CREDENTIALS.id;
 
     const token =
       role === "ADMIN"
@@ -45,7 +56,7 @@ export function MockBanner() {
               name: MOCK_COACH_CREDENTIALS.name,
             });
 
-    saveSession(token, `mock-refresh-${role.toLowerCase()}`);
+    saveSession(token, `mock-refresh:${subjectId}:${Date.now()}`);
     queryClient.clear();
     window.location.assign(homeForRole(role));
   }
