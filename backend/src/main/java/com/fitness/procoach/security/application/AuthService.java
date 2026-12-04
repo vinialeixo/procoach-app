@@ -232,6 +232,11 @@ public class AuthService {
 				AuditData.of("role", primaryRole(user)));
 	}
 
+	/** Emite a sessão de um usuário já validado (ex.: aceite de convite do coach). */
+	AuthTokens issueSession(User user) {
+		return issueTokens(user);
+	}
+
 	private AuthTokens issueTokens(User user) {
 		String role = primaryRole(user);
 		return new AuthTokens(tokenService.issueAccessToken(user, role), tokenService.issueRefreshToken(user),

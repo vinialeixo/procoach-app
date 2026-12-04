@@ -62,6 +62,10 @@ public class SecurityConfig {
 						// credencial); gerar o convite (POST /invites) exige coach autenticado.
 						.requestMatchers(HttpMethod.GET, "/api/v1/auth/invites/*").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/v1/auth/invites/*/accept").permitAll()
+						// Convite do coach: consultar e aceitar são públicos (o token do convite é a
+						// credencial); emitir/reenviar/revogar é exclusivo do admin (T-105).
+						.requestMatchers(HttpMethod.GET, "/api/v1/auth/coach-invites/*").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/v1/auth/coach-invites/*/accept").permitAll()
 						.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 						// Sondas de liveness/readiness do Actuator (container/PaaS). Apenas
 						// leitura; o restante do Actuator continua autenticado.
