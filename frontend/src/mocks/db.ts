@@ -125,8 +125,8 @@ function createInitialState(): MockDbState {
         email: MOCK_COACH_CREDENTIALS.email,
         status: "ACTIVE",
         accessStatus: "ACTIVE",
-        athleteCount: 15,
-        activeAthleteCount: 12,
+        athleteCount: 3,
+        activeAthleteCount: 2,
         createdAt: "2026-01-10T12:00:00Z",
       },
       {
