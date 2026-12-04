@@ -1,5 +1,7 @@
 package com.fitness.procoach.security.application;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -217,6 +219,7 @@ public class AuthService {
 		Jwt jwt = tokenService.parse(refreshToken);
 		tokenService.requireType(jwt, JwtTokenService.TYPE_REFRESH);
 		User user = loadEnabledUser(jwt.getSubject());
+		requireTokenIssuedAfterPasswordChange(jwt, user);
 		if (user.getAthleteId() != null && !athleteAccessService.isAccessAllowed(user.getAthleteId())) {
 			throw new InvalidTokenException("Acesso do atleta revogado");
 		}
@@ -224,6 +227,20 @@ public class AuthService {
 			throw new InvalidTokenException("Acesso do coach revogado");
 		}
 		return issueTokens(user);
+	}
+
+	/**
+	 * Invalida refresh tokens emitidos antes da última troca/reset de senha
+	 * (T-106/US-043). O claim {@code iat} tem precisão de segundos; comparamos a
+	 * âncora truncada para não invalidar o token recém-emitido na mesma troca.
+	 */
+	private static void requireTokenIssuedAfterPasswordChange(Jwt jwt, User user) {
+		Instant changedAt = user.getPasswordChangedAt();
+		Instant issuedAt = jwt.getIssuedAt();
+		if (changedAt != null && issuedAt != null
+				&& issuedAt.isBefore(changedAt.truncatedTo(ChronoUnit.SECONDS))) {
+			throw new InvalidTokenException("Senha alterada; faça login novamente");
+		}
 	}
 
 	/** Login concluído (senha e, se ativo, segundo fator). O atleta aparece no histórico dele. */
