@@ -53,14 +53,17 @@ export function ChangePasswordPage() {
       setSaved(true);
       form.reset();
     } catch (error) {
-      const code = (error as { response?: { data?: { code?: string } } })
-        ?.response?.data?.code;
-      if (code === "INVALID_CURRENT_PASSWORD") {
-        setServerError("A senha atual está incorreta.");
-        return;
-      }
-      if (code === "DEFAULT_PASSWORD_NOT_ALLOWED") {
-        setServerError("Não é permitido reutilizar a senha padrão.");
+      const data = (error as { response?: { data?: { code?: string; message?: string } } })
+        ?.response?.data;
+      if (data?.code === "INVALID_PASSWORD") {
+        const message = data.message ?? "";
+        if (/atual/i.test(message)) {
+          setServerError("A senha atual está incorreta.");
+        } else if (/padr[aã]o/i.test(message)) {
+          setServerError("Não é permitido reutilizar a senha padrão.");
+        } else {
+          setServerError("Senha inválida: use de 8 a 72 caracteres.");
+        }
         return;
       }
       setServerError("Não foi possível alterar a senha. Tente novamente.");

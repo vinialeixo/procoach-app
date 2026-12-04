@@ -127,6 +127,17 @@ export function getRole(): Role | null {
  * Indica se o JWT atual exige troca obrigatória de senha antes de liberar
  * o painel administrativo (primeiro login do admin bootstrap ou admin recém-criado).
  */
+/**
+ * Id da conta autenticada (claim `sub`), usado apenas para ocultar ações que a
+ * própria conta não pode executar (ex.: resetar a própria senha). A regra é
+ * revalidada pelo backend.
+ */
+export function getCurrentUserId(): string | null {
+  const token = localStorage.getItem("procoach.token");
+  if (!token) return null;
+  return decodeJwtPayload(token)?.sub ?? null;
+}
+
 export function mustChangePassword(): boolean {
   const token = localStorage.getItem("procoach.token");
   if (!token) {
