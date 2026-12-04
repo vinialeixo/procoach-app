@@ -13,20 +13,24 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.fitness.procoach.athlete.application.AthleteNotFoundException;
+import com.fitness.procoach.security.application.AdminAccountNotFoundException;
 import com.fitness.procoach.security.application.AthleteAlreadyHasCredentialException;
 import com.fitness.procoach.security.application.EmailAlreadyRegisteredException;
 import com.fitness.procoach.security.application.InvalidInviteException;
 import com.fitness.procoach.security.application.InvalidCredentialsException;
 import com.fitness.procoach.security.application.InvalidMfaCodeException;
+import com.fitness.procoach.security.application.InvalidPasswordException;
 import com.fitness.procoach.security.application.InvalidTokenException;
 import com.fitness.procoach.security.application.MfaSetupException;
+import com.fitness.procoach.security.application.SelfPasswordResetException;
+import com.fitness.procoach.security.application.UsernameAlreadyInUseException;
 
 /**
  * Tradução das exceções de autenticação para HTTP (T-008), no mesmo formato de
  * erro dos demais módulos ({@code message} + {@code fields} quando aplicável).
  */
 @RestControllerAdvice(assignableTypes = { AuthController.class, AthleteInviteController.class,
-		AthleteInviteAdminController.class, CoachInviteController.class })
+		AthleteInviteAdminController.class, CoachInviteController.class, AdminAccountController.class })
 public class SecurityExceptionHandler {
 
 	@ExceptionHandler(InvalidCredentialsException.class)
@@ -47,6 +51,36 @@ public class SecurityExceptionHandler {
 	@ExceptionHandler({ InvalidInviteException.class, AthleteNotFoundException.class })
 	public ResponseEntity<Map<String, Object>> inviteNotFound(RuntimeException ex) {
 		return error(HttpStatus.NOT_FOUND, ex.getMessage());
+	}
+
+	/** T-106: administrador inexistente (ou sem papel ADMIN). */
+	@ExceptionHandler(AdminAccountNotFoundException.class)
+	public ResponseEntity<Map<String, Object>> adminNotFound(AdminAccountNotFoundException ex) {
+		return error(HttpStatus.NOT_FOUND, ex.getMessage(), AdminAccountNotFoundException.CODE);
+	}
+
+	/** T-106: reset não pode ser usado na própria conta. */
+	@ExceptionHandler(SelfPasswordResetException.class)
+	public ResponseEntity<Map<String, Object>> selfPasswordReset(SelfPasswordResetException ex) {
+		return error(HttpStatus.BAD_REQUEST, ex.getMessage(), SelfPasswordResetException.CODE);
+	}
+
+	/** T-106: senha atual ausente/incorreta, tamanho inválido ou reuso de procoach. */
+	@ExceptionHandler(InvalidPasswordException.class)
+	public ResponseEntity<Map<String, Object>> invalidPassword(InvalidPasswordException ex) {
+		return error(HttpStatus.BAD_REQUEST, ex.getMessage(), InvalidPasswordException.CODE);
+	}
+
+	/** T-106: username duplicado na criação de admin. */
+	@ExceptionHandler(UsernameAlreadyInUseException.class)
+	public ResponseEntity<Map<String, Object>> usernameInUse(UsernameAlreadyInUseException ex) {
+		return error(HttpStatus.CONFLICT, ex.getMessage(), UsernameAlreadyInUseException.CODE);
+	}
+
+	/** T-106: username/e-mail com formato inválido. */
+	@ExceptionHandler(IllegalArgumentException.class)
+	public ResponseEntity<Map<String, Object>> invalidArgument(IllegalArgumentException ex) {
+		return error(HttpStatus.BAD_REQUEST, ex.getMessage(), "VALIDATION_ERROR");
 	}
 
 	@ExceptionHandler({ EmailAlreadyRegisteredException.class, MfaSetupException.class,
