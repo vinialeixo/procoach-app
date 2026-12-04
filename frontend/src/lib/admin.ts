@@ -4,7 +4,7 @@ import { saveSession } from "./auth";
 
 /**
  * ============================================================================
- * ADMIN — tipos, query keys e contratos da área administrativa (T-107 / T-108)
+ * ADMIN — tipos, query keys e contratos da área administrativa (T-107 / T-108 / T-109)
  * ============================================================================
  *
  * Contratos baseados em `docs/plans/painel-admin-coaches.md` (seções 5 e 8.2).
@@ -93,6 +93,11 @@ export type AdminCoachesResponse = {
   total: number;
 };
 
+export type ChangeCoachStatusPayload = {
+  status: CoachStatus;
+  reason?: string;
+};
+
 export const adminKeys = {
   all: ["admin"] as const,
   summary: () => [...adminKeys.all, "summary"] as const,
@@ -148,6 +153,33 @@ async function resendCoachInvite(coachId: string): Promise<CoachInvitePayload> {
   return data;
 }
 
+async function fetchAdminCoach(coachId: string): Promise<AdminCoachDetail> {
+  const { data } = await apiClient.get<AdminCoachDetail>(`/admin/coaches/${coachId}`);
+  return data;
+}
+
+async function fetchAdminCoachAthletes(
+  coachId: string,
+  status?: string
+): Promise<AdminAthlete[]> {
+  const { data } = await apiClient.get<AdminAthlete[]>(
+    `/admin/coaches/${coachId}/athletes`,
+    { params: status ? { status } : undefined }
+  );
+  return data;
+}
+
+async function changeCoachStatus(
+  coachId: string,
+  payload: ChangeCoachStatusPayload
+): Promise<void> {
+  await apiClient.post(`/admin/coaches/${coachId}/status`, payload);
+}
+
+async function revokeCoachInvite(coachId: string): Promise<void> {
+  await apiClient.delete(`/admin/coaches/${coachId}/invites`);
+}
+
 export function useAdminSummary() {
   return useQuery({
     queryKey: adminKeys.summary(),
@@ -180,6 +212,47 @@ export function useResendCoachInvite() {
     onSuccess: (_data, coachId) => {
       void queryClient.invalidateQueries({ queryKey: adminKeys.coaches() });
       void queryClient.invalidateQueries({ queryKey: adminKeys.coach(coachId) });
+      void queryClient.invalidateQueries({ queryKey: adminKeys.summary() });
+    },
+  });
+}
+
+export function useAdminCoach(coachId: string | undefined) {
+  return useQuery({
+    queryKey: adminKeys.coach(coachId ?? ""),
+    queryFn: () => fetchAdminCoach(coachId as string),
+    enabled: Boolean(coachId),
+  });
+}
+
+export function useAdminCoachAthletes(coachId: string | undefined, status?: string) {
+  return useQuery({
+    queryKey: adminKeys.coachAthletes(coachId ?? "", status),
+    queryFn: () => fetchAdminCoachAthletes(coachId as string, status),
+    enabled: Boolean(coachId),
+  });
+}
+
+export function useChangeCoachStatus(coachId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: ChangeCoachStatusPayload) => changeCoachStatus(coachId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: adminKeys.coach(coachId) });
+      void queryClient.invalidateQueries({ queryKey: adminKeys.coachAthletes(coachId) });
+      void queryClient.invalidateQueries({ queryKey: adminKeys.coaches() });
+      void queryClient.invalidateQueries({ queryKey: adminKeys.summary() });
+    },
+  });
+}
+
+export function useRevokeCoachInvite(coachId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => revokeCoachInvite(coachId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: adminKeys.coach(coachId) });
+      void queryClient.invalidateQueries({ queryKey: adminKeys.coaches() });
       void queryClient.invalidateQueries({ queryKey: adminKeys.summary() });
     },
   });
