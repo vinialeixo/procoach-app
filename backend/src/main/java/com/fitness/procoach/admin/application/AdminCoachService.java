@@ -4,10 +4,16 @@ import com.fitness.procoach.athlete.application.AthleteAccessInfoProvider;
 import com.fitness.procoach.athlete.application.AthleteApplicationService;
 import com.fitness.procoach.athlete.application.AthleteApplicationService.AthleteCounts;
 import com.fitness.procoach.athlete.application.AthleteApplicationService.AthleteSummary;
+import com.fitness.procoach.audit.application.AuditData;
+import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.coach.application.CoachApplicationService;
 import com.fitness.procoach.coach.application.CoachApplicationService.CoachSummary;
 import com.fitness.procoach.coach.application.CoachNotFoundException;
 import com.fitness.procoach.coach.domain.CoachStatus;
+import com.fitness.procoach.security.application.AdminAccountService;
+import com.fitness.procoach.security.application.AdminAccountService.ProvisionedAccount;
+import com.fitness.procoach.security.application.CoachInviteService;
+import com.fitness.procoach.security.application.CoachInviteService.CreatedInvite;
 import com.fitness.procoach.security.application.UserService;
 import java.time.Instant;
 import java.util.Collection;
@@ -31,13 +37,20 @@ public class AdminCoachService {
 	private final AthleteApplicationService athletes;
 	private final UserService users;
 	private final AthleteAccessInfoProvider athleteAccess;
+	private final AdminAccountService accounts;
+	private final CoachInviteService invites;
+	private final AuditService auditService;
 
 	public AdminCoachService(CoachApplicationService coaches, AthleteApplicationService athletes,
-			UserService users, AthleteAccessInfoProvider athleteAccess) {
+			UserService users, AthleteAccessInfoProvider athleteAccess, AdminAccountService accounts,
+			CoachInviteService invites, AuditService auditService) {
 		this.coaches = coaches;
 		this.athletes = athletes;
 		this.users = users;
 		this.athleteAccess = athleteAccess;
+		this.accounts = accounts;
+		this.invites = invites;
+		this.auditService = auditService;
 	}
 
 	/** KPIs do painel: coaches por status, convites pendentes, atletas ativos e admins. */
@@ -110,6 +123,94 @@ public class AdminCoachService {
 				.toList();
 	}
 
+	/**
+	 * Cria coach por convite (T-105/US-043): User desabilitado + agregado Coach +
+	 * convite de uso único na mesma transação. O token do convite só aparece
+	 * nesta resposta. Toda a escrita é auditada com o {@code sub} do admin.
+	 */
+	@Transactional
+	public CreatedCoach createCoach(UUID actorUserId, String name, String email) {
+		ProvisionedAccount account = accounts.provisionCoach(email);
+		UUID coachId = coaches.registerCoach(account.userId(), name).value();
+		CoachSummary coach = coaches.requireSummaryById(coachId);
+		auditService.record("Coach", coachId, "COACH_CREATED", actorUserId,
+				AuditData.of("userId", account.userId(), "name", coach.name(), "email", account.email()));
+		CreatedInvite invite = invites.issue(actorUserId, coachId, account.userId(), account.email());
+		return new CreatedCoach(coach.id(), coach.userId(), coach.name(), account.email(), coach.status(),
+				invite.token(), invite.expiresAt(), invite.emailSent());
+	}
+
+	/** Reenvia o convite do coach; revoga o pendente anterior e audita. */
+	@Transactional
+	public CreatedInvite resendInvite(UUID actorUserId, UUID coachId) {
+		coaches.requireSummaryById(coachId);
+		try {
+			return invites.resend(actorUserId, coachId);
+		}
+		catch (IllegalStateException ex) {
+			throw new CoachInviteNotPendingException(ex.getMessage(), ex);
+		}
+	}
+
+	/** Revoga o convite pendente do coach; audita cada convite revogado. */
+	@Transactional
+	public void revokeInvite(UUID actorUserId, UUID coachId) {
+		coaches.requireSummaryById(coachId);
+		try {
+			invites.revoke(actorUserId, coachId);
+		}
+		catch (IllegalStateException ex) {
+			throw new CoachInviteNotPendingException(ex.getMessage(), ex);
+		}
+	}
+
+	/**
+	 * Suspende, reativa ou arquiva o coach validando as transições do domínio.
+	 * Arquivar com atletas ativos é bloqueado (409) sem alterar nada.
+	 */
+	@Transactional
+	public CoachSummary changeStatus(UUID actorUserId, UUID coachId, CoachStatus target, String reason) {
+		if (target == null) {
+			throw new IllegalArgumentException("Status é obrigatório");
+		}
+		String cleanReason = reason == null ? null : reason.trim();
+		if ((target == CoachStatus.SUSPENDED || target == CoachStatus.CANCELLED)
+				&& (cleanReason == null || cleanReason.isBlank())) {
+			throw new IllegalArgumentException("Motivo é obrigatório para suspender ou arquivar");
+		}
+		if (cleanReason != null && cleanReason.length() > 500) {
+			throw new IllegalArgumentException("Motivo deve ter no máximo 500 caracteres");
+		}
+		CoachSummary current = coaches.requireSummaryById(coachId);
+		if (target == CoachStatus.CANCELLED) {
+			long active = athletes.countByCoachIds(List.of(coachId))
+					.getOrDefault(coachId, AthleteCounts.empty()).active();
+			if (active > 0) {
+				throw new CoachHasActiveAthletesException(coachId, active);
+			}
+		}
+		CoachSummary updated;
+		try {
+			updated = switch (target) {
+				case SUSPENDED -> coaches.suspend(coachId);
+				case ACTIVE -> coaches.reactivate(coachId);
+				case CANCELLED -> coaches.cancel(coachId);
+			};
+		}
+		catch (IllegalStateException ex) {
+			throw new InvalidCoachStatusTransitionException(ex.getMessage());
+		}
+		String event = switch (target) {
+			case SUSPENDED -> "COACH_SUSPENDED";
+			case ACTIVE -> "COACH_REACTIVATED";
+			case CANCELLED -> "COACH_CANCELLED";
+		};
+		auditService.record("Coach", coachId, event, actorUserId,
+				AuditData.of("from", current.status().name(), "to", updated.status().name(), "reason",
+						cleanReason));
+		return updated;
+	}
+
 	private CoachSummary requireVisibleCoach(UUID coachId) {
 		CoachSummary coach = coaches.requireSummaryById(coachId);
 		if (coach.status() == CoachStatus.CANCELLED) {
@@ -169,6 +270,11 @@ public class AdminCoachService {
 	public record AdminCoachDetail(UUID coachId, String name, String email, CoachStatus status,
 			AdminAccessStatus accessStatus, long athleteCount, long activeAthleteCount,
 			long pausedAthleteCount, long finishedAthleteCount, Instant createdAt, Instant inviteExpiresAt) {
+	}
+
+	/** Coach recém-criado; o token aparece uma única vez para o admin copiar o link. */
+	public record CreatedCoach(UUID coachId, UUID userId, String name, String email, CoachStatus status,
+			String inviteToken, Instant inviteExpiresAt, boolean emailSent) {
 	}
 
 	public record AdminAthleteItem(UUID athleteId, String name, String status, String goal,
