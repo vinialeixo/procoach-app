@@ -18,7 +18,7 @@ import type {
   DevicePlatform,
   NotificationPreferences,
 } from "@/lib/notifications";
-import type { AdminCoach } from "@/lib/admin";
+import type { AdminAccount, AdminCoach } from "@/lib/admin";
 
 export type MockCoach = {
   id: string;
@@ -45,6 +45,20 @@ export type MockInviteRecord = AthleteInvite & {
   token: string;
 };
 
+export type MockAdminAccount = AdminAccount & {
+  /** Senha apenas no mock em memória; nunca é devolvida pela API. */
+  password: string;
+};
+
+export type MockCoachInvite = {
+  token: string;
+  coachId: string;
+  coachName: string;
+  email: string;
+  expiresAt: string;
+  status: "PENDING" | "ACCEPTED";
+};
+
 export type MockApiAssessment = {
   id: string;
   athleteId: string;
@@ -68,6 +82,8 @@ export type MockDeviceRecord = {
 export type MockDbState = {
   coach: MockCoach;
   adminCoaches: AdminCoach[];
+  adminAccounts: MockAdminAccount[];
+  coachInvites: MockCoachInvite[];
   athletes: MockApiAthlete[];
   invites: MockInviteRecord[];
   assessments: MockApiAssessment[];
@@ -159,6 +175,36 @@ function createInitialState(): MockDbState {
         athleteCount: 8,
         activeAthleteCount: 0,
         createdAt: "2025-02-14T10:00:00Z",
+      },
+    ],
+    adminAccounts: [
+      {
+        id: MOCK_ADMIN_CREDENTIALS.id,
+        username: MOCK_ADMIN_CREDENTIALS.username,
+        email: MOCK_ADMIN_CREDENTIALS.email,
+        enabled: true,
+        mustChangePassword: false,
+        createdAt: "2026-01-01T09:00:00Z",
+        password: "procoach",
+      },
+      {
+        id: "00000000-0000-4000-8000-000000000002",
+        username: "beatriz.admin",
+        email: "beatriz.admin@procoach.local",
+        enabled: true,
+        mustChangePassword: true,
+        createdAt: "2026-11-20T10:15:00Z",
+        password: "senha-inicial",
+      },
+    ],
+    coachInvites: [
+      {
+        token: "mock-coach-invite-maria",
+        coachId: "11111111-1111-4111-8111-111111111112",
+        coachName: "Maria Fernanda de Albuquerque Vasconcelos",
+        email: "maria.albuquerque@alta-performance.com.br",
+        expiresAt: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+        status: "PENDING",
       },
     ],
     athletes: [

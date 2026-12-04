@@ -60,6 +60,16 @@ export type AdminAccount = {
   createdAt: string;
 };
 
+export type CreateAdminPayload = {
+  username: string;
+  email: string;
+  password: string;
+};
+
+export type ResetAdminPasswordPayload = {
+  newPassword: string;
+};
+
 export type CoachInvitePayload = {
   token: string;
   expiresAt: string;
@@ -273,5 +283,57 @@ async function changeOwnPassword(payload: ChangeOwnPasswordPayload): Promise<voi
 }
 
 export function useChangeOwnPassword() {
-  return useMutation({ mutationFn: changeOwnPassword });
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: changeOwnPassword,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: adminKeys.admins() });
+    },
+  });
+}
+
+async function fetchAdminAccounts(): Promise<AdminAccount[]> {
+  const { data } = await apiClient.get<AdminAccount[]>("/admin/admins");
+  return data;
+}
+
+async function createAdmin(payload: CreateAdminPayload): Promise<AdminAccount> {
+  const { data } = await apiClient.post<AdminAccount>("/admin/admins", payload);
+  return data;
+}
+
+async function resetAdminPassword(
+  userId: string,
+  payload: ResetAdminPasswordPayload
+): Promise<void> {
+  await apiClient.put(`/admin/admins/${userId}/password`, payload);
+}
+
+export function useAdminAccounts() {
+  return useQuery({
+    queryKey: adminKeys.admins(),
+    queryFn: fetchAdminAccounts,
+  });
+}
+
+export function useCreateAdmin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createAdmin,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: adminKeys.admins() });
+      void queryClient.invalidateQueries({ queryKey: adminKeys.summary() });
+    },
+  });
+}
+
+export function useResetAdminPassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, newPassword }: { userId: string; newPassword: string }) =>
+      resetAdminPassword(userId, { newPassword }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: adminKeys.admins() });
+    },
+  });
 }

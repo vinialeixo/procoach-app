@@ -38,6 +38,11 @@ const ChangePasswordPage = lazy(() =>
 const AcceptInvitePage = lazy(() =>
   import("@/pages/AcceptInvitePage").then((m) => ({ default: m.AcceptInvitePage }))
 );
+const AcceptCoachInvitePage = lazy(() =>
+  import("@/pages/AcceptCoachInvitePage").then((m) => ({
+    default: m.AcceptCoachInvitePage,
+  }))
+);
 const CoachHomePage = lazy(() =>
   import("@/pages/CoachHomePage").then((m) => ({ default: m.CoachHomePage }))
 );
@@ -152,6 +157,8 @@ export function App() {
         <Route path="/registro" element={<Navigate to="/login?reason=invite-only" replace />} />
         {/* Convite do atleta (primeira credencial) — público: o token é a credencial */}
         <Route path="/convite/:token" element={<AcceptInvitePage />} />
+        {/* Convite do coach (primeira credencial) — público: o token é a credencial */}
+        <Route path="/convite-coach/:token" element={<AcceptCoachInvitePage />} />
 
         {/* Área do administrador — BR-ADM-01 (isolada de /coach e /athlete) */}
         <Route element={<ProtectedRoute allow={["ADMIN"]} />}>

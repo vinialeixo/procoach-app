@@ -26,6 +26,8 @@ const VARIANTS: Record<string, { label: string; tone: Tone }> = {
   INVITE_PENDING: { label: "Convite pendente", tone: "muted" },
   NO_ACCESS: { label: "Sem acesso", tone: "neutral" },
   DISABLED: { label: "Desabilitado", tone: "neutral" },
+  PASSWORD_SET: { label: "Senha definida", tone: "success" },
+  PASSWORD_CHANGE_PENDING: { label: "Troca pendente", tone: "muted" },
 };
 
 export function StatusBadge({ status, title }: { status: string; title?: string }) {

@@ -1,6 +1,13 @@
 import { http, HttpResponse } from "msw";
-import { mockDb, nextMockId, MOCK_COACH_CREDENTIALS } from "../db";
+import {
+  mockDb,
+  nextMockId,
+  MOCK_ADMIN_CREDENTIALS,
+  MOCK_COACH_CREDENTIALS,
+} from "../db";
+import { createMockJwt, extractBearerPayload } from "../jwt";
 import type {
+  AdminAccount,
   AdminAthlete,
   AdminCoach,
   AdminCoachDetail,
@@ -17,6 +24,28 @@ type ChangeStatusBody = {
   status?: CoachStatus;
   reason?: string;
 };
+
+type CreateAdminBody = {
+  username?: string;
+  email?: string;
+  password?: string;
+};
+
+type PasswordBody = {
+  currentPassword?: string;
+  newPassword?: string;
+};
+
+function withoutPassword(account: AdminAccount): AdminAccount {
+  return {
+    id: account.id,
+    username: account.username,
+    email: account.email,
+    enabled: account.enabled,
+    mustChangePassword: account.mustChangePassword,
+    createdAt: account.createdAt,
+  };
+}
 
 function adminAthletesFor(coachId: string): AdminAthlete[] {
   // O mock ainda concentra a carteira operacional no coach principal.
@@ -78,7 +107,7 @@ export const adminHandlers = [
       cancelledCoaches,
       pendingInvites,
       activeAthletes,
-      adminCount: 2,
+      adminCount: mockDb.adminAccounts.length,
     });
   }),
 
@@ -238,6 +267,14 @@ export const adminHandlers = [
     };
 
     mockDb.adminCoaches.unshift(newCoach);
+    mockDb.coachInvites.unshift({
+      token,
+      coachId,
+      coachName: name,
+      email,
+      expiresAt,
+      status: "PENDING",
+    });
 
     return HttpResponse.json(
       {
@@ -268,6 +305,17 @@ export const adminHandlers = [
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     coach.accessStatus = "INVITE_PENDING";
     coach.inviteExpiresAt = expiresAt;
+    mockDb.coachInvites = mockDb.coachInvites.filter(
+      (invite) => invite.coachId !== coach.coachId
+    );
+    mockDb.coachInvites.unshift({
+      token,
+      coachId: coach.coachId,
+      coachName: coach.name,
+      email: coach.email,
+      expiresAt,
+      status: "PENDING",
+    });
     return HttpResponse.json({ token, expiresAt, emailSent: false });
   }),
 
@@ -285,5 +333,146 @@ export const adminHandlers = [
     coach.accessStatus = "DISABLED";
     coach.inviteExpiresAt = null;
     return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get("/api/v1/admin/admins", () => {
+    return HttpResponse.json(mockDb.adminAccounts.map(withoutPassword));
+  }),
+
+  http.post("/api/v1/admin/admins", async ({ request }) => {
+    const body = (await request.json()) as CreateAdminBody;
+    const username = body.username?.trim() ?? "";
+    const email = body.email?.trim().toLowerCase() ?? "";
+    const password = body.password ?? "";
+
+    if (!username || !email) {
+      return HttpResponse.json(
+        { code: "VALIDATION_ERROR", message: "Usuário e e-mail são obrigatórios." },
+        { status: 400 }
+      );
+    }
+    if (password.length < 8 || password.length > 72) {
+      return HttpResponse.json(
+        { code: "INVALID_PASSWORD", message: "Senha deve ter entre 8 e 72 caracteres" },
+        { status: 400 }
+      );
+    }
+    if (mockDb.adminAccounts.some((account) => account.username === username)) {
+      return HttpResponse.json(
+        { code: "USERNAME_IN_USE", message: "Usuário já está em uso." },
+        { status: 409 }
+      );
+    }
+    if (
+      mockDb.adminAccounts.some(
+        (account) => account.email.toLowerCase() === email
+      )
+    ) {
+      return HttpResponse.json(
+        { code: "EMAIL_IN_USE", message: "E-mail já está em uso." },
+        { status: 409 }
+      );
+    }
+
+    const account = {
+      id: nextMockId("admin"),
+      username,
+      email,
+      enabled: true,
+      mustChangePassword: true,
+      createdAt: new Date().toISOString(),
+      password,
+    };
+    mockDb.adminAccounts.push(account);
+    return HttpResponse.json(withoutPassword(account), { status: 201 });
+  }),
+
+  http.put("/api/v1/admin/admins/:userId/password", async ({ params, request }) => {
+    const body = (await request.json()) as PasswordBody;
+    const newPassword = body.newPassword ?? "";
+    if (params.userId === MOCK_ADMIN_CREDENTIALS.id) {
+      return HttpResponse.json(
+        {
+          code: "SELF_PASSWORD_RESET_NOT_ALLOWED",
+          message: "O reset é exclusivo para outros administradores.",
+        },
+        { status: 400 }
+      );
+    }
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      return HttpResponse.json(
+        { code: "INVALID_PASSWORD", message: "Senha deve ter entre 8 e 72 caracteres" },
+        { status: 400 }
+      );
+    }
+    const account = mockDb.adminAccounts.find(
+      (item) => item.id === params.userId
+    );
+    if (!account) {
+      return HttpResponse.json(
+        { code: "ADMIN_NOT_FOUND", message: "Administrador não encontrado." },
+        { status: 404 }
+      );
+    }
+    account.password = newPassword;
+    account.mustChangePassword = false;
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.put("/api/v1/admin/me/password", async ({ request }) => {
+    const payload = extractBearerPayload(request);
+    if (!payload?.sub) {
+      return HttpResponse.json(
+        { code: "UNAUTHORIZED", message: "Sessão inválida." },
+        { status: 401 }
+      );
+    }
+    const body = (await request.json()) as PasswordBody;
+    const newPassword = body.newPassword ?? "";
+    const account = mockDb.adminAccounts.find((item) => item.id === payload.sub);
+    if (!account) {
+      return HttpResponse.json(
+        { code: "ADMIN_NOT_FOUND", message: "Administrador não encontrado." },
+        { status: 404 }
+      );
+    }
+    if (body.currentPassword !== account.password) {
+      return HttpResponse.json(
+        {
+          code: "INVALID_PASSWORD",
+          message: "A senha atual é obrigatória e deve estar correta",
+        },
+        { status: 400 }
+      );
+    }
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      return HttpResponse.json(
+        { code: "INVALID_PASSWORD", message: "Senha deve ter entre 8 e 72 caracteres" },
+        { status: 400 }
+      );
+    }
+    if (newPassword.toLowerCase() === "procoach") {
+      return HttpResponse.json(
+        { code: "INVALID_PASSWORD", message: "A senha padrão procoach não pode ser reutilizada" },
+        { status: 400 }
+      );
+    }
+
+    account.password = newPassword;
+    account.mustChangePassword = false;
+    const accessToken = createMockJwt({
+      sub: account.id,
+      role: "ADMIN",
+      email: account.email,
+      name: account.username,
+      mustChangePassword: false,
+    });
+    return HttpResponse.json({
+      accessToken,
+      refreshToken: `mock-refresh-${account.id}`,
+      tokenType: "Bearer",
+      role: "ADMIN",
+      mustChangePassword: false,
+    });
   }),
 ];

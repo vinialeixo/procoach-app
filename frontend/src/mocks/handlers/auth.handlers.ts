@@ -19,6 +19,10 @@ type RegisterBody = {
   password?: string;
 };
 
+type AcceptCoachInviteBody = {
+  password?: string;
+};
+
 export const authHandlers = [
   http.post("/api/v1/auth/login", async ({ request }) => {
     const body = (await request.json()) as LoginBody;
@@ -152,6 +156,75 @@ export const authHandlers = [
       role: "COACH",
       name: mockDb.coach.name,
       email: mockDb.coach.email,
+    });
+  }),
+
+  http.get("/api/v1/auth/coach-invites/:token", ({ params }) => {
+    const invite = mockDb.coachInvites.find(
+      (item) => item.token === params.token
+    );
+    if (
+      !invite ||
+      invite.status !== "PENDING" ||
+      new Date(invite.expiresAt).getTime() <= Date.now()
+    ) {
+      return HttpResponse.json(
+        { code: "COACH_INVITE_NOT_FOUND", message: "Convite inválido ou expirado." },
+        { status: 404 }
+      );
+    }
+    return HttpResponse.json({
+      coachName: invite.coachName,
+      email: invite.email,
+      expiresAt: invite.expiresAt,
+    });
+  }),
+
+  http.post("/api/v1/auth/coach-invites/:token/accept", async ({ params, request }) => {
+    const invite = mockDb.coachInvites.find(
+      (item) => item.token === params.token
+    );
+    if (
+      !invite ||
+      invite.status !== "PENDING" ||
+      new Date(invite.expiresAt).getTime() <= Date.now()
+    ) {
+      return HttpResponse.json(
+        { code: "COACH_INVITE_NOT_FOUND", message: "Convite inválido ou expirado." },
+        { status: 404 }
+      );
+    }
+
+    const body = (await request.json()) as AcceptCoachInviteBody;
+    const password = body.password ?? "";
+    if (password.length < 8 || password.length > 72) {
+      return HttpResponse.json(
+        { code: "INVALID_PASSWORD", message: "Senha deve ter entre 8 e 72 caracteres" },
+        { status: 400 }
+      );
+    }
+
+    invite.status = "ACCEPTED";
+    const coach = mockDb.adminCoaches.find(
+      (item) => item.coachId === invite.coachId
+    );
+    if (coach) {
+      coach.accessStatus = "ACTIVE";
+      coach.inviteExpiresAt = null;
+    }
+
+    const accessToken = createMockJwt({
+      sub: invite.coachId,
+      role: "COACH",
+      email: invite.email,
+      name: invite.coachName,
+    });
+    return HttpResponse.json({
+      accessToken,
+      refreshToken: `mock-refresh-${invite.coachId}`,
+      tokenType: "Bearer",
+      role: "COACH",
+      mustChangePassword: false,
     });
   }),
 ];
