@@ -28,6 +28,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
@@ -45,7 +46,7 @@ public class SecurityConfig {
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
-			SecretKey jwtSecretKey) throws Exception {
+			SecretKey jwtSecretKey, PasswordChangeRequiredFilter passwordChangeRequiredFilter) throws Exception {
 		return http
 				.csrf(csrf -> csrf.disable())
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -70,6 +71,9 @@ public class SecurityConfig {
 				.oauth2ResourceServer(oauth2 -> oauth2
 						.jwt(jwt -> jwt.decoder(accessTokenDecoder(jwtSecretKey))
 						.jwtAuthenticationConverter(jwtAuthenticationConverter)))
+				// T-102/US-043: admin com senha default não usa a API administrativa
+				// antes de trocar a senha (exceto PUT /admin/me/password).
+				.addFilterAfter(passwordChangeRequiredFilter, BearerTokenAuthenticationFilter.class)
 				.build();
 	}
 

@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -15,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.fitness.procoach.ProcoachApplication;
@@ -30,6 +33,8 @@ import com.fitness.procoach.security.application.UserService;
 import com.fitness.procoach.security.domain.Permission;
 import com.fitness.procoach.security.domain.Role;
 import com.fitness.procoach.security.domain.RoleRepository;
+import com.fitness.procoach.security.domain.User;
+import com.fitness.procoach.security.domain.UserRepository;
 
 /**
  * T-102/US-043: papel ADMIN, bootstrap do admin default, login por
@@ -64,6 +69,12 @@ class AdminAccessTest {
 
 	@Autowired
 	private CoachRepository coachRepository;
+
+	@Autowired
+	private UserRepository userRepository;
+
+	@Autowired
+	private PasswordEncoder passwordEncoder;
 
 	private static String uniqueEmail(String prefix) {
 		return prefix + "-" + UUID.randomUUID() + "@test.com";
@@ -119,6 +130,44 @@ class AdminAccessTest {
 		AuthService.LoginResult login = authService.login(email, "senha123!");
 
 		assertThat(login.tokens().role()).isEqualTo(AuthService.ADMIN_ROLE);
+	}
+
+	@Test
+	void adminWithDefaultPasswordCannotUseAdminApi() throws Exception {
+		String adminToken = authService.login(ADMIN_USERNAME, ADMIN_PASSWORD).tokens().accessToken();
+
+		mockMvc.perform(get("/api/v1/admin/coaches").header("Authorization", bearer(adminToken)))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+	}
+
+	@Test
+	void ownPasswordChangeIsNotBlockedByMustChangePassword() throws Exception {
+		String adminToken = authService.login(ADMIN_USERNAME, ADMIN_PASSWORD).tokens().accessToken();
+
+		// A troca da própria senha é a exceção do filtro; sem controller ainda
+		// (T-106) a rota cai em 404, mas jamais no 403 PASSWORD_CHANGE_REQUIRED.
+		mockMvc.perform(put("/api/v1/admin/me/password").header("Authorization", bearer(adminToken))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"currentPassword": "procoach", "newPassword": "novaSenha123!"}
+								"""))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void adminWithoutPendingPasswordChangeCanReachAdminApi() throws Exception {
+		Role adminRole = roleRepository.findByName(AuthService.ADMIN_ROLE).orElseThrow();
+		String username = "admin-" + UUID.randomUUID();
+		User admin = User.create(username, uniqueEmail("admin-sem-troca"),
+				passwordEncoder.encode("senha123!"), Set.of(adminRole.getId()), false);
+		userRepository.save(admin);
+		String adminToken = authService.login(username, "senha123!").tokens().accessToken();
+
+		// Passa pelo filtro; como a API administrativa ainda não existe (T-104),
+		// a ausência de handler é 404 — nunca o 403 de troca de senha pendente.
+		mockMvc.perform(get("/api/v1/admin/coaches").header("Authorization", bearer(adminToken)))
+				.andExpect(status().isNotFound());
 	}
 
 	@Test
