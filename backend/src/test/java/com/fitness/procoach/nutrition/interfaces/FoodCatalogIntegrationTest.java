@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fitness.procoach.ProcoachApplication;
-import com.fitness.procoach.athlete.infrastructure.PostgresTestcontainersConfiguration;
+import com.fitness.procoach.TestcontainersConfiguration;
 import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.audit.domain.AuditLog;
 import com.fitness.procoach.nutrition.domain.Food;
@@ -48,7 +48,7 @@ import org.springframework.test.web.servlet.MvcResult;
  */
 @SpringBootTest(classes = ProcoachApplication.class)
 @AutoConfigureMockMvc
-@Import(PostgresTestcontainersConfiguration.class)
+@Import(TestcontainersConfiguration.class)
 class FoodCatalogIntegrationTest {
 
 	@Autowired

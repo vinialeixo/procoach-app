@@ -14,7 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fitness.procoach.ProcoachApplication;
 import com.fitness.procoach.athlete.domain.AthleteId;
 import com.fitness.procoach.athlete.domain.AthleteRepository;
-import com.fitness.procoach.athlete.infrastructure.PostgresTestcontainersConfiguration;
+import com.fitness.procoach.TestcontainersConfiguration;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -36,7 +36,7 @@ import org.springframework.test.web.servlet.MvcResult;
  */
 @SpringBootTest(classes = ProcoachApplication.class)
 @AutoConfigureMockMvc
-@Import(PostgresTestcontainersConfiguration.class)
+@Import(TestcontainersConfiguration.class)
 class AthleteControllerTest {
 
 	@Autowired
