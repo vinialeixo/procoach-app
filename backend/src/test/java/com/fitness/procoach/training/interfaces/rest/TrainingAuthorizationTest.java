@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fitness.procoach.ProcoachApplication;
-import com.fitness.procoach.athlete.infrastructure.PostgresTestcontainersConfiguration;
+import com.fitness.procoach.TestcontainersConfiguration;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,7 +35,7 @@ import org.springframework.test.web.servlet.MvcResult;
  */
 @SpringBootTest(classes = ProcoachApplication.class)
 @AutoConfigureMockMvc
-@Import(PostgresTestcontainersConfiguration.class)
+@Import(TestcontainersConfiguration.class)
 class TrainingAuthorizationTest {
 
 	@Autowired
