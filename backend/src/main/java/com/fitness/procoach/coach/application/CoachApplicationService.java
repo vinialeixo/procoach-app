@@ -4,6 +4,7 @@ import com.fitness.procoach.coach.domain.Coach;
 import com.fitness.procoach.coach.domain.CoachId;
 import com.fitness.procoach.coach.domain.CoachRepository;
 import com.fitness.procoach.coach.domain.CoachStatus;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -60,6 +61,14 @@ public class CoachApplicationService {
 			throw new CoachNotActiveException(userId);
 		}
 		return coach;
+	}
+
+	/**
+	 * Nome do coach para o preview do convite de onboarding (T-103). Devolve
+	 * vazio se o coach não existir; o chamador decide como tratar.
+	 */
+	public Optional<String> findNameById(UUID coachId) {
+		return repository.findById(CoachId.of(coachId)).map(Coach::name);
 	}
 
 	/**

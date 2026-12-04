@@ -26,7 +26,7 @@ import com.fitness.procoach.security.application.MfaSetupException;
  * erro dos demais módulos ({@code message} + {@code fields} quando aplicável).
  */
 @RestControllerAdvice(assignableTypes = { AuthController.class, AthleteInviteController.class,
-		AthleteInviteAdminController.class })
+		AthleteInviteAdminController.class, CoachInviteController.class })
 public class SecurityExceptionHandler {
 
 	@ExceptionHandler(InvalidCredentialsException.class)
