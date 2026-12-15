@@ -11,6 +11,7 @@ import {
 import { DataTable, Column } from "@/components/ui/DataTable";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { StateMessage } from "@/components/ui/StateMessage";
 import { Assessment, useAssessments } from "@/lib/assessments";
 import "./AthleteAssessments.css";
 
@@ -81,7 +82,12 @@ export function AthleteAssessmentsPanel({
   athleteId: string;
   allowCreate?: boolean;
 }) {
-  const { data: assessments, isLoading, isError } = useAssessments(athleteId);
+  const {
+    data: assessments,
+    isLoading,
+    isError,
+    refetch,
+  } = useAssessments(athleteId);
   const [chartMetricKey, setChartMetricKey] = useState(CHART_METRICS[0].key);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -251,14 +257,16 @@ export function AthleteAssessmentsPanel({
         )}
       </div>
 
-      {isError && (
-        <p className="assessments__error" role="alert">
-          Não foi possível carregar as avaliações. Tente novamente.
-        </p>
-      )}
-
-      {isLoading ? (
-        <p className="assessments__loading">Carregando avaliações...</p>
+      {isError ? (
+        <StateMessage
+          kind="error"
+          description="Não foi possível carregar as avaliações. Tente novamente."
+          onRetry={() => {
+            void refetch();
+          }}
+        />
+      ) : isLoading ? (
+        <StateMessage kind="info" description="Carregando avaliações..." />
       ) : (
         <>
           <div className="assessments__chart-card">
