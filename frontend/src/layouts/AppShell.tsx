@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { logout } from "@/lib/auth";
 import "./AppShell.css";
@@ -8,14 +8,23 @@ type NavItem = { label: string; href: string };
 
 export function AppShell({
   navItems,
+  homeHref,
   headerActions,
   children,
 }: {
   navItems: NavItem[];
+  homeHref?: string;
   headerActions?: ReactNode;
   children: ReactNode;
 }) {
   const navigate = useNavigate();
+  const resolvedHomeHref =
+    homeHref ??
+    (navItems[0]?.href.startsWith("/coach")
+      ? "/coach"
+      : navItems[0]?.href.startsWith("/athlete")
+        ? "/athlete"
+        : "/");
 
   function handleLogout() {
     logout();
@@ -30,7 +39,9 @@ export function AppShell({
 
       <aside className="app-shell__rail">
         <div className="app-shell__brand-row">
-          <span className="app-shell__wordmark">ProCoach</span>
+          <Link to={resolvedHomeHref} className="app-shell__wordmark">
+            ProCoach
+          </Link>
           <span className="app-shell__edition">DOSSIÊ</span>
         </div>
 

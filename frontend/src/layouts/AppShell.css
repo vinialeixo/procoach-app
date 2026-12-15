@@ -27,11 +27,16 @@
 }
 
 .app-shell__wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font-family: var(--font-display);
   font-weight: 700;
   font-size: var(--text-lg);
   letter-spacing: -0.02em;
   color: var(--color-ink-on-dark);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
 }
 
 .app-shell__edition {
@@ -174,11 +179,12 @@
 
   .app-shell__nav-link {
     flex: 1;
+    min-width: 0;
     flex-direction: column;
     justify-content: center;
     gap: 2px;
     min-height: 44px;
-    padding: var(--space-1) var(--space-2);
+    padding: var(--space-1) 4px;
     font-size: var(--text-xs);
     text-align: center;
   }
