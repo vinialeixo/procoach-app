@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -111,7 +111,7 @@ describe("Athlete Access & Invites (Issue #98 / T-082)", () => {
 
   it("displays access status and pending invite section on AthleteDetailPage", async () => {
     const user = userEvent.setup();
-    window.confirm = vi.fn(() => true);
+    const confirmSpy = vi.spyOn(window, "confirm");
 
     // Mock athlete query
     vi.mocked(apiClient.get).mockImplementation((url: string) => {
@@ -210,16 +210,20 @@ describe("Athlete Access & Invites (Issue #98 / T-082)", () => {
       expect(screen.getByRole("button", { name: "Link copiado!" })).toBeInTheDocument();
     });
 
-    // Revogar convite
+    // Revogar convite via Modal acessível (#208)
     const revokeButton = screen.getByRole("button", { name: "Revogar convite" });
     await user.click(revokeButton);
 
+    const dialog = screen.getByRole("dialog", { name: "Revogar convite" });
+    await user.click(within(dialog).getByRole("button", { name: "Revogar convite" }));
+
     await waitFor(() => {
-      expect(window.confirm).toHaveBeenCalled();
+      expect(confirmSpy).not.toHaveBeenCalled();
       expect(apiClient.post).toHaveBeenCalledWith(
         "/athletes/ath-pending/invites/inv-pending-1/revoke"
       );
     });
+    confirmSpy.mockRestore();
   });
 
   it("disables 'Convidar para o app' button when athlete hasCredential is true", async () => {
