@@ -2,6 +2,8 @@
 
 Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
 
+**Single source of truth for live status:** GitHub Issues is the canonical source for open/closed state, blockers (`blocked_by`), assignees, and triage labels. `TASKS.md`, `backend/TASKS.md`, and `frontend/TASKS.md` are roadmap/ID reference indexes only — do not rely on their `[ ]`/`[x]` checkboxes when they disagree with GitHub, and prefer closing issues automatically via `Closes #<n>` in PRs rather than editing markdown checkboxes.
+
 ## Conventions
 
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.

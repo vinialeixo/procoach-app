@@ -91,10 +91,12 @@ Os mocks em `src/mocks/` são carregados **apenas** quando `VITE_USE_MOCKS === "
 npm test                                    # Vitest (unitários, telas e camada MSW)
 npm run lint                                # ESLint
 npm run build                               # TypeScript + Vite build de produção
-npx playwright test admin-panel.spec.ts     # E2E do Painel Admin (US-043)
+npx playwright install chromium             # apenas na primeira execução local
+npm run test:e2e                            # toda a suíte E2E (admin, convites, treinos)
+npx playwright test admin-panel.spec.ts     # spec específico (ex.: Painel Admin US-043)
 ```
 
-O `playwright.config.ts` sobe automaticamente o backend Java com H2 em memória (`127.0.0.1:8080`, criando o admin default `admin`/`procoach`) e o Vite (`127.0.0.1:5173`). Para rodar em um ambiente limpo, certifique-se de que as portas `8080` e `5173` estejam livres (ou pare instâncias anteriores do backend, já que a troca de senha do admin persiste enquanto o processo H2 estiver ativo). Checklist completo de aceite em [`../docs/qa/us-043-checklist.md`](../docs/qa/us-043-checklist.md).
+O `playwright.config.ts` sobe automaticamente o backend Java com H2 em memória (`127.0.0.1:8080`, criando o admin default `admin`/`procoach`) e o Vite (`127.0.0.1:5173`). Para rodar em um ambiente limpo, certifique-se de que as portas `8080` e `5173` estejam livres (ou pare instâncias anteriores do backend, já que a troca de senha do admin persiste enquanto o processo H2 estiver ativo). No CI (`.github/workflows/ci.yml`), o job `e2e` executa `npm run test:e2e` em cada PR/push na `main` e publica `playwright-report` + traces em caso de falha. Checklist completo de aceite da US-043 em [`../docs/qa/us-043-checklist.md`](../docs/qa/us-043-checklist.md).
 
 ## Próximos passos (backlog)
 

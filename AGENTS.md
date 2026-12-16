@@ -6,19 +6,19 @@
 - **Versionamento imutável:** nunca sobrescrever `Diet`, `TrainingPlan` ou `Assessment` — sempre criar nova versão encadeada.
 - **Auditoria e exclusão:** operações de escrita relevantes devem registrar `AuditLog` (append-only); exclusões são sempre **soft-delete**.
 - **Fronteiras Spring Modulith (`com.fitness.procoach.<modulo>`):** pacotes `*/domain` são livres de Spring/JPA; comunicação entre módulos ocorre apenas por fachadas públicas (`application`), portas ou eventos pós-commit; referências entre agregados são sempre por `UUID`.
-- **Autorização:** RBAC (`ROLE_COACH` / `ROLE_ATHLETE`) e isolamento multi-tenant são sempre validados no backend; o frontend apenas reflete UI e trata `401`/`403`.
+- **Autorização:** RBAC (`ROLE_ADMIN` / `ROLE_COACH` / `ROLE_ATHLETE`) e isolamento multi-tenant são sempre validados no backend; o frontend apenas reflete UI e trata `401`/`403`.
 - **Frontend sem UI kit externo:** reutilizar `frontend/src/components/ui` e tokens de `frontend/src/styles/tokens.css`, seguindo a ordem `src/components/ui` → `src/lib/*` → `src/pages/*` → `src/App.tsx`.
 
 ## Onde ler antes de agir
 
-- **Backend:** leia `backend/SPEC.md` e `backend/TASKS.md` antes de implementar tasks de API/domínio.
-- **Frontend:** leia `frontend/AGENTS.md`, `frontend/README.md` e `frontend/TASKS.md` antes de criar telas ou hooks.
+- **Backend:** leia `backend/AGENTS.md`, `backend/SPEC.md` e `backend/USER_STORIES.md` antes de implementar tasks de API/domínio. Consulte primeiro o grafo do backend em `graphify-out/graph.json` (`graphify explain`, `graphify callers`, `graphify path`, `graphify tests`, `graphify query`) para mapear dependências e impacto antes de fazer greps amplos.
+- **Frontend:** leia `frontend/AGENTS.md` e `frontend/README.md` antes de criar telas ou hooks.
 - **Nutrição:** leia `docs/nutricao-plano-alimentar.md` ao trabalhar em dieta, refeições, macros ou balanço energético.
-- **QA / E2E transversal:** consulte `TASKS.md` na raiz.
+- **Backlog e status vivo:** **GitHub Issues** (`vinialeixo/procoach-app`, via `gh`) é a **fonte única de verdade** para status (aberta/fechada), bloqueadores (`blocked_by`) e labels de triagem. Os arquivos `TASKS.md`, `backend/TASKS.md` e `frontend/TASKS.md` servem apenas como mapa/índice de roadmap (IDs `T-xxx`/`M2-xxx`, épicos e sprints); não é necessário sincronizar checkboxes manualmente a cada PR (use `Closes #<n>` no PR).
 
 ## Verificação antes de concluir
 
-- **Backend:** `cd backend && ./mvnw test` (inclui `ModulithArchitectureTest`).
+- **Backend:** `cd backend && ./mvnw test` (inclui `ModulithArchitectureTest`) e, na raiz do repo, `graphify update .` para manter `graphify-out/` atualizado (AST local, sem custo de API; respeita `.graphifyignore`).
 - **Frontend:** `cd frontend && npm test && npm run build && npm run lint`.
 
 ## Agent skills

@@ -23,7 +23,7 @@ Clinical traceability and immutable versioning that replaces fragmented spreadsh
 
 - **Coach workflow:** Register/login (`/login`, `/registro`), create athletes (`/coach/athletes/new`), send single-use 7-day invite links (`/convite/:token`), record anthropometric assessments (`/coach/athletes/:id/assessments/new` with BMI, BMR/TMB, TDEE/GET, and side-by-side comparison), author and version diets (`DRAFT` → `IN_REVIEW` → `APPROVED` → `ARCHIVED` with meals, food items, and energy balance vs. TDEE), manage exercise library and training periodizations/plans/sessions (`/coach/training`), and inspect immutable history (`AuditLog`).
 - **Athlete workflow:** Accept invite, review daily home summary (`/athlete`), read approved diet (`/athlete/dieta`), read active training plan (`/athlete/treino`), track assessment evolution (`/athlete/avaliacoes`), and manage notification preferences/push devices (`/athlete/avisos`).
-- **Runtime environment:** React 19 + TypeScript + Vite SPA (`frontend/`, port `5173`) backed by a Java 17 Spring Boot / Spring Modulith REST API (`backend/`, port `8080`, proxied via `/api`), plus standalone MSW mock mode (`npm run dev:mocks`).
+- **Runtime environment:** React 19 + TypeScript + Vite SPA (`frontend/`, port `5173`) backed by a Java 21 Spring Boot / Spring Modulith REST API (`backend/`, port `8080`, proxied via `/api`), plus standalone MSW mock mode (`npm run dev:mocks`).
 
 ## Capabilities and Constraints
 
