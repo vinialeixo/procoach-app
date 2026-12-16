@@ -1,5 +1,6 @@
 package com.fitness.procoach.nutrition.domain;
 
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -92,7 +93,7 @@ public record DietWarning(
         return new DietWarning(
                 WarningCode.MACRO_CALORIE_MISMATCH,
                 Severity.WARNING,
-                String.format("Calorias declaradas (%.0f) divergem de 4/4/9 (%.0f): delta %.0f kcal (%.1f%%).",
+                String.format(Locale.ROOT, "Calorias declaradas (%.0f) divergem de 4/4/9 (%.0f): delta %.0f kcal (%.1f%%).",
                         declared, calculated, delta, pct)
         );
     }
@@ -104,7 +105,7 @@ public record DietWarning(
         return new DietWarning(
                 WarningCode.LOW_CALORIES_VS_TMB,
                 Severity.WARNING,
-                String.format("Calorias da dieta (%.0f) abaixo da TMB (%.0f); risco de adaptação metabólica.", calories, tmbKcal)
+                String.format(Locale.ROOT, "Calorias da dieta (%.0f) abaixo da TMB (%.0f); risco de adaptação metabólica.", calories, tmbKcal)
         );
     }
 
@@ -115,7 +116,7 @@ public record DietWarning(
         return new DietWarning(
                 WarningCode.AGGRESSIVE_DEFICIT,
                 Severity.WARNING,
-                String.format("Déficit agressivo (%.1f%% do GET); considerar abordagem mais conservadora.", balancePercent)
+                String.format(Locale.ROOT, "Déficit agressivo (%.1f%% do GET); considerar abordagem mais conservadora.", balancePercent)
         );
     }
 
@@ -126,7 +127,7 @@ public record DietWarning(
         return new DietWarning(
                 WarningCode.PROTEIN_BELOW_RANGE,
                 Severity.WARNING,
-                String.format("Proteína (%.1f g/kg) abaixo da faixa recomendada (1,6–2,2 g/kg).", proteinGPerKg)
+                String.format(Locale.ROOT, "Proteína (%.1f g/kg) abaixo da faixa recomendada (1,6–2,2 g/kg).", proteinGPerKg)
         );
     }
 
@@ -137,7 +138,7 @@ public record DietWarning(
         return new DietWarning(
                 WarningCode.FAT_BELOW_RANGE,
                 Severity.WARNING,
-                String.format("Gordura (%.1f g/kg) abaixo do mínimo recomendado (0,5 g/kg).", fatGPerKg)
+                String.format(Locale.ROOT, "Gordura (%.1f g/kg) abaixo do mínimo recomendado (0,5 g/kg).", fatGPerKg)
         );
     }
 
@@ -148,7 +149,7 @@ public record DietWarning(
         return new DietWarning(
                 WarningCode.FIBER_BELOW_RECOMMENDATION,
                 Severity.INFO,
-                String.format("Fibras (%.0f g) abaixo da recomendação (25–38 g/dia).", fiberG)
+                String.format(Locale.ROOT, "Fibras (%.0f g) abaixo da recomendação (25–38 g/dia).", fiberG)
         );
     }
 }

@@ -56,7 +56,8 @@ public record DietResponse(
         @Schema(description = "Refeições da dieta (T-085). Totais derivados dos itens.") List<MealResponse> meals,
         @Schema(description = "Suplementos da dieta (T-090). Suplementos não calóricos têm countsTowardMacros=false; "
                 + "suplementos calóricos (Whey) entram como MealItem com kind=SUPPLEMENT_CALORIC.") List<SupplementResponse> supplements,
-        @Schema(description = "Totais calculados a partir das refeições (somente leitura). Se não houver refeições, igual aos macros informados.") DietTotalsResponse totals,
+        @Schema(description = "Metas diárias prescritas de macronutrientes (T-112). Nunca sobrescritas pelos itens.") DietTargetsResponse targets,
+        @Schema(description = "Totais calculados a partir das refeições (somente leitura). Se não houver itens, igual a targets.") DietTotalsResponse totals,
         @Schema(description = "Warnings nutricionais estruturados (T-087). Informativos — nunca bloqueiam.") List<WarningResponse> warnings,
         @Schema(description = "Macros derivados: g/kg, %kcal, kcal/kg, consistência 4/4/9 (T-087).") DerivedMacrosResponse derived,
         @Schema(description = "Balanço energético vs GET da avaliação mais recente (T-089). Null se atleta não tem avaliação.") EnergyBalanceResponse energyBalance) {
@@ -73,15 +74,20 @@ public record DietResponse(
                 .map(SupplementResponse::from)
                 .toList();
         
+        Macronutrients targetMacros = diet.targetMacros();
+        DietTargetsResponse targetsResponse = new DietTargetsResponse(
+                targetMacros.calories(), targetMacros.protein(),
+                targetMacros.carbohydrates(), targetMacros.fat());
+
         Macronutrients totals = diet.calculateTotalsFromMeals();
         DietTotalsResponse totalsResponse = new DietTotalsResponse(totals.calories(), totals.protein(),
                 totals.carbohydrates(), totals.fat());
-        
+
         // Generate warnings and derived macros
         List<WarningResponse> warnings = diet.warnings().stream()
                 .map(WarningResponse::from)
                 .toList();
-        
+
         DerivedMacrosResponse derived = null;
         if (weightKg > 0) {
             Diet.DerivedMacros dm = diet.derivedMacros(weightKg);
@@ -91,20 +97,20 @@ public record DietResponse(
                     dm.kcalPerKg(), dm.calculatedCalories(), dm.declaredCalories(),
                     dm.consistencyDeltaKcal(), dm.consistencyDeltaPercent(), dm.isConsistent());
         }
-        
+
         EnergyBalanceResponse energyBalanceResponse = null;
         if (balance != null) {
             energyBalanceResponse = new EnergyBalanceResponse(
                     balance.getKcal(), balance.balanceKcal(), balance.balancePercent(), balance.classification().name());
         }
-        
+
         return new DietResponse(diet.id().value(), diet.coachId().value(), diet.athleteId().value(),
-                diet.objective(), diet.macros().calories(), diet.macros().protein(),
-                diet.macros().carbohydrates(), diet.macros().fat(), diet.status(), diet.version(),
+                diet.objective(), targetMacros.calories(), targetMacros.protein(),
+                targetMacros.carbohydrates(), targetMacros.fat(), diet.status(), diet.version(),
                 diet.previousVersionId() == null ? null : diet.previousVersionId().value(),
                 diet.changeReason(), diet.createdAt(), diet.updatedAt(), diet.isReadOnly(),
-                diet.isDeleted(), diet.createdBy(), diet.updatedBy(), meals, supplements, totalsResponse,
-                warnings, derived, energyBalanceResponse);
+                diet.isDeleted(), diet.createdBy(), diet.updatedBy(), meals, supplements,
+                targetsResponse, totalsResponse, warnings, derived, energyBalanceResponse);
     }
 
     private static MealResponse mapMeal(Meal meal) {

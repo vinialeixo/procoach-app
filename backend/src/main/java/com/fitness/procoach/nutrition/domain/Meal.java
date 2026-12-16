@@ -71,6 +71,25 @@ public class Meal {
     }
 
     /**
+     * Atualiza quantidade, medida caseira, preparo e snapshot de macros de um item existente
+     * preservando sua posição na refeição (T-112 / #254).
+     * Retorna {@code null} se o item não existir nesta refeição.
+     */
+    public MealItem updateItem(MealItemId itemId, double quantityG, String householdMeasure,
+                               String preparation, Macronutrients macrosSnapshot) {
+        Objects.requireNonNull(itemId, "itemId");
+        for (int i = 0; i < items.size(); i++) {
+            MealItem current = items.get(i);
+            if (current.id().equals(itemId)) {
+                MealItem updated = current.update(quantityG, householdMeasure, preparation, macrosSnapshot);
+                items.set(i, updated);
+                return updated;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Retorna os totais calculados a partir dos itens (snapshot macros).
      * Nunca digitado manualmente — sempre derivado.
      * Retorna null se a refeição não tem itens.

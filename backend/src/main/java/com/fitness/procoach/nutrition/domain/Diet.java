@@ -33,7 +33,8 @@ public class Diet {
     private final CoachId coachId;
     private final AthleteId athleteId;
     private DietObjective objective;
-    private Macronutrients macros; // snapshot dos totais (metas ou derivados dos itens)
+    private final Macronutrients targetMacros; // metas prescritas pelo coach (imutáveis na versão — T-112)
+    private Macronutrients macros; // snapshot dos totais (derivados dos itens, ou fallback para targetMacros)
     private DietStatus status;
     private final int version;
     private final DietId previousVersionId;
@@ -50,13 +51,14 @@ public class Diet {
     private final List<DietEvent> domainEvents = new ArrayList<>();
 
     private Diet(DietId id, CoachId coachId, AthleteId athleteId, DietObjective objective,
-                 Macronutrients macros, DietStatus status, int version, DietId previousVersionId,
-                 String changeReason, UUID createdBy, UUID updatedBy, Instant createdAt,
-                 Instant updatedAt, boolean readOnly, boolean deleted) {
+                 Macronutrients targetMacros, Macronutrients macros, DietStatus status, int version,
+                 DietId previousVersionId, String changeReason, UUID createdBy, UUID updatedBy,
+                 Instant createdAt, Instant updatedAt, boolean readOnly, boolean deleted) {
         this.id = Objects.requireNonNull(id, "id");
         this.coachId = Objects.requireNonNull(coachId, "coachId");
         this.athleteId = Objects.requireNonNull(athleteId, "athleteId");
         this.objective = Objects.requireNonNull(objective, "objective");
+        this.targetMacros = Objects.requireNonNull(targetMacros, "targetMacros");
         this.macros = Objects.requireNonNull(macros, "macros");
         this.status = Objects.requireNonNull(status, "status");
         this.version = version;
@@ -75,13 +77,13 @@ public class Diet {
      * camada de infraestrutura).
      */
     public static Diet reconstitute(DietId id, CoachId coachId, AthleteId athleteId,
-                                    DietObjective objective, Macronutrients macros,
-                                    DietStatus status, int version, DietId previousVersionId,
-                                    String changeReason, UUID createdBy, UUID updatedBy,
-                                    Instant createdAt, Instant updatedAt, boolean readOnly,
-                                    boolean deleted, List<Meal> meals, List<Supplement> supplements,
-                                    List<DietWarning> warnings) {
-        Diet diet = new Diet(id, coachId, athleteId, objective, macros, status, version,
+                                    DietObjective objective, Macronutrients targetMacros,
+                                    Macronutrients macros, DietStatus status, int version,
+                                    DietId previousVersionId, String changeReason, UUID createdBy,
+                                    UUID updatedBy, Instant createdAt, Instant updatedAt,
+                                    boolean readOnly, boolean deleted, List<Meal> meals,
+                                    List<Supplement> supplements, List<DietWarning> warnings) {
+        Diet diet = new Diet(id, coachId, athleteId, objective, targetMacros, macros, status, version,
                 previousVersionId, changeReason, createdBy, updatedBy, createdAt, updatedAt,
                 readOnly, deleted);
         if (meals != null) {
@@ -96,15 +98,27 @@ public class Diet {
         return diet;
     }
 
+    public static Diet reconstitute(DietId id, CoachId coachId, AthleteId athleteId,
+                                    DietObjective objective, Macronutrients macros,
+                                    DietStatus status, int version, DietId previousVersionId,
+                                    String changeReason, UUID createdBy, UUID updatedBy,
+                                    Instant createdAt, Instant updatedAt, boolean readOnly,
+                                    boolean deleted, List<Meal> meals, List<Supplement> supplements,
+                                    List<DietWarning> warnings) {
+        return reconstitute(id, coachId, athleteId, objective, macros, macros, status, version,
+                previousVersionId, changeReason, createdBy, updatedBy, createdAt, updatedAt,
+                readOnly, deleted, meals, supplements, warnings);
+    }
+
     /**
      * Cria a primeira versão (v1) de uma dieta, em estado Rascunho.
      */
     public static Diet create(CoachId coachId, AthleteId athleteId, DietObjective objective,
-                              Macronutrients macros, UUID createdBy) {
+                              Macronutrients targetMacros, UUID createdBy) {
         Instant now = Instant.now();
-        Diet diet = new Diet(DietId.random(), coachId, athleteId, objective, macros,
+        Diet diet = new Diet(DietId.random(), coachId, athleteId, objective, targetMacros, targetMacros,
                 DietStatus.DRAFT, 1, null, null, createdBy, createdBy, now, now, false, false);
-        diet.registerEvent(new DietCreated(diet.id, coachId, athleteId, objective, macros, createdBy, now));
+        diet.registerEvent(new DietCreated(diet.id, coachId, athleteId, objective, targetMacros, createdBy, now));
         return diet;
     }
 
@@ -114,12 +128,12 @@ public class Diet {
      * Emite evento {@code DietCreated}.
      */
     public static Diet createFromAiProposal(CoachId coachId, AthleteId athleteId,
-                                            DietObjective objective, Macronutrients macros,
+                                            DietObjective objective, Macronutrients targetMacros,
                                             String changeReason, UUID createdBy,
                                             List<Meal> meals, List<Supplement> supplements,
                                             List<DietWarning> warnings) {
         Instant now = Instant.now();
-        Diet diet = new Diet(DietId.random(), coachId, athleteId, objective, macros,
+        Diet diet = new Diet(DietId.random(), coachId, athleteId, objective, targetMacros, targetMacros,
                 DietStatus.DRAFT, 1, null, changeReason, createdBy, createdBy, now, now, false, false);
         if (meals != null) {
             diet.meals.addAll(meals);
@@ -131,7 +145,7 @@ public class Diet {
             diet.warnings.addAll(warnings);
         }
         diet.recalculateMacrosFromMeals();
-        diet.registerEvent(new DietCreated(diet.id, coachId, athleteId, objective, diet.macros(), createdBy, now));
+        diet.registerEvent(new DietCreated(diet.id, coachId, athleteId, objective, diet.targetMacros(), createdBy, now));
         return diet;
     }
 
@@ -141,7 +155,7 @@ public class Diet {
      * As refeições, itens, suplementos e warnings da proposta são usados na nova versão.
      * Emite evento {@code DietVersioned}.
      */
-    public Diet createNewVersionFromAiProposal(DietObjective newObjective, Macronutrients newMacros,
+    public Diet createNewVersionFromAiProposal(DietObjective newObjective, Macronutrients newTargetMacros,
                                                String changeReason, UUID changedBy,
                                                List<Meal> meals, List<Supplement> supplements,
                                                List<DietWarning> warnings) {
@@ -159,7 +173,7 @@ public class Diet {
         this.updatedBy = changedBy;
         this.updatedAt = now;
 
-        Diet next = new Diet(DietId.random(), coachId, athleteId, newObjective, newMacros,
+        Diet next = new Diet(DietId.random(), coachId, athleteId, newObjective, newTargetMacros, newTargetMacros,
                 DietStatus.DRAFT, version + 1, id, changeReason, changedBy, changedBy, now, now, false, false);
         if (meals != null) {
             next.meals.addAll(meals);
@@ -172,7 +186,7 @@ public class Diet {
         }
         next.recalculateMacrosFromMeals();
 
-        next.registerEvent(new DietVersioned(next.id, id, version + 1, newObjective, newMacros,
+        next.registerEvent(new DietVersioned(next.id, id, version + 1, newObjective, newTargetMacros,
                 changeReason, changedBy, now));
         return next;
     }
@@ -234,13 +248,13 @@ public class Diet {
         // Copia warnings (snapshot)
         List<DietWarning> copiedWarnings = new ArrayList<>(this.warnings);
 
-        Diet next = new Diet(DietId.random(), coachId, athleteId, newObjective, newMacros,
+        Diet next = new Diet(DietId.random(), coachId, athleteId, newObjective, newMacros, newMacros,
                 DietStatus.DRAFT, version + 1, id, changeReason, changedBy, changedBy, now, now, false, false);
         next.meals.addAll(copiedMeals);
         next.supplements.addAll(copiedSupplements);
         next.warnings.addAll(copiedWarnings);
 
-        // Recalcula macros da nova versão a partir dos itens copiados
+        // Recalcula totais da nova versão a partir dos itens copiados sem alterar targetMacros (T-112)
         next.recalculateMacrosFromMeals();
 
         next.registerEvent(new DietVersioned(next.id, id, version + 1, newObjective, newMacros,
@@ -285,7 +299,7 @@ public class Diet {
     }
 
     /**
-     * Adiciona um item a uma refeição da dieta (apenas em rascunho) e recalcula os macros.
+     * Adiciona um item a uma refeição da dieta (apenas em rascunho) e recalcula os totais.
      */
     public void addMealItem(MealId mealId, MealItem item) {
         Objects.requireNonNull(mealId, "mealId");
@@ -294,14 +308,38 @@ public class Diet {
         Meal meal = meals.stream()
                 .filter(m -> m.id().equals(mealId))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Meal not found: " + mealId.value()));
+                .orElseThrow(() -> new MealNotFoundException(mealId.value()));
         meal.addItem(item);
         recalculateMacrosFromMeals();
         this.updatedAt = Instant.now();
     }
 
     /**
-     * Remove um item de uma refeição da dieta (apenas em rascunho) e recalcula os macros.
+     * Atualiza quantidade, medida caseira, preparo e snapshot de macros de um item existente
+     * em uma refeição da dieta (T-112 / #254, apenas em rascunho não congelado) e recalcula os totais.
+     */
+    public MealItem updateMealItem(MealId mealId, MealItemId itemId, double quantityG,
+                                   String householdMeasure, String preparation,
+                                   Macronutrients macrosSnapshot) {
+        Objects.requireNonNull(mealId, "mealId");
+        Objects.requireNonNull(itemId, "itemId");
+        Objects.requireNonNull(macrosSnapshot, "macrosSnapshot");
+        requireEditable("update meal item");
+        Meal meal = meals.stream()
+                .filter(m -> m.id().equals(mealId))
+                .findFirst()
+                .orElseThrow(() -> new MealNotFoundException(mealId.value()));
+        MealItem updated = meal.updateItem(itemId, quantityG, householdMeasure, preparation, macrosSnapshot);
+        if (updated == null) {
+            throw new MealItemNotFoundException(itemId.value());
+        }
+        recalculateMacrosFromMeals();
+        this.updatedAt = Instant.now();
+        return updated;
+    }
+
+    /**
+     * Remove um item de uma refeição da dieta (apenas em rascunho) e recalcula os totais.
      */
     public boolean removeMealItem(MealId mealId, MealItemId itemId) {
         Objects.requireNonNull(mealId, "mealId");
@@ -310,7 +348,7 @@ public class Diet {
         Meal meal = meals.stream()
                 .filter(m -> m.id().equals(mealId))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Meal not found: " + mealId.value()));
+                .orElseThrow(() -> new MealNotFoundException(mealId.value()));
         boolean removed = meal.removeItem(itemId);
         if (removed) {
             recalculateMacrosFromMeals();
@@ -349,40 +387,21 @@ public class Diet {
     }
 
     /**
-     * Recalcula os macros da dieta a partir dos itens das refeições.
-     * Chamado automaticamente ao adicionar/remover refeições ou itens.
+     * Recalcula os totais armazenados ({@code macros}) a partir dos itens das refeições,
+     * sem jamais alterar {@code targetMacros} (T-112 / #254).
+     * Quando não há refeições ou itens, volta ao fallback de {@code targetMacros}.
      */
     public void recalculateMacrosFromMeals() {
-        if (meals.isEmpty()) {
-            return; // mantém macros informados manualmente (modo MACRO_BUDGET)
-        }
-        double calories = 0;
-        double protein = 0;
-        double carbohydrates = 0;
-        double fat = 0;
-        boolean hasAnyItems = false;
-        for (Meal meal : meals) {
-            Macronutrients totals = meal.calculateTotals();
-            if (totals != null) {
-                calories += totals.calories();
-                protein += totals.protein();
-                carbohydrates += totals.carbohydrates();
-                fat += totals.fat();
-                hasAnyItems = true;
-            }
-        }
-        if (hasAnyItems) {
-            this.macros = Macronutrients.of(calories, protein, carbohydrates, fat);
-        }
+        this.macros = calculateTotalsFromMeals();
     }
 
     /**
      * Retorna os totais calculados a partir das refeições (somente leitura).
-     * Se não houver refeições ou itens, retorna os macros armazenados (modo MACRO_BUDGET).
+     * Se não houver refeições ou itens, retorna {@code targetMacros} (modo MACRO_BUDGET — T-112).
      */
     public Macronutrients calculateTotalsFromMeals() {
         if (meals.isEmpty()) {
-            return macros;
+            return targetMacros;
         }
         double calories = 0;
         double protein = 0;
@@ -402,66 +421,38 @@ public class Diet {
         if (hasAnyItems) {
             return Macronutrients.of(calories, protein, carbohydrates, fat);
         }
-        return macros;
+        return targetMacros;
     }
 
     /**
-     * Gera warnings estruturados para esta dieta com base nos macros e perfil do atleta (T-087).
+     * Gera warnings estruturados para esta dieta com base nos macros e perfil do atleta (T-087 / T-112).
      * <p>
      * Os warnings são informativos — nunca bloqueiam a criação/aprovação.
      * A decisão final sempre pertence ao coach (regra inegociável).
-     *
-     * @param weightKg           peso do atleta em kg (da avaliação mais recente)
-     * @param tmbKcal            taxa metabólica basal (kcal/dia)
-     * @param getKcal            gasto energético total (kcal/dia)
-     * @param balancePercent     balanço em % do GET
-     * @param classification     classificação do balanço (DEFICIT, MAINTENANCE, SURPLUS)
-     * @return lista de warnings (pode ser vazia)
      */
     public List<DietWarning> generateWarnings(double weightKg, double tmbKcal, double getKcal,
                                               double balancePercent, EnergyBalance.Classification classification) {
-        List<DietWarning> result = new ArrayList<>();
         Macronutrients totals = calculateTotalsFromMeals();
+        List<DietWarning> result = DietWarningEvaluator.evaluateWithBalance(
+                totals.calories(), totals.protein(), totals.carbohydrates(), totals.fat(),
+                weightKg > 0 ? weightKg : null,
+                tmbKcal > 0 ? tmbKcal : null,
+                getKcal > 0 ? balancePercent : null,
+                classification,
+                null);
+        this.warnings.clear();
+        this.warnings.addAll(result);
+        return result;
+    }
 
-        // Macros zerados
-        if (totals.carbohydrates() == 0) {
-            result.add(DietWarning.zeroCarbohydrate());
-        }
-        if (totals.fat() == 0) {
-            result.add(DietWarning.zeroFat());
-        }
-        if (totals.protein() == 0) {
-            result.add(DietWarning.zeroProtein());
-        }
-
-        // Consistência 4/4/9
-        if (!totals.isConsistent()) {
-            result.add(DietWarning.macroCalorieMismatch(totals.calories(), totals.calculatedCalories()));
-        }
-
-        // Calorias abaixo da TMB
-        if (totals.calories() < tmbKcal) {
-            result.add(DietWarning.lowCaloriesVsTmb(totals.calories(), tmbKcal));
-        }
-
-        // Déficit agressivo (> 25% do GET)
-        if (classification == EnergyBalance.Classification.DEFICIT && balancePercent < -25) {
-            result.add(DietWarning.aggressiveDeficit(balancePercent));
-        }
-
-        // Proteína abaixo de 1,6 g/kg
-        double proteinGPerKg = totals.proteinGPerKg(weightKg);
-        if (proteinGPerKg > 0 && proteinGPerKg < 1.6) {
-            result.add(DietWarning.proteinBelowRange(proteinGPerKg));
-        }
-
-        // Gordura abaixo de 0,5 g/kg
-        double fatGPerKg = totals.fatGPerKg(weightKg);
-        if (fatGPerKg > 0 && fatGPerKg < 0.5) {
-            result.add(DietWarning.fatBelowRange(fatGPerKg));
-        }
-
-        // Atualiza warnings internos
+    /**
+     * Avalia e atualiza os warnings desta dieta a partir dos totais efetivos e do perfil
+     * energético opcional do atleta (T-112 / #254). Mesmo sem avaliação registrada,
+     * regras intrínsecas de macros (zeros e consistência 4/4/9) continuam sendo geradas.
+     */
+    public List<DietWarning> evaluateWarnings(Double weightKg, Double tmbKcal, Double getKcal) {
+        List<DietWarning> result = DietWarningEvaluator.evaluate(
+                calculateTotalsFromMeals(), weightKg, tmbKcal, getKcal, null);
         this.warnings.clear();
         this.warnings.addAll(result);
         return result;
@@ -604,6 +595,10 @@ public class Diet {
 
     public DietObjective objective() {
         return objective;
+    }
+
+    public Macronutrients targetMacros() {
+        return targetMacros;
     }
 
     public Macronutrients macros() {

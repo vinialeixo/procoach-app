@@ -63,4 +63,30 @@ class EnergyBalanceCalculatorTest {
 		assertThatThrownBy(() -> EnergyBalanceCalculator.calculate(1500, null))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
+
+	@Test
+	void calculateComDietUsaTotaisDasRefeicoesComFallbackParaTargetMacros() {
+		Diet diet = Diet.create(
+				com.fitness.procoach.coach.domain.CoachId.of(java.util.UUID.randomUUID()),
+				AthleteId.of(java.util.UUID.randomUUID()),
+				DietObjective.CUTTING,
+				Macronutrients.of(2000, 160, 200, 60),
+				java.util.UUID.randomUUID());
+
+		// Modo MACRO_BUDGET (sem itens): usa targetMacros (2000 vs 1602 = SURPLUS +398)
+		EnergyBalance fallbackBalance = EnergyBalanceCalculator.calculate(diet, GET);
+		assertThat(fallbackBalance.balanceKcal()).isEqualByComparingTo("398");
+		assertThat(fallbackBalance.classification()).isEqualTo(Classification.SURPLUS);
+
+		// Modo MEAL_PLAN (com itens somando 1400 kcal): usa calculateTotalsFromMeals (1400 vs 1602 = DEFICIT -202)
+		Meal meal = Meal.create("Almoço", 1, "12:00", null, null);
+		meal.addItem(MealItem.create("taco:1", "Refeição completa", FoodSource.TACO, FoodKind.FOOD,
+				FoodState.RAW, 400, null, null, Macronutrients.of(1400, 120, 140, 40)));
+		diet.addMeal(meal);
+
+		assertThat(diet.targetMacros().calories()).isEqualTo(2000);
+		EnergyBalance mealBalance = EnergyBalanceCalculator.calculate(diet, GET);
+		assertThat(mealBalance.balanceKcal()).isEqualByComparingTo("-202");
+		assertThat(mealBalance.classification()).isEqualTo(Classification.DEFICIT);
+	}
 }
