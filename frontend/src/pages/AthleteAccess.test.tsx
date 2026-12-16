@@ -211,19 +211,22 @@ describe("Athlete Access & Invites (Issue #98 / T-082)", () => {
     });
 
     // Revogar convite via Modal acessível (#208)
-    const revokeButton = screen.getByRole("button", { name: "Revogar convite" });
-    await user.click(revokeButton);
+    try {
+      const revokeButton = screen.getByRole("button", { name: "Revogar convite" });
+      await user.click(revokeButton);
 
-    const dialog = screen.getByRole("dialog", { name: "Revogar convite" });
-    await user.click(within(dialog).getByRole("button", { name: "Revogar convite" }));
+      const dialog = screen.getByRole("dialog", { name: "Revogar convite" });
+      await user.click(within(dialog).getByRole("button", { name: "Revogar convite" }));
 
-    await waitFor(() => {
-      expect(confirmSpy).not.toHaveBeenCalled();
-      expect(apiClient.post).toHaveBeenCalledWith(
-        "/athletes/ath-pending/invites/inv-pending-1/revoke"
-      );
-    });
-    confirmSpy.mockRestore();
+      await waitFor(() => {
+        expect(confirmSpy).not.toHaveBeenCalled();
+        expect(apiClient.post).toHaveBeenCalledWith(
+          "/athletes/ath-pending/invites/inv-pending-1/revoke"
+        );
+      });
+    } finally {
+      confirmSpy.mockRestore();
+    }
   });
 
   it("disables 'Convidar para o app' button when athlete hasCredential is true", async () => {

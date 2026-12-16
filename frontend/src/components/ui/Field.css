@@ -58,7 +58,7 @@
 
 .pc-field__input-wrap .pc-field__input {
   width: 100%;
-  padding-right: 84px;
+  padding-right: 92px;
 }
 
 .pc-field__toggle {
@@ -67,7 +67,7 @@
   min-height: 44px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: var(--color-bg);
   color: var(--color-ink);
   font-size: var(--text-xs);
