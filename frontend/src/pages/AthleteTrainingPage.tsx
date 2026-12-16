@@ -135,7 +135,11 @@ export function AthleteTrainingPage() {
                                 <li key={exercise.id}>
                                   <strong>{exercise.exerciseName}</strong>
                                   <span>{exercise.sets} séries × {exercise.repetitions} repetições</span>
-                                  {exercise.load > 0 && <span>Carga: {exercise.load} kg</span>}
+                                  {exercise.load > 0 ? (
+                                    <span>Carga: {exercise.load} kg</span>
+                                  ) : (
+                                    <span>Peso corporal</span>
+                                  )}
                                   {intensityLabel && (
                                     <span className="athlete-content__intensity">
                                       Intensidade: {intensityLabel}

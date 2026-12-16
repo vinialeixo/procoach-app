@@ -310,4 +310,67 @@ describe("SessionEditorView (Issue #42)", () => {
     expect(firstSearch).not.toHaveBeenCalled();
     expect(secondSearch).not.toHaveBeenCalled();
   });
+
+  it("permite editar prescrição com carga 0 (peso corporal), RIR 0 ou intensityValue null (T-115 / #257)", async () => {
+    const user = userEvent.setup();
+    const handleUpdate = vi.fn().mockResolvedValue(undefined);
+    const sessionWithBodyweight: TrainingSession = {
+      ...mockSessionWithOutdatedExercise,
+      exercises: [
+        {
+          ...mockSessionWithOutdatedExercise.exercises[1],
+          load: 0,
+          intensityType: "RIR",
+          intensityValue: 0,
+        },
+      ],
+    };
+
+    render(
+      <SessionEditorView
+        selectedSession={sessionWithBodyweight}
+        exercises={mockLibraryExercises}
+        exercisesLoading={false}
+        exercisesError={false}
+        transitionSessionPending={false}
+        transitionSessionError={null}
+        reorderExercisesPending={false}
+        reorderExercisesError={null}
+        applyCurrentVersionPending={false}
+        applyCurrentVersionError={null}
+        addExercisePending={false}
+        addExerciseError={null}
+        updatePrescriptionPending={false}
+        updatePrescriptionError={null}
+        removePrescriptionPending={false}
+        removePrescriptionError={null}
+        onSearchExercises={vi.fn()}
+        onTransitionSession={vi.fn()}
+        onReorderExercises={vi.fn()}
+        onApplyCurrentVersion={vi.fn()}
+        onAddExercise={vi.fn()}
+        onUpdatePrescription={handleUpdate}
+        onRemovePrescription={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/Peso corporal/)).toBeInTheDocument();
+    expect(screen.getByText(/RIR 0/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Editar" }));
+    const intensityInput = screen.getByLabelText("Valor da intensidade");
+    await user.clear(intensityInput);
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => {
+      expect(handleUpdate).toHaveBeenCalledWith(
+        "presc-2",
+        expect.objectContaining({
+          load: 0,
+          intensityType: "RIR",
+          intensityValue: null,
+        })
+      );
+    });
+  });
 });

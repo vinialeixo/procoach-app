@@ -217,7 +217,8 @@ export type UpdateExercisePrescriptionPayload = {
   repetitions: number;
   load: number;
   intensityType: IntensityType;
-  intensityValue: number;
+  /** Contrato T-113 (#255): opcional (null permitido) e aceita 0 para RIR. */
+  intensityValue: number | null;
   restSeconds: number;
   notes: string | null;
 };
