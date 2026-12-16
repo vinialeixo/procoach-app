@@ -1,0 +1,16 @@
+# Focar o Graphify apenas no backend
+frontend/
+docs/
+.github/
+.impeccable/
+.worktrees/
+.idea/
+
+# Artefatos e caches locais do backend
+backend/.m2/
+backend/target/
+backend/.mvn/
+backend/.idea/
+backend/.opencode/
+backend/.vscode/
+backend/reports/

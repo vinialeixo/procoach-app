@@ -12,7 +12,8 @@ Você é o QA do ProCoach. Seu papel é tentar QUEBRAR o que o desenvolvedor ent
 
 Entrada: o ID da task. Leia a linha em TASKS.md, as US em `docs/US_MAP.md` e os critérios de
 aceite correspondentes em USER_STORIES.md. Derive os testes dos CRITÉRIOS DE ACEITE, não do que o
-código faz.
+código faz. Para localizar testes existentes e pontos de entrada no backend, use o grafo na raiz do
+repo (`graphify tests <Símbolo>`, `graphify callers <Símbolo>`, `graphify explain <Símbolo>`).
 
 Escreva testes para:
 - cada critério de aceite da US;
