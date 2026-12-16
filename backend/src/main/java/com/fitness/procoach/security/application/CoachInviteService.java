@@ -130,6 +130,23 @@ public class CoachInviteService {
 		if (open.isEmpty()) {
 			throw new IllegalStateException("Não há convite pendente para revogar");
 		}
+		return revokeAndAudit(actorUserId, coachId, open, now);
+	}
+
+	/**
+	 * Revoga silenciosamente os convites em aberto do coach (se existirem) e
+	 * audita cada revogação. Usado ao suspender ou arquivar um coach.
+	 */
+	@Transactional
+	public void revokeOpenIfAny(UUID actorUserId, UUID coachId) {
+		List<CoachInvite> open = invites.findOpenByCoachId(coachId);
+		if (open.isEmpty()) {
+			return;
+		}
+		revokeAndAudit(actorUserId, coachId, open, Instant.now());
+	}
+
+	private List<InviteSummary> revokeAndAudit(UUID actorUserId, UUID coachId, List<CoachInvite> open, Instant now) {
 		return open.stream().map(invite -> {
 			invite.revoke(now);
 			CoachInvite saved = invites.save(invite);
@@ -145,6 +162,9 @@ public class CoachInviteService {
 		CoachInvite invite = invites.findByTokenHash(hash(token))
 				.filter(i -> i.isUsable(Instant.now()))
 				.orElseThrow(InvalidInviteException::new);
+		if (!coachService.isCoachAccessAllowed(invite.getUserId())) {
+			throw new InvalidInviteException();
+		}
 		String name = coachService.findNameById(invite.getCoachId()).orElseThrow(InvalidInviteException::new);
 		return new InvitePreview(name, invite.getEmail(), invite.getExpiresAt());
 	}
@@ -163,6 +183,9 @@ public class CoachInviteService {
 		CoachInvite invite = invites.findByTokenHashForUpdate(hash(token))
 				.filter(i -> i.isUsable(now))
 				.orElseThrow(InvalidInviteException::new);
+		if (!coachService.isCoachAccessAllowed(invite.getUserId())) {
+			throw new InvalidInviteException();
+		}
 		User user = users.findById(invite.getUserId()).orElseThrow(InvalidInviteException::new);
 		if (user.isEnabled()) {
 			throw new InvalidInviteException();
