@@ -17,7 +17,7 @@ const SECTIONS = [
   {
     to: "/athlete/dieta",
     title: "Dieta",
-    text: "Veja a dieta aprovada pelo seu coach e o histórico de versões.",
+    text: "Consulte a dieta aprovada pelo seu coach, refeições e lista de compras.",
   },
   {
     to: "/athlete/treino",
@@ -77,7 +77,7 @@ export function AthleteHomePage() {
   const dietMacros = diet ? (diet.totals ?? diet.macros) : null;
   const nextMeal = diet ? pickNextMeal(diet.meals) : undefined;
   const unreadCount = (notificationsQuery.data ?? []).filter(
-    (n) => !n.readAt
+    (n) => !n.read
   ).length;
 
   return (
