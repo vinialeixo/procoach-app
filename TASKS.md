@@ -1,7 +1,7 @@
 # ProCoach — Backlog de Tasks (execução)
 
 > Fonte: planilha de tasks de execução (importada em 2026-09-01). Cada task tem ID, épico, sprint, tipo, prioridade, estimativa e dependências (`Depende de`).
-> Ver `USER_STORIES.md` para os critérios de aceite completos por épico.
+> Ver [`backend/USER_STORIES.md`](backend/USER_STORIES.md) para os critérios de aceite completos por épico.
 > **Nota de correção**: na planilha original, as tasks do MVP2 usavam prefixos de dependência inconsistentes (`KB-xxx`, `RAG-xxx`, `CHK-xxx`, `MVP2-xxx`) que não existem como Task ID real — só existe `M2-xxx`. Normalizei todas para `M2-xxx` pelo número (ex.: `RAG-012` → `M2-012`), preservando a ordem lógica original. Confirme com o time se essa reconciliação bate com a intenção original antes de seguir cegamente a ordem.
 > **Lacuna encontrada (2026-09-02)**: a planilha original não tinha nenhuma task de front para o atleta visualizar sua própria dieta/treino (só leitura) — apesar de `US-038`/RF-11 exigirem isso e o C4 do UML mostrar `Athlete -->|visualiza planos| SPA`. Adicionei `T-054` e `T-055` abaixo (fora da numeração/sprints originais) para cobrir isso. Confirme com o time se faz sentido antes de tratar como backlog oficial.
 > **Análise PO + Nutrição Esportiva (2026-11-11)**: o fluxo de dietas hoje modela apenas um orçamento de 4 macros (sem refeições, alimentos, gramaturas, suplementos ou balanço energético visível). A análise completa, as regras de negócio e o contrato JSON v1 do plano alimentar estão em [`docs/nutricao-plano-alimentar.md`](docs/nutricao-plano-alimentar.md). Backlog gerado: `T-085`–`T-090` no [`backend/TASKS.md`](backend/TASKS.md) (GitHub #56–#61) e `T-091`–`T-095` no [`frontend/TASKS.md`](frontend/TASKS.md) (GitHub #62–#66).
@@ -13,9 +13,10 @@
 > [`frontend/TASKS.md`](frontend/TASKS.md) e `T-111` abaixo. User Story: **US-043**.
 > Épico no GitHub: **#214**.
 
-## Convenção de status
+## Fonte única de verdade para status
 
-Todas as tasks começam como `To Do` na planilha original. Recomendo usar 4 estados neste arquivo: `To Do`, `In Progress`, `Review`, `Done` — e pedir ao Claude Code para atualizar o status aqui mesmo ao concluir uma task (ver seção de prompts no final).
+- **Status vivo (aberta/fechada, bloqueios, assignee, triagem):** **GitHub Issues** em `vinialeixo/procoach-app` (gerenciado via `gh`, ver [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md)). PRs encerram tasks usando `Closes #<n>`.
+- **Papel dos arquivos `TASKS.md` (`TASKS.md`, `backend/TASKS.md`, `frontend/TASKS.md`):** índice estruturado de roadmap (IDs `T-xxx`/`M2-xxx`, épicos, sprints, estimativas e dependências planejadas). Os checkboxes (`[ ]`/`[x]`) são apenas referência histórica — **não** precisam ser sincronizados manualmente a cada PR; em caso de divergência, o estado da issue no GitHub prevalece.
 
 ## Onde estão as tasks
 

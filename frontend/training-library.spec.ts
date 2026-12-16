@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { BACKEND_URL, provisionCoach } from "./e2e-helpers";
 
-const backendUrl = "http://127.0.0.1:8080";
+const backendUrl = BACKEND_URL;
 
 test("a tela T-040 consulta a biblioteca e grava uma prescrição no backend", async ({
   page,
@@ -8,15 +9,10 @@ test("a tela T-040 consulta a biblioteca e grava uma prescrição no backend", a
 }) => {
   const unique = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
   const libraryExerciseName = `Supino E2E ${unique}`;
-  const registration = await request.post(`${backendUrl}/api/v1/auth/register`, {
-    data: {
-      name: "Coach de integração",
-      email: `training-e2e-${unique}@test.com`,
-      password: "senha123!",
-    },
+  const accessToken = await provisionCoach(request, {
+    name: "Coach de integração",
+    email: `training-e2e-${unique}@test.com`,
   });
-  expect(registration.status()).toBe(201);
-  const { accessToken } = await registration.json();
 
   const athleteResponse = await request.post(`${backendUrl}/api/v1/athletes`, {
     headers: { Authorization: `Bearer ${accessToken}` },

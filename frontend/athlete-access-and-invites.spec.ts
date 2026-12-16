@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { API_URL, provisionCoach } from "./e2e-helpers";
 
 /**
  * Integração real frontend <-> backend do estado de acesso do atleta
@@ -10,8 +11,7 @@ import { expect, test } from "@playwright/test";
  * (ver `playwright.config.ts`).
  */
 
-const backendUrl = "http://127.0.0.1:8080";
-const apiUrl = `${backendUrl}/api/v1`;
+const apiUrl = API_URL;
 
 function unique(prefix: string) {
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
@@ -22,12 +22,10 @@ async function registerCoach(
   request: import("@playwright/test").APIRequestContext,
   email: string
 ) {
-  const response = await request.post(`${apiUrl}/auth/register`, {
-    data: { name: "Coach de integração", email, password: "senha123!" },
+  return provisionCoach(request, {
+    name: "Coach de integração",
+    email,
   });
-  expect(response.status()).toBe(201);
-  const body = (await response.json()) as { accessToken: string };
-  return body.accessToken;
 }
 
 async function createAthlete(
@@ -147,9 +145,11 @@ test("convite pendente aparece na ficha, some ao revogar e o backend reflete (T-
     page.getByText(`Convite pendente: ${athleteEmail}`)
   ).toBeVisible();
 
-  // Revoga pela UI (o window.confirm é aceito no handler de diálogo).
-  page.on("dialog", (dialog) => dialog.accept());
+  // Revoga pela UI (confirmação via Modal acessível).
   await page.getByRole("button", { name: "Revogar convite" }).click();
+  const revokeDialog = page.getByRole("dialog", { name: "Revogar convite" });
+  await expect(revokeDialog).toBeVisible();
+  await revokeDialog.getByRole("button", { name: "Revogar convite" }).click();
 
   await expect(
     page.getByText(/O atleta ainda não tem acesso nem convite pendente/)
