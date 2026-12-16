@@ -114,6 +114,7 @@ export type DietVersion = {
   athleteId: string; // UUID do atleta — espelho de AthleteId
   objective: DietObjective;
   macros: Macronutrients;
+  targets?: Macronutrients;
   meals: Meal[];
   totals: Macronutrients;
   warnings: DietWarning[];
@@ -156,6 +157,20 @@ export type AddMealItemPayload = {
   source: FoodSource;
   kind: FoodKind;
   state: FoodState;
+  quantityG: number;
+  householdMeasure?: string | null;
+  preparation?: string | null;
+  calories: number;
+  protein: number;
+  carbohydrates: number;
+  fat: number;
+};
+
+/**
+ * Suposição de contrato (T-112 / #254): edição de item de refeição em rascunho.
+ * PUT /api/v1/diets/{dietId}/meals/{mealId}/items/{itemId}
+ */
+export type UpdateMealItemPayload = {
   quantityG: number;
   householdMeasure?: string | null;
   preparation?: string | null;
@@ -227,18 +242,22 @@ export type ApiDiet = {
   createdBy: string;
   updatedBy: string;
   meals?: Meal[];
+  /** Contrato T-112 (#254): metas prescritas separadas dos totais calculados. */
+  targets?: Macronutrients;
   totals?: Macronutrients;
   warnings?: DietWarning[];
 };
 
 export function toDietVersion(d: ApiDiet): DietVersion {
-  const { calories, protein, carbohydrates, fat, meals, totals, warnings, ...rest } = d;
-  const macros: Macronutrients = { calories, protein, carbohydrates, fat };
+  const { calories, protein, carbohydrates, fat, meals, targets, totals, warnings, ...rest } = d;
+  const legacyMacros: Macronutrients = { calories, protein, carbohydrates, fat };
+  const resolvedTargets = targets ?? legacyMacros;
   return {
     ...rest,
-    macros,
+    macros: resolvedTargets,
+    targets: resolvedTargets,
     meals: meals ?? [],
-    totals: totals ?? macros,
+    totals: totals ?? resolvedTargets,
     warnings: warnings ?? [],
   };
 }
@@ -358,6 +377,20 @@ async function addMealItem(
 ): Promise<DietVersion> {
   const { data } = await apiClient.post<ApiDiet>(
     `/diets/${dietId}/meals/${mealId}/items`,
+    payload
+  );
+  return toDietVersion(data);
+}
+
+/** Contrato assumido T-112 (#254): PUT /diets/{dietId}/meals/{mealId}/items/{itemId}. */
+async function updateMealItem(
+  dietId: string,
+  mealId: string,
+  itemId: string,
+  payload: UpdateMealItemPayload
+): Promise<DietVersion> {
+  const { data } = await apiClient.put<ApiDiet>(
+    `/diets/${dietId}/meals/${mealId}/items/${itemId}`,
     payload
   );
   return toDietVersion(data);
@@ -504,6 +537,22 @@ export function useAddMealItem(athleteId: string, dietId: string) {
   return useMutation({
     mutationFn: ({ mealId, payload }: { mealId: string; payload: AddMealItemPayload }) =>
       addMealItem(dietId, mealId, payload),
+    onSuccess: () => invalidateDietQueries(queryClient, athleteId, dietId),
+  });
+}
+
+export function useUpdateMealItem(athleteId: string, dietId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      mealId,
+      itemId,
+      payload,
+    }: {
+      mealId: string;
+      itemId: string;
+      payload: UpdateMealItemPayload;
+    }) => updateMealItem(dietId, mealId, itemId, payload),
     onSuccess: () => invalidateDietQueries(queryClient, athleteId, dietId),
   });
 }

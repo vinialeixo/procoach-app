@@ -165,4 +165,26 @@ describe("DietEditorPage (T-094)", () => {
 
     expect(await screen.findByText("Tela de refeições")).toBeInTheDocument();
   });
+
+  it("preenche metas com presets rápidos mantendo edição manual (T-114 / #256)", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "GET −20% (Déficit)" })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole("button", { name: "GET −20% (Déficit)" }));
+
+    // Fixture padrão tem GET=2400 -> 1920 kcal; peso=80kg -> P=160g, G=64g, C=(1920-640-576)/4=176g
+    expect(screen.getByLabelText("Calorias (kcal)")).toHaveValue(1920);
+    expect(screen.getByLabelText("Proteínas (g)")).toHaveValue(160);
+    expect(screen.getByLabelText("Gorduras (g)")).toHaveValue(64);
+    expect(screen.getByLabelText("Carboidratos (g)")).toHaveValue(176);
+
+    // Edição manual continua livre
+    await user.clear(screen.getByLabelText("Calorias (kcal)"));
+    await user.type(screen.getByLabelText("Calorias (kcal)"), "2100");
+    expect(screen.getByLabelText("Calorias (kcal)")).toHaveValue(2100);
+  });
 });

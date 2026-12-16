@@ -4,6 +4,7 @@ import {
   computeDietWarnings,
   type AddMealItemPayload,
   type AddMealPayload,
+  type UpdateMealItemPayload,
   type ApiDiet,
   type DietObjective,
   type DietStatus,
@@ -44,6 +45,14 @@ function sumMacros(items: ReadonlyArray<Macronutrients>): Macronutrients {
 }
 
 function recalculateDietTotals(diet: ApiDiet): void {
+  if (!diet.targets) {
+    diet.targets = {
+      calories: diet.calories,
+      protein: diet.protein,
+      carbohydrates: diet.carbohydrates,
+      fat: diet.fat,
+    };
+  }
   const meals = diet.meals ?? [];
   for (const meal of meals) {
     meal.totals = sumMacros(meal.items);
@@ -51,12 +60,7 @@ function recalculateDietTotals(diet: ApiDiet): void {
   const hasItems = meals.some((meal) => meal.items.length > 0);
   diet.totals = hasItems
     ? sumMacros(meals.flatMap((meal) => meal.items))
-    : {
-        calories: diet.calories,
-        protein: diet.protein,
-        carbohydrates: diet.carbohydrates,
-        fat: diet.fat,
-      };
+    : { ...diet.targets };
   refreshDietWarnings(diet);
 }
 
@@ -226,6 +230,12 @@ export const nutritionHandlers = [
       createdBy: coachId,
       updatedBy: coachId,
       meals: [],
+      targets: {
+        calories: body.calories,
+        protein: body.protein,
+        carbohydrates: body.carbohydrates,
+        fat: body.fat,
+      },
       totals: {
         calories: body.calories,
         protein: body.protein,
@@ -426,6 +436,45 @@ export const nutritionHandlers = [
     diet.updatedBy = resolveMockCoachId(request);
 
     return HttpResponse.json(diet, { status: 201 });
+  }),
+
+  // Edição inline de MealItem (contrato T-112 / #254)
+  http.put("/api/v1/diets/:id/meals/:mealId/items/:itemId", async ({ params, request }) => {
+    const diet = mockDb.diets.find((item) => item.id === params.id && !item.deleted);
+    if (!diet) {
+      return HttpResponse.json({ message: "Dieta não encontrada." }, { status: 404 });
+    }
+    if (diet.readOnly || diet.status !== "DRAFT") {
+      return HttpResponse.json(
+        { message: "Apenas dietas em rascunho permitem editar itens." },
+        { status: 409 }
+      );
+    }
+
+    const meal = (diet.meals ?? []).find((item) => item.id === params.mealId);
+    if (!meal) {
+      return HttpResponse.json({ message: "Refeição não encontrada." }, { status: 404 });
+    }
+
+    const item = meal.items.find((entry) => entry.id === params.itemId);
+    if (!item) {
+      return HttpResponse.json({ message: "Item não encontrado." }, { status: 404 });
+    }
+
+    const body = (await request.json()) as UpdateMealItemPayload;
+    item.quantityG = body.quantityG;
+    item.householdMeasure = body.householdMeasure ?? null;
+    item.preparation = body.preparation ?? null;
+    item.calories = body.calories;
+    item.protein = body.protein;
+    item.carbohydrates = body.carbohydrates;
+    item.fat = body.fat;
+
+    recalculateDietTotals(diet);
+    diet.updatedAt = new Date().toISOString();
+    diet.updatedBy = resolveMockCoachId(request);
+
+    return HttpResponse.json(diet);
   }),
 
   http.delete("/api/v1/diets/:id/meals/:mealId/items/:itemId", ({ params, request }) => {
