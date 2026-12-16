@@ -24,7 +24,9 @@ export function AppShell({
       ? "/coach"
       : navItems[0]?.href.startsWith("/athlete")
         ? "/athlete"
-        : "/");
+        : navItems[0]?.href.startsWith("/admin")
+          ? "/admin"
+          : "/");
 
   function handleLogout() {
     logout();

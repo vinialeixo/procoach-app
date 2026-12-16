@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AppShell } from "./AppShell";
 import { ATHLETE_NAV } from "@/lib/athlete-nav";
 import { COACH_NAV } from "@/lib/coach-nav";
+import { ADMIN_NAV } from "@/lib/admin-nav";
 
 vi.mock("@/lib/auth", () => ({
   logout: vi.fn(),
@@ -33,5 +34,17 @@ describe("AppShell & navigation (#211)", () => {
     );
 
     expect(screen.getByRole("link", { name: "ProCoach" })).toHaveAttribute("href", "/coach");
+  });
+
+  it("aponta wordmark ProCoach para /admin na área administrativa", () => {
+    render(
+      <MemoryRouter>
+        <AppShell navItems={ADMIN_NAV}>
+          <div>Conteúdo</div>
+        </AppShell>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole("link", { name: "ProCoach" })).toHaveAttribute("href", "/admin");
   });
 });
