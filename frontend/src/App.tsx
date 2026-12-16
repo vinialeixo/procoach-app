@@ -107,7 +107,7 @@ function RouteLoadingFallback() {
         padding: "2rem",
         textAlign: "center",
         color: "var(--color-ink-muted)",
-        fontFamily: "var(--font-sans)",
+        fontFamily: "var(--font-body)",
       }}
     >
       Carregando…
