@@ -143,7 +143,7 @@ public class AdminCoachService {
 	/** Reenvia o convite do coach; revoga o pendente anterior e audita. */
 	@Transactional
 	public CreatedInvite resendInvite(UUID actorUserId, UUID coachId) {
-		coaches.requireSummaryById(coachId);
+		requireVisibleCoach(coachId);
 		try {
 			return invites.resend(actorUserId, coachId);
 		}
@@ -155,7 +155,7 @@ public class AdminCoachService {
 	/** Revoga o convite pendente do coach; audita cada convite revogado. */
 	@Transactional
 	public void revokeInvite(UUID actorUserId, UUID coachId) {
-		coaches.requireSummaryById(coachId);
+		requireVisibleCoach(coachId);
 		try {
 			invites.revoke(actorUserId, coachId);
 		}
@@ -205,6 +205,9 @@ public class AdminCoachService {
 			case ACTIVE -> "COACH_REACTIVATED";
 			case CANCELLED -> "COACH_CANCELLED";
 		};
+		if (target == CoachStatus.SUSPENDED || target == CoachStatus.CANCELLED) {
+			invites.revokeOpenIfAny(actorUserId, coachId);
+		}
 		auditService.record("Coach", coachId, event, actorUserId,
 				AuditData.of("from", current.status().name(), "to", updated.status().name(), "reason",
 						cleanReason));

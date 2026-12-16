@@ -100,7 +100,7 @@ public class AdminAccountService {
 		String cleanUsername = requireUsername(username);
 		String cleanEmail = requireEmail(email);
 		requireNewPassword(rawPassword, true);
-		if (users.findByUsername(cleanUsername).isPresent()) {
+		if (users.existsByUsernameIgnoreCase(cleanUsername)) {
 			throw new UsernameAlreadyInUseException(cleanUsername);
 		}
 		if (users.existsByEmailIgnoreCase(cleanEmail)) {
