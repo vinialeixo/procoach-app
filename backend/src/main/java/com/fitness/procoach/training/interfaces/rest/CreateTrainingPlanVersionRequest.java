@@ -10,5 +10,12 @@ public record CreateTrainingPlanVersionRequest(
 		@NotBlank(message = "newName é obrigatório") String newName,
 		@Schema(description = "Nova descrição do plano",
 				example = "Ajuste de volume após 4 semanas: mantém 4x/semana com progressão de carga.")
-		String newDescription) {
+		String newDescription,
+		@Schema(description = "Indica se as sessões da versão de origem devem ser copiadas para a nova versão (default: true)",
+				example = "true")
+		Boolean copySessions) {
+
+	public boolean shouldCopySessions() {
+		return this.copySessions == null || this.copySessions;
+	}
 }

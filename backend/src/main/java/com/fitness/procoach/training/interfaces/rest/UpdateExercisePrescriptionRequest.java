@@ -2,6 +2,7 @@ package com.fitness.procoach.training.interfaces.rest;
 
 import com.fitness.procoach.training.domain.model.IntensityType;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
@@ -17,12 +18,12 @@ public record UpdateExercisePrescriptionRequest(
 		@NotBlank(message = "exerciseName é obrigatório") String exerciseName,
 		@Schema(description = "Número de séries", example = "5") int sets,
 		@Schema(description = "Repetições por série", example = "12") int repetitions,
-		@Schema(description = "Carga (kg)", example = "62.5")
-		@NotNull(message = "load é obrigatório") BigDecimal load,
+		@Schema(description = "Carga (kg). Pode ser 0 ou null para exercícios de peso corporal", example = "62.5")
+		@DecimalMin(value = "0.0", message = "load não pode ser negativo") BigDecimal load,
 		@Schema(description = "Tipo de intensidade: PERCENT_1RM, RPE, RIR ou ABSOLUTE_LOAD", example = "RPE")
 		@NotNull(message = "intensityType é obrigatório") IntensityType intensityType,
-		@Schema(description = "Valor da intensidade", example = "8.5")
-		@NotNull(message = "intensityValue é obrigatório") BigDecimal intensityValue,
+		@Schema(description = "Valor da intensidade (opcional; RIR aceita 0)", example = "8.5")
+		BigDecimal intensityValue,
 		@Schema(description = "Descanso entre séries, em segundos", example = "90") int restSeconds,
 		@Schema(description = "Observações do coach", example = "Cadência controlada.") String notes) {
 }

@@ -166,7 +166,7 @@ public class TrainingPlanController {
 			@Parameter(description = "Identificador da versão de origem do plano") @PathVariable UUID id,
 			@Valid @RequestBody CreateTrainingPlanVersionRequest request) {
 		TrainingPlan newVersion = this.createVersionUseCase.execute(id, UUID.fromString(jwt.getSubject()),
-				request.newName(), request.newDescription());
+				request.newName(), request.newDescription(), request.shouldCopySessions());
 		return ResponseEntity.status(HttpStatus.CREATED).body(TrainingPlanResponse.from(newVersion));
 	}
 

@@ -40,9 +40,9 @@ public class ExercisePrescription {
 		this.orderIndex = orderIndex;
 		this.sets = requirePositive(sets, "sets");
 		this.repetitions = requirePositive(repetitions, "repetitions");
-		this.load = requirePositive(load, "load");
+		this.load = requireNonNegativeOrNull(load, "load");
 		this.intensityType = Objects.requireNonNull(intensityType, "intensityType must not be null");
-		this.intensityValue = requirePositive(intensityValue, "intensityValue");
+		this.intensityValue = validateIntensityValue(intensityType, intensityValue);
 		this.restSeconds = requirePositive(restSeconds, "restSeconds");
 		this.notes = notes;
 	}
@@ -61,10 +61,25 @@ public class ExercisePrescription {
 		return value;
 	}
 
-	private static BigDecimal requirePositive(BigDecimal value, String field) {
-		Objects.requireNonNull(value, field + " must not be null");
+	private static BigDecimal requireNonNegativeOrNull(BigDecimal value, String field) {
+		if (value != null && value.signum() < 0) {
+			throw new IllegalArgumentException(field + " must not be negative, got: " + value);
+		}
+		return value;
+	}
+
+	private static BigDecimal validateIntensityValue(IntensityType intensityType, BigDecimal value) {
+		if (value == null) {
+			return null;
+		}
+		if (intensityType == IntensityType.RIR) {
+			if (value.signum() < 0) {
+				throw new IllegalArgumentException("intensityValue must not be negative for RIR, got: " + value);
+			}
+			return value;
+		}
 		if (value.signum() <= 0) {
-			throw new IllegalArgumentException(field + " must be a positive number, got: " + value);
+			throw new IllegalArgumentException("intensityValue must be a positive number, got: " + value);
 		}
 		return value;
 	}

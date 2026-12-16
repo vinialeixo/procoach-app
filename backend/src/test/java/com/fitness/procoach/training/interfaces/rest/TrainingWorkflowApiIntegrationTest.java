@@ -231,7 +231,7 @@ class TrainingWorkflowApiIntegrationTest {
 		String planId = createPlan(coach, athleteId, periodizationId);
 		String trainingId = createTraining(coach, athleteId, periodizationId, planId);
 
-		String[][] invalidos = { { "sets", "0" }, { "repetitions", "-2" }, { "load", "0" },
+		String[][] invalidos = { { "sets", "0" }, { "repetitions", "-2" },
 				{ "intensityValue", "-1" }, { "restSeconds", "0" } };
 		for (String[] campo : invalidos) {
 			mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
@@ -245,6 +245,17 @@ class TrainingWorkflowApiIntegrationTest {
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error").value(containsString("positive number")));
 		}
+
+		// T-113: load = 0 é válido (peso corporal), mas carga negativa continua rejeitada com 400.
+		mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+				.header("Authorization", bearer(coach))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{ "exerciseId": "3a4b5c6d-7e8f-4a9b-0c1d-2e3f4a5b6c7d", "exerciseName": "Supino reto",
+						  "customExercise": false, "orderIndex": 0, "sets": 3, "repetitions": 10, "load": -5.0,
+						  "intensityType": "RPE", "intensityValue": 7.0, "restSeconds": 60 }
+						"""))
+			.andExpect(status().isBadRequest());
 	}
 
 	// ---- US-019: reordenar exercícios no treino ----
