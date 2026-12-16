@@ -237,7 +237,7 @@ export function SessionEditorView({
       repetitions: Number(form.get("repetitions")),
       load: Number(form.get("load")),
       intensityType: String(form.get("intensityType")) as IntensityType,
-      intensityValue: form.get("intensityValue") ? Number(form.get("intensityValue")) : null,
+      intensityValue: Number(form.get("intensityValue")),
       restSeconds: Number(form.get("restSeconds")),
       notes: String(form.get("notes") ?? "").trim() || null,
     };
@@ -777,6 +777,7 @@ export function SessionEditorView({
                 min="0.1"
                 step="0.1"
                 defaultValue={editingPrescription.intensityValue ?? ""}
+                required
               />
               <Field
                 name="restSeconds"
