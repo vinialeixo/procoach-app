@@ -52,11 +52,55 @@ class ExercisePrescriptionTest {
 	}
 
 	@Test
-	void rejectsZeroLoad() {
+	void acceptsZeroAndNullLoadForBodyweightExercises() {
+		ExercisePrescription zeroLoad = ExercisePrescription.create(UUID.randomUUID(), "Barra Fixa", false, 0, 3, 10,
+				BigDecimal.ZERO, IntensityType.RPE, new BigDecimal("7"), 60, null);
+		ExercisePrescription nullLoad = ExercisePrescription.create(UUID.randomUUID(), "Prancha", false, 1, 3, 1,
+				null, IntensityType.RPE, new BigDecimal("7"), 60, null);
+
+		assertThat(zeroLoad.getLoad()).isEqualByComparingTo(BigDecimal.ZERO);
+		assertThat(nullLoad.getLoad()).isNull();
+	}
+
+	@Test
+	void rejectsNegativeLoad() {
 		assertThatThrownBy(() -> ExercisePrescription.create(UUID.randomUUID(), "Ex", false, 0, 3, 10,
-				BigDecimal.ZERO, IntensityType.RPE, new BigDecimal("7"), 60, null))
+				new BigDecimal("-5"), IntensityType.RPE, new BigDecimal("7"), 60, null))
 			.isInstanceOf(IllegalArgumentException.class)
-			.hasMessageContaining("load must be a positive number");
+			.hasMessageContaining("load must not be negative");
+	}
+
+	@Test
+	void acceptsNullIntensityValue() {
+		ExercisePrescription p = ExercisePrescription.create(UUID.randomUUID(), "Afundo", false, 0, 3, 12,
+				BigDecimal.ZERO, IntensityType.RPE, null, 60, null);
+
+		assertThat(p.getIntensityValue()).isNull();
+	}
+
+	@Test
+	void acceptsZeroIntensityValueForRir() {
+		ExercisePrescription p = ExercisePrescription.create(UUID.randomUUID(), "Supino", false, 0, 3, 8,
+				new BigDecimal("80"), IntensityType.RIR, BigDecimal.ZERO, 90, "Até a falha");
+
+		assertThat(p.getIntensityType()).isEqualTo(IntensityType.RIR);
+		assertThat(p.getIntensityValue()).isEqualByComparingTo(BigDecimal.ZERO);
+	}
+
+	@Test
+	void rejectsZeroIntensityValueForNonRirTypes() {
+		assertThatThrownBy(() -> ExercisePrescription.create(UUID.randomUUID(), "Ex", false, 0, 3, 10,
+				new BigDecimal("50"), IntensityType.RPE, BigDecimal.ZERO, 60, null))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessageContaining("intensityValue must be a positive number");
+	}
+
+	@Test
+	void rejectsNegativeIntensityValueForRir() {
+		assertThatThrownBy(() -> ExercisePrescription.create(UUID.randomUUID(), "Ex", false, 0, 3, 10,
+				new BigDecimal("50"), IntensityType.RIR, new BigDecimal("-1"), 60, null))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessageContaining("intensityValue must not be negative for RIR");
 	}
 
 	@Test

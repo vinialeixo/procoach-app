@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.fitness.procoach.training.domain.model.IntensityType;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 
 @Schema(description = "Prescrição de um exercício para um treino (séries, repetições, carga, intensidade e descanso).")
@@ -25,11 +26,11 @@ public record AddExerciseRequest(
 		int sets,
 		@Schema(description = "Repetições por série", example = "10")
 		int repetitions,
-		@Schema(description = "Carga utilizada (kg)", example = "60.0")
-		@NotNull(message = "load é obrigatório") BigDecimal load,
+		@Schema(description = "Carga utilizada (kg). Pode ser 0 ou null para exercícios de peso corporal", example = "60.0")
+		@DecimalMin(value = "0.0", message = "load não pode ser negativo") BigDecimal load,
 		@Schema(description = "Tipo de intensidade: PERCENT_1RM, RPE, RIR ou ABSOLUTE_LOAD", example = "RPE")
 		@NotNull(message = "intensityType é obrigatório") IntensityType intensityType,
-		@Schema(description = "Valor da intensidade (conforme o tipo: %1RM, RPE, RIR ou carga absoluta)",
+		@Schema(description = "Valor da intensidade (opcional; conforme o tipo: %1RM, RPE, RIR >= 0 ou carga absoluta)",
 				example = "8.0")
 		BigDecimal intensityValue,
 		@Schema(description = "Descanso entre séries, em segundos", example = "90")

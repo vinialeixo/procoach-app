@@ -38,14 +38,14 @@ final class PrescriptionChanges {
 		if (before.getRepetitions() != after.getRepetitions()) {
 			changes.add(new Change("repetitions", "repetições", before.getRepetitions(), after.getRepetitions(), true));
 		}
-		if (before.getLoad().compareTo(after.getLoad()) != 0) {
+		if (decimalChanged(before.getLoad(), after.getLoad())) {
 			changes.add(new Change("load", "carga (kg)", before.getLoad(), after.getLoad(), true));
 		}
 		if (before.getIntensityType() != after.getIntensityType()) {
 			changes.add(new Change("intensityType", "tipo de intensidade", before.getIntensityType(),
 					after.getIntensityType(), true));
 		}
-		if (before.getIntensityValue().compareTo(after.getIntensityValue()) != 0) {
+		if (decimalChanged(before.getIntensityValue(), after.getIntensityValue())) {
 			changes.add(new Change("intensityValue", "intensidade", before.getIntensityValue(),
 					after.getIntensityValue(), true));
 		}
@@ -87,6 +87,16 @@ final class PrescriptionChanges {
 			return change.field().equals("exerciseId") ? "exercício trocado pela versão mais recente"
 					: "observações atualizadas";
 		}).collect(Collectors.joining(", "));
+	}
+
+	private static boolean decimalChanged(BigDecimal before, BigDecimal after) {
+		if (before == null && after == null) {
+			return false;
+		}
+		if (before == null || after == null) {
+			return true;
+		}
+		return before.compareTo(after) != 0;
 	}
 
 	private static String format(Object value) {

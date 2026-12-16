@@ -40,14 +40,14 @@ public class ExercisePrescriptionJpaEntity {
 	@Column(nullable = false)
 	private int repetitions;
 
-	@Column(nullable = false, precision = 10, scale = 2)
+	@Column(precision = 10, scale = 2)
 	private BigDecimal load;
 
 	@Enumerated(EnumType.STRING)
 	@Column(name = "intensity_type", nullable = false)
 	private IntensityType intensityType;
 
-	@Column(name = "intensity_value", nullable = false, precision = 10, scale = 2)
+	@Column(name = "intensity_value", precision = 10, scale = 2)
 	private BigDecimal intensityValue;
 
 	@Column(name = "rest_seconds", nullable = false)

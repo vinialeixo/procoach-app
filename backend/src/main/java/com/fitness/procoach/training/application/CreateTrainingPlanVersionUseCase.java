@@ -40,6 +40,11 @@ public class CreateTrainingPlanVersionUseCase {
 	}
 
 	public TrainingPlan execute(UUID currentPlanId, UUID userId, String newName, String newDescription) {
+		return execute(currentPlanId, userId, newName, newDescription, true);
+	}
+
+	public TrainingPlan execute(UUID currentPlanId, UUID userId, String newName, String newDescription,
+			boolean copySessions) {
 		TrainingPlan current = this.trainingPlanRepository.findById(currentPlanId)
 			.orElseThrow(() -> new TrainingResourceNotFoundException("TrainingPlan not found: " + currentPlanId));
 
@@ -50,15 +55,19 @@ public class CreateTrainingPlanVersionUseCase {
 		TrainingPlan newVersion = current.createNewVersion(newName, newDescription);
 		TrainingPlan saved = this.trainingPlanRepository.save(newVersion);
 
-		// T-067: a nova versão nasce com uma cópia das sessões da versão de origem (em rascunho); as
-		// sessões da origem continuam intactas, como o atleta as viu.
-		List<Training> originSessions = this.trainingRepository.findByPlanIdAndDeletedFalse(current.getId());
-		for (Training session : originSessions) {
-			this.trainingRepository.save(session.copyForNewPlanVersion(saved.getId()));
+		// T-067 / T-113: copia sessões da versão de origem quando copySessions=true (default);
+		// quando false, a nova versão nasce vazia para o coach montar do zero.
+		int copiedTrainings = 0;
+		if (copySessions) {
+			List<Training> originSessions = this.trainingRepository.findByPlanIdAndDeletedFalse(current.getId());
+			for (Training session : originSessions) {
+				this.trainingRepository.save(session.copyForNewPlanVersion(saved.getId()));
+			}
+			copiedTrainings = originSessions.size();
 		}
 		this.auditService.record("TrainingPlan", saved.getId(), saved.getAthleteId(), "TRAINING_PLAN_VERSIONED", userId,
 				AuditData.of("version", saved.getVersion(), "previousVersionId", saved.getPreviousVersionId(),
-						"copiedTrainings", originSessions.size()));
+						"copySessions", copySessions, "copiedTrainings", copiedTrainings));
 		this.eventPublisher.publishEvent(new TrainingPlanCreatedEvent(saved.getId(), saved.getPeriodizationId(),
 				saved.getAthleteId(), saved.getCoachId(), saved.getName(), saved.getVersion(),
 				saved.getPreviousVersionId()));

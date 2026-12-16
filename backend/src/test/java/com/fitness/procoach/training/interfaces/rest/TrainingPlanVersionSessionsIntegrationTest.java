@@ -360,4 +360,75 @@ class TrainingPlanVersionSessionsIntegrationTest {
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].name").value("Treino A"));
 	}
+
+	@Test
+	void novaVersaoComCopySessionsFalseNasceSemSessoesERegistraNoHistorico() throws Exception {
+		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
+		String athleteId = registerAthlete(mockMvc, coach);
+		String periodizationId = createPeriodization(coach, athleteId);
+		String v1 = createPlan(coach, athleteId, periodizationId);
+		createTraining(coach, athleteId, periodizationId, v1, "Treino A", 1);
+		createTraining(coach, athleteId, periodizationId, v1, "Treino B", 3);
+
+		String v2 = id(mockMvc.perform(post("/api/training/plans/{id}/versions", v1)
+						.header("Authorization", bearer(coach))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "newName": "Plano do zero - v2", "newDescription": "novo bloco", "copySessions": false }
+								"""))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.version").value(2))
+				.andExpect(jsonPath("$.previousVersionId").value(v1))
+				.andReturn());
+
+		sessions(coach, athleteId, v2)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$").isEmpty());
+		sessions(coach, athleteId, v1)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(2));
+		mockMvc.perform(get("/api/v1/athletes/{id}/history", athleteId).header("Authorization", bearer(coach)))
+				.andExpect(jsonPath("$[?(@.eventType=='TRAINING_PLAN_VERSIONED')].data")
+						.value(hasItem(containsString("\"copySessions\":false"))))
+				.andExpect(jsonPath("$[?(@.eventType=='TRAINING_PLAN_VERSIONED')].data")
+						.value(hasItem(containsString("\"copiedTrainings\":0"))));
+	}
+
+	@Test
+	void prescricaoAceitaCargaZeroOuNulaIntensidadeOpcionalERirZero() throws Exception {
+		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
+		String athleteId = registerAthlete(mockMvc, coach);
+		String periodizationId = createPeriodization(coach, athleteId);
+		String planId = createPlan(coach, athleteId, periodizationId);
+		String trainingId = createTraining(coach, athleteId, periodizationId, planId, "Treino Peso Corporal", 1);
+
+		// Adiciona exercício com carga 0 e intensidade null (peso corporal sem intensidade informada).
+		MvcResult added = mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+						.header("Authorization", bearer(coach))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "exerciseName": "Barra Fixa", "customExercise": true, "orderIndex": 0, "sets": 4,
+								  "repetitions": 8, "load": 0, "intensityType": "RPE", "intensityValue": null,
+								  "restSeconds": 90 }
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.exercises[0].load").value(0))
+				.andExpect(jsonPath("$.exercises[0].intensityValue").doesNotExist())
+				.andReturn();
+
+		String prescriptionId = JsonPath.read(added.getResponse().getContentAsString(), "$.exercises[0].id");
+
+		// Atualiza prescrição para carga null e RIR = 0 (até a falha).
+		mockMvc.perform(put("/api/training/trainings/{id}/exercises/{pid}", trainingId, prescriptionId)
+						.header("Authorization", bearer(coach))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "exerciseName": "Barra Fixa", "sets": 4, "repetitions": 10, "load": null,
+								  "intensityType": "RIR", "intensityValue": 0, "restSeconds": 90 }
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.exercises[0].load").doesNotExist())
+				.andExpect(jsonPath("$.exercises[0].intensityType").value("RIR"))
+				.andExpect(jsonPath("$.exercises[0].intensityValue").value(0));
+	}
 }
