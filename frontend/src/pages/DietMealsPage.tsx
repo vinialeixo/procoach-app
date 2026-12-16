@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -28,16 +28,17 @@ import {
   MealItem,
   OBJECTIVE_LABEL,
   STATUS_LABEL,
+  UpdateMealItemPayload,
   computeDerivedMacros,
-  computeDietWarnings,
-  mergeDietWarnings,
   scaleFoodMacros,
+  sortDietWarnings,
   useAddMeal,
   useAddMealItem,
   useDiet,
   useFoodSearch,
   useRemoveMeal,
   useRemoveMealItem,
+  useUpdateMealItem,
 } from "@/lib/diets";
 import "./AthleteForm.css";
 import "./AthleteDiets.css";
@@ -612,8 +613,117 @@ type MealItemGroupProps = {
   isSupplement?: boolean;
   isReadOnly: boolean;
   removingItemId: string | null;
+  updatingItemId: string | null;
+  onUpdateItem: (itemId: string, payload: UpdateMealItemPayload) => Promise<void>;
   onRemoveItem: (itemId: string) => void;
 };
+
+function scaleItemMacros(item: MealItem, nextQuantityG: number) {
+  if (item.quantityG <= 0) {
+    return {
+      calories: item.calories,
+      protein: item.protein,
+      carbohydrates: item.carbohydrates,
+      fat: item.fat,
+    };
+  }
+  const factor = nextQuantityG / item.quantityG;
+  return {
+    calories: Number((item.calories * factor).toFixed(1)),
+    protein: Number((item.protein * factor).toFixed(1)),
+    carbohydrates: Number((item.carbohydrates * factor).toFixed(1)),
+    fat: Number((item.fat * factor).toFixed(1)),
+  };
+}
+
+function InlineMealItemEditForm({
+  item,
+  isSaving,
+  onSave,
+  onCancel,
+}: {
+  item: MealItem;
+  isSaving: boolean;
+  onSave: (payload: UpdateMealItemPayload) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [quantityG, setQuantityG] = useState(String(item.quantityG));
+  const [householdMeasure, setHouseholdMeasure] = useState(item.householdMeasure ?? "");
+  const [preparation, setPreparation] = useState(item.preparation ?? "");
+  const [error, setError] = useState<string | null>(null);
+
+  const parsedQty = Number(quantityG);
+  const preview =
+    Number.isFinite(parsedQty) && parsedQty > 0
+      ? scaleItemMacros(item, parsedQty)
+      : {
+          calories: item.calories,
+          protein: item.protein,
+          carbohydrates: item.carbohydrates,
+          fat: item.fat,
+        };
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+      setError("Informe uma quantidade maior que 0.");
+      return;
+    }
+    setError(null);
+    try {
+      await onSave({
+        quantityG: parsedQty,
+        householdMeasure: householdMeasure.trim() || null,
+        preparation: preparation.trim() || null,
+        ...preview,
+      });
+    } catch {
+      setError("Não foi possível atualizar o item. Tente novamente.");
+    }
+  }
+
+  return (
+    <form className="diet-meals__inline-edit" onSubmit={handleSubmit}>
+      <div className="athlete-form__row">
+        <Field
+          label="Quantidade (g)"
+          type="number"
+          step="0.1"
+          min="0.1"
+          value={quantityG}
+          onChange={(e) => setQuantityG(e.target.value)}
+        />
+        <Field
+          label="Medida caseira"
+          value={householdMeasure}
+          onChange={(e) => setHouseholdMeasure(e.target.value)}
+        />
+        <Field
+          label="Preparo"
+          value={preparation}
+          onChange={(e) => setPreparation(e.target.value)}
+        />
+      </div>
+      <p className="diet-meals__item-details">
+        Prévia: {formatNumber(preview.calories, " kcal")} · P {formatNumber(preview.protein, "g")} ·
+        C {formatNumber(preview.carbohydrates, "g")} · G {formatNumber(preview.fat, "g")}
+      </p>
+      {error && (
+        <p className="athlete-form__error" role="alert">
+          {error}
+        </p>
+      )}
+      <div style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
+        <Button type="submit" loading={isSaving}>
+          Salvar item
+        </Button>
+        <Button type="button" variant="ghost" onClick={onCancel} disabled={isSaving}>
+          Cancelar
+        </Button>
+      </div>
+    </form>
+  );
+}
 
 function MealItemGroup({
   title,
@@ -621,8 +731,11 @@ function MealItemGroup({
   isSupplement = false,
   isReadOnly,
   removingItemId,
+  updatingItemId,
+  onUpdateItem,
   onRemoveItem,
 }: MealItemGroupProps) {
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
   if (items.length === 0) return null;
 
   return (
@@ -642,37 +755,61 @@ function MealItemGroup({
               isSupplement ? "diet-meals__item--supplement" : ""
             }`}
           >
-            <div className="diet-meals__item-info">
-              <div className="diet-meals__item-name">
-                <span>{item.name}</span>
-                <span className="diet-meals__badge">{FOOD_SOURCE_LABEL[item.source]}</span>
-                <span
-                  className={`diet-meals__badge ${
-                    item.state === "RAW" ? "diet-meals__badge--raw" : ""
-                  }`}
-                >
-                  {STATE_OPTION_LABEL[item.state]}
-                </span>
-              </div>
-              <div className="diet-meals__item-details">
-                {formatNumber(item.quantityG, " g")}
-                {item.householdMeasure ? ` · ${item.householdMeasure}` : ""}
-                {item.preparation ? ` · ${item.preparation}` : ""}
-                {" · "}
-                {formatNumber(item.calories, " kcal")} · P {formatNumber(item.protein, "g")} · C{" "}
-                {formatNumber(item.carbohydrates, "g")} · G {formatNumber(item.fat, "g")}
-              </div>
-            </div>
-            {!isReadOnly && (
-              <Button
-                type="button"
-                variant="ghost"
-                aria-label={`Remover item ${item.name}`}
-                disabled={removingItemId === item.id}
-                onClick={() => onRemoveItem(item.id)}
-              >
-                Remover item
-              </Button>
+            {editingItemId === item.id ? (
+              <InlineMealItemEditForm
+                item={item}
+                isSaving={updatingItemId === item.id}
+                onCancel={() => setEditingItemId(null)}
+                onSave={async (payload) => {
+                  await onUpdateItem(item.id, payload);
+                  setEditingItemId(null);
+                }}
+              />
+            ) : (
+              <>
+                <div className="diet-meals__item-info">
+                  <div className="diet-meals__item-name">
+                    <span>{item.name}</span>
+                    <span className="diet-meals__badge">{FOOD_SOURCE_LABEL[item.source]}</span>
+                    <span
+                      className={`diet-meals__badge ${
+                        item.state === "RAW" ? "diet-meals__badge--raw" : ""
+                      }`}
+                    >
+                      {STATE_OPTION_LABEL[item.state]}
+                    </span>
+                  </div>
+                  <div className="diet-meals__item-details">
+                    {formatNumber(item.quantityG, " g")}
+                    {item.householdMeasure ? ` · ${item.householdMeasure}` : ""}
+                    {item.preparation ? ` · ${item.preparation}` : ""}
+                    {" · "}
+                    {formatNumber(item.calories, " kcal")} · P {formatNumber(item.protein, "g")} · C{" "}
+                    {formatNumber(item.carbohydrates, "g")} · G {formatNumber(item.fat, "g")}
+                  </div>
+                </div>
+                {!isReadOnly && (
+                  <div style={{ display: "flex", gap: "var(--space-2)" }}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      aria-label={`Editar item ${item.name}`}
+                      onClick={() => setEditingItemId(item.id)}
+                    >
+                      Editar
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      aria-label={`Remover item ${item.name}`}
+                      disabled={removingItemId === item.id}
+                      onClick={() => onRemoveItem(item.id)}
+                    >
+                      Remover item
+                    </Button>
+                  </div>
+                )}
+              </>
             )}
           </li>
         ))}
@@ -687,8 +824,10 @@ type MealCardProps = {
   isRemovingMeal: boolean;
   isAddingItem: boolean;
   removingItemId: string | null;
+  updatingItemId: string | null;
   onRemoveMeal: (mealId: string) => void;
   onAddItem: (mealId: string, payload: AddMealItemPayload) => Promise<void>;
+  onUpdateItem: (mealId: string, itemId: string, payload: UpdateMealItemPayload) => Promise<void>;
   onRemoveItem: (mealId: string, itemId: string) => void;
 };
 
@@ -698,8 +837,10 @@ function MealCard({
   isRemovingMeal,
   isAddingItem,
   removingItemId,
+  updatingItemId,
   onRemoveMeal,
   onAddItem,
+  onUpdateItem,
   onRemoveItem,
 }: MealCardProps) {
   const [itemFormOpen, setItemFormOpen] = useState(meal.items.length === 0);
@@ -755,6 +896,8 @@ function MealCard({
             items={foodItems}
             isReadOnly={isReadOnly}
             removingItemId={removingItemId}
+            updatingItemId={updatingItemId}
+            onUpdateItem={(itemId, payload) => onUpdateItem(meal.id, itemId, payload)}
             onRemoveItem={(itemId) => onRemoveItem(meal.id, itemId)}
           />
           <MealItemGroup
@@ -763,6 +906,8 @@ function MealCard({
             isSupplement
             isReadOnly={isReadOnly}
             removingItemId={removingItemId}
+            updatingItemId={updatingItemId}
+            onUpdateItem={(itemId, payload) => onUpdateItem(meal.id, itemId, payload)}
             onRemoveItem={(itemId) => onRemoveItem(meal.id, itemId)}
           />
         </>
@@ -813,6 +958,7 @@ export function DietMealsPage() {
   const addMeal = useAddMeal(athleteId, versionId);
   const removeMeal = useRemoveMeal(athleteId, versionId);
   const addMealItem = useAddMealItem(athleteId, versionId);
+  const updateMealItem = useUpdateMealItem(athleteId, versionId);
   const removeMealItem = useRemoveMealItem(athleteId, versionId);
 
   const loading = athleteLoading || dietLoading;
@@ -821,6 +967,7 @@ export function DietMealsPage() {
 
   const isReadOnly = diet ? diet.readOnly || diet.status !== "DRAFT" : true;
   const sortedMeals = diet ? [...diet.meals].sort((a, b) => a.order - b.order) : [];
+  const targetMacros = diet ? (diet.targets ?? diet.macros) : null;
   const derivedTotals = diet ? computeDerivedMacros(diet.totals) : null;
 
   const latestAssessment = [...(assessments ?? [])].sort((a, b) =>
@@ -830,16 +977,9 @@ export function DietMealsPage() {
   const latestTmbKcal = latestAssessment?.metrics.tmbKcal ?? null;
   const latestGetKcal = latestAssessment?.metrics.getKcal ?? null;
 
-  const mergedWarnings = diet
-    ? mergeDietWarnings(
-        diet.warnings,
-        computeDietWarnings(diet.totals, {
-          weightKg: latestWeightKg,
-          tmbKcal: latestTmbKcal,
-          getKcal: latestGetKcal,
-        })
-      )
-    : [];
+  // T-114 (#256): consumir warnings estruturados retornados pelo backend sem
+  // duplicar regras no frontend.
+  const backendWarnings = diet ? sortDietWarnings(diet.warnings) : [];
 
   return (
     <AppShell navItems={COACH_NAV}>
@@ -917,19 +1057,19 @@ export function DietMealsPage() {
                 <dl className="diet-meals__macro-grid">
                   <div>
                     <dt>Calorias</dt>
-                    <dd>{formatNumber(diet.macros.calories, " kcal")}</dd>
+                    <dd>{formatNumber(targetMacros?.calories ?? 0, " kcal")}</dd>
                   </div>
                   <div>
                     <dt>Proteínas</dt>
-                    <dd>{formatNumber(diet.macros.protein, " g")}</dd>
+                    <dd>{formatNumber(targetMacros?.protein ?? 0, " g")}</dd>
                   </div>
                   <div>
                     <dt>Carboidratos</dt>
-                    <dd>{formatNumber(diet.macros.carbohydrates, " g")}</dd>
+                    <dd>{formatNumber(targetMacros?.carbohydrates ?? 0, " g")}</dd>
                   </div>
                   <div>
                     <dt>Gorduras</dt>
-                    <dd>{formatNumber(diet.macros.fat, " g")}</dd>
+                    <dd>{formatNumber(targetMacros?.fat ?? 0, " g")}</dd>
                   </div>
                 </dl>
               </div>
@@ -970,7 +1110,7 @@ export function DietMealsPage() {
                     )}
                   </>
                 )}
-                {diet.macros.calories > 0 && (
+                {targetMacros && targetMacros.calories > 0 && (
                   <div className="diet-meals__progress-wrap">
                     <div className="diet-meals__progress-bar" aria-hidden="true">
                       <div
@@ -978,16 +1118,17 @@ export function DietMealsPage() {
                         style={{
                           width: `${Math.min(
                             100,
-                            Math.round((diet.totals.calories / diet.macros.calories) * 100)
+                            Math.round((diet.totals.calories / targetMacros.calories) * 100)
                           )}%`,
                         }}
                       />
                     </div>
                     <p className="diet-meals__delta">
-                      Saldo restante: {formatNumber(diet.macros.calories - diet.totals.calories, " kcal")} · P{" "}
-                      {formatNumber(diet.macros.protein - diet.totals.protein, "g")} · C{" "}
-                      {formatNumber(diet.macros.carbohydrates - diet.totals.carbohydrates, "g")} · G{" "}
-                      {formatNumber(diet.macros.fat - diet.totals.fat, "g")}
+                      Saldo restante:{" "}
+                      {formatNumber(targetMacros.calories - diet.totals.calories, " kcal")} · P{" "}
+                      {formatNumber(targetMacros.protein - diet.totals.protein, "g")} · C{" "}
+                      {formatNumber(targetMacros.carbohydrates - diet.totals.carbohydrates, "g")} · G{" "}
+                      {formatNumber(targetMacros.fat - diet.totals.fat, "g")}
                     </p>
                   </div>
                 )}
@@ -1001,7 +1142,7 @@ export function DietMealsPage() {
             )}
 
             <DietWarningsPanel
-              warnings={mergedWarnings}
+              warnings={backendWarnings}
               macros={diet.totals}
               weightKg={latestWeightKg}
               tmbKcal={latestTmbKcal}
@@ -1040,9 +1181,17 @@ export function DietMealsPage() {
                         ? removeMealItem.variables.itemId
                         : null
                     }
+                    updatingItemId={
+                      updateMealItem.isPending && updateMealItem.variables?.mealId === meal.id
+                        ? updateMealItem.variables.itemId
+                        : null
+                    }
                     onRemoveMeal={() => setMealPendingRemoval(meal)}
                     onAddItem={async (mealId, payload) => {
                       await addMealItem.mutateAsync({ mealId, payload });
+                    }}
+                    onUpdateItem={async (mealId, itemId, payload) => {
+                      await updateMealItem.mutateAsync({ mealId, itemId, payload });
                     }}
                     onRemoveItem={(mealId, itemId) => removeMealItem.mutate({ mealId, itemId })}
                   />

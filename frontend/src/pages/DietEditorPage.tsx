@@ -118,6 +118,7 @@ export function DietEditorPage() {
     register,
     handleSubmit,
     setError,
+    setValue,
     control,
     formState: { errors },
   } = useForm<FormInput, unknown, FormValues>({
@@ -386,6 +387,69 @@ export function DietEditorPage() {
                 {...register("changeReason")}
               />
             )}
+            <div className="diet-editor__presets" role="group" aria-label="Presets de metas">
+              <span className="athlete-form__hint">
+                Presets rápidos (P 2,0 g/kg · G 0,8 g/kg · C restante):
+              </span>
+              <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", marginTop: "var(--space-2)" }}>
+                {[
+                  {
+                    label: "GET −20% (Déficit)",
+                    objective: "CUTTING" as const,
+                    multiplier: 0.8,
+                  },
+                  {
+                    label: "Manutenção (GET)",
+                    objective: "MAINTENANCE" as const,
+                    multiplier: 1,
+                  },
+                  {
+                    label: "GET +10% (Superávit)",
+                    objective: "HYPERTROPHY" as const,
+                    multiplier: 1.1,
+                  },
+                ].map((preset) => (
+                  <Button
+                    key={preset.label}
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      const baseGet = latestGetKcal ?? 2000;
+                      const baseWeight = latestWeightKg ?? athlete?.weightKg ?? 70;
+                      const calories = Math.round(baseGet * preset.multiplier);
+                      const protein = Math.round(baseWeight * 2.0);
+                      const fat = Math.round(baseWeight * 0.8);
+                      const carbohydrates = Math.max(
+                        0,
+                        Math.round((calories - protein * 4 - fat * 9) / 4)
+                      );
+                      setValue("objective", preset.objective, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                      setValue("calories", calories, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                      setValue("protein", protein, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                      setValue("carbohydrates", carbohydrates, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                      setValue("fat", fat, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    }}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
             <div className="athlete-form__row">
               <Field
                 label="Calorias (kcal)"

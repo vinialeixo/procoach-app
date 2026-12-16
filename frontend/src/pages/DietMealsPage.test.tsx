@@ -479,5 +479,79 @@ describe("DietMealsPage (T-093)", () => {
     await user.click(ackCheckbox);
     expect(ackCheckbox).toBeChecked();
   });
+
+  it("exibe targets vs totals e permite editar inline um item da refeição (T-114 / #256)", async () => {
+    const user = userEvent.setup();
+    const dietWithItem = makeDiet({
+      targets: { calories: 2500, protein: 190, carbohydrates: 280, fat: 65 },
+      totals: { calories: 165, protein: 31, carbohydrates: 0, fat: 3.6 },
+      meals: [
+        {
+          id: "meal-1",
+          name: "Almoço",
+          order: 1,
+          time: "12:30",
+          notes: null,
+          target: null,
+          totals: { calories: 165, protein: 31, carbohydrates: 0, fat: 3.6 },
+          items: [
+            {
+              id: "item-1",
+              foodId: "food-1",
+              name: "Frango grelhado",
+              source: "TACO",
+              kind: "FOOD",
+              state: "RAW",
+              quantityG: 100,
+              householdMeasure: "1 filé",
+              preparation: "Grelhado",
+              calories: 165,
+              protein: 31,
+              carbohydrates: 0,
+              fat: 3.6,
+            },
+          ],
+        },
+      ],
+    });
+    const updatedDiet = makeDiet({
+      ...dietWithItem,
+      totals: { calories: 330, protein: 62, carbohydrates: 0, fat: 7.2 },
+    });
+
+    vi.mocked(apiClient.get).mockImplementation((url: string) => {
+      if (url === "/athletes/ath-1") return Promise.resolve({ data: mockAthlete });
+      if (url === "/diets/diet-1") return Promise.resolve({ data: dietWithItem });
+      if (url === "/assessments") return Promise.resolve({ data: [] });
+      if (url === "/foods") return Promise.resolve({ data: { content: [], totalElements: 0 } });
+      return Promise.resolve({ data: [] });
+    });
+    vi.mocked(apiClient.put).mockResolvedValueOnce({ data: updatedDiet });
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText(/Saldo restante: 2\.335 kcal/)).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Editar item Frango grelhado" }));
+    const qtyInput = screen.getByLabelText("Quantidade (g)");
+    await user.clear(qtyInput);
+    await user.type(qtyInput, "200");
+    await user.click(screen.getByRole("button", { name: "Salvar item" }));
+
+    await waitFor(() => {
+      expect(apiClient.put).toHaveBeenCalledWith(
+        "/diets/diet-1/meals/meal-1/items/item-1",
+        expect.objectContaining({
+          quantityG: 200,
+          calories: 330,
+          protein: 62,
+          carbohydrates: 0,
+          fat: 7.2,
+        })
+      );
+    });
+  });
 });
 
