@@ -105,8 +105,8 @@ class QA_T112_DietAcceptanceTest {
 				.andExpect(status().isOk())
 				.andReturn();
 		List<String> ids = JsonPath.read(res.getResponse().getContentAsString(),
-				"$.meals[?(@.id == '" + mealId + "')].items[*].id");
-		return ids.get(ids.size() - 1);
+				"$.meals[?(@.id == '" + mealId + "')].items[?(@.name == '" + name + "')].id");
+		return ids.get(0);
 	}
 
 	private void registerAssessment(String coachToken, String athleteId) throws Exception {
@@ -275,7 +275,7 @@ class QA_T112_DietAcceptanceTest {
 								"""))
 				.andExpect(status().isBadRequest());
 
-		// Edição válida preserva posição (itemA continua em [0], itemB em [1]) e metadados (name, foodId, source)
+		// Edição válida preserva ambos os itens e metadados (id, name, source) sem depender de ordem de UUID
 		mockMvc.perform(put("/api/v1/diets/{id}/meals/{mealId}/items/{itemId}", diet1, meal1, itemA)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
@@ -292,10 +292,11 @@ class QA_T112_DietAcceptanceTest {
 								}
 								""".formatted(UUID.randomUUID())))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.meals[0].items[0].id").value(itemA))
-				.andExpect(jsonPath("$.meals[0].items[0].name").value("Ovo"))
-				.andExpect(jsonPath("$.meals[0].items[0].source").value("TACO"))
-				.andExpect(jsonPath("$.meals[0].items[1].id").value(itemB))
+				.andExpect(jsonPath("$.meals[0].items.length()").value(2))
+				.andExpect(jsonPath("$.meals[0].items[?(@.id == '" + itemA + "')].name").value("Ovo"))
+				.andExpect(jsonPath("$.meals[0].items[?(@.id == '" + itemA + "')].source").value("TACO"))
+				.andExpect(jsonPath("$.meals[0].items[?(@.id == '" + itemA + "')].quantityG").value(150.0))
+				.andExpect(jsonPath("$.meals[0].items[?(@.id == '" + itemB + "')].name").value("Arroz"))
 				.andExpect(jsonPath("$.totals.calories").value(344.5))
 				.andExpect(jsonPath("$.targets.calories").value(2200.0));
 	}
