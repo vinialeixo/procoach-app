@@ -3,6 +3,8 @@ package com.fitness.procoach.nutrition.interfaces;
 import com.fitness.procoach.athlete.application.AthleteNotFoundException;
 import com.fitness.procoach.nutrition.application.DietNotFoundException;
 import com.fitness.procoach.nutrition.application.FoodNotFoundException;
+import com.fitness.procoach.nutrition.domain.MealItemNotFoundException;
+import com.fitness.procoach.nutrition.domain.MealNotFoundException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -33,6 +35,15 @@ public class NutritionExceptionHandler {
 		body.put("error", "Campos inválidos ou ausentes");
 		body.put("fields", fields);
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+	}
+
+	@ExceptionHandler({ MealNotFoundException.class, MealItemNotFoundException.class })
+	public ResponseEntity<Map<String, Object>> handleMealOrItemNotFound(IllegalArgumentException ex) {
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("timestamp", Instant.now());
+		body.put("status", 404);
+		body.put("error", ex.getMessage());
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
 	}
 
 	/** Regras de domínio violadas (ex.: macronutrientes não positivos). */

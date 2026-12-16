@@ -41,6 +41,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -78,12 +79,26 @@ public class DietController {
 	}
 
 	/**
-	 * Obtém o peso do atleta da avaliação mais recente (para cálculos derivados g/kg).
+	 * Constrói o {@link DietResponse} unificando cálculo de balanço energético
+	 * (a partir de {@code calculateTotalsFromMeals()}, com fallback para {@code targetMacros})
+	 * e geração de warnings como fonte única de verdade no backend (T-112 / #254).
 	 */
-	private double getAthleteWeightKg(UUID athleteId) {
-		return assessmentService.latestEnergyProfile(athleteId)
-				.map(p -> p.weightKg().doubleValue())
-				.orElse(0.0);
+	private DietResponse toDietResponse(Diet diet) {
+		AssessmentApplicationService.EnergyProfile profile = assessmentService
+				.latestEnergyProfile(diet.athleteId().value())
+				.orElse(null);
+		return toDietResponse(diet, profile);
+	}
+
+	private DietResponse toDietResponse(Diet diet, AssessmentApplicationService.EnergyProfile profile) {
+		double weightKg = profile != null ? profile.weightKg().doubleValue() : 0.0;
+		Double tmbKcal = profile != null ? profile.tmbKcal().doubleValue() : null;
+		Double getKcal = profile != null ? profile.getKcal().doubleValue() : null;
+		EnergyBalance balance = profile != null
+				? EnergyBalanceCalculator.calculate(diet, profile.getKcal())
+				: null;
+		diet.evaluateWarnings(profile != null ? weightKg : null, tmbKcal, getKcal);
+		return DietResponse.from(diet, weightKg, balance);
 	}
 
 	/**
@@ -114,18 +129,7 @@ public class DietController {
 				.path("/{id}")
 				.buildAndExpand(diet.id().value())
 				.toUri();
-		double weightKg = getAthleteWeightKg(diet.athleteId().value());
-		
-		// Tenta calcular balanço energético se houver avaliação
-		EnergyBalance balance = null;
-		AssessmentApplicationService.EnergyProfile profile = assessmentService
-				.latestEnergyProfile(diet.athleteId().value())
-				.orElse(null);
-		if (profile != null) {
-			balance = EnergyBalanceCalculator.calculate(diet.macros().calories(), profile.getKcal());
-		}
-		
-		return ResponseEntity.created(location).body(DietResponse.from(diet, weightKg, balance));
+		return ResponseEntity.created(location).body(toDietResponse(diet));
 	}
 
 	@Operation(summary = "Criar nova versão da dieta",
@@ -148,18 +152,7 @@ public class DietController {
 				.path("/api/v1/diets/{id}")
 				.buildAndExpand(next.id().value())
 				.toUri();
-		double weightKg = getAthleteWeightKg(next.athleteId().value());
-		
-		// Tenta calcular balanço energético se houver avaliação
-		EnergyBalance balance = null;
-		AssessmentApplicationService.EnergyProfile profile = assessmentService
-				.latestEnergyProfile(next.athleteId().value())
-				.orElse(null);
-		if (profile != null) {
-			balance = EnergyBalanceCalculator.calculate(next.macros().calories(), profile.getKcal());
-		}
-		
-		return ResponseEntity.created(location).body(DietResponse.from(next, weightKg, balance));
+		return ResponseEntity.created(location).body(toDietResponse(next));
 	}
 
 	@Operation(summary = "Alterar status da dieta",
@@ -175,18 +168,7 @@ public class DietController {
 			@Parameter(description = "Identificador da dieta") @PathVariable UUID id,
 			@Valid @RequestBody ChangeDietStatusRequest request) {
 		Diet diet = service.changeStatus(UUID.fromString(jwt.getSubject()), id, request.status());
-		double weightKg = getAthleteWeightKg(diet.athleteId().value());
-		
-		// Tenta calcular balanço energético se houver avaliação
-		EnergyBalance balance = null;
-		AssessmentApplicationService.EnergyProfile profile = assessmentService
-				.latestEnergyProfile(diet.athleteId().value())
-				.orElse(null);
-		if (profile != null) {
-			balance = EnergyBalanceCalculator.calculate(diet.macros().calories(), profile.getKcal());
-		}
-		
-		return DietResponse.from(diet, weightKg, balance);
+		return toDietResponse(diet);
 	}
 
 	@Operation(summary = "Balanço energético da dieta atual do atleta",
@@ -242,18 +224,7 @@ public class DietController {
 	public DietResponse findById(@AuthenticationPrincipal Jwt jwt,
 			@Parameter(description = "Identificador da dieta") @PathVariable UUID id) {
 		Diet diet = service.findOwnedById(new DietId(id), UUID.fromString(jwt.getSubject()));
-		double weightKg = getAthleteWeightKg(diet.athleteId().value());
-		
-		// Tenta calcular balanço energético se houver avaliação (não bloqueia se não houver)
-		EnergyBalance balance = null;
-		AssessmentApplicationService.EnergyProfile profile = assessmentService
-				.latestEnergyProfile(diet.athleteId().value())
-				.orElse(null);
-		if (profile != null) {
-			balance = EnergyBalanceCalculator.calculate(diet.macros().calories(), profile.getKcal());
-		}
-		
-		return DietResponse.from(diet, weightKg, balance);
+		return toDietResponse(diet);
 	}
 
 	/** Versão mais recente da dieta de um atleta (US-007) com balanço energético (T-089). */
@@ -275,17 +246,8 @@ public class DietController {
 			@Parameter(description = "Identificador do atleta") @RequestParam UUID athleteId) {
 		coachAthleteGuard.requireCoachOwnsAthlete(jwt, athleteId);
 		boolean athleteView = CoachAthleteAccessGuard.isAthlete(jwt);
-		try {
-			DietApplicationService.DietWithEnergyBalance result = service.latestWithEnergyBalance(athleteId, athleteView);
-			double weightKg = getAthleteWeightKg(athleteId);
-			return DietResponse.from(result.diet(), weightKg, result.balance());
-		} catch (DietApplicationService.NoAssessmentException e) {
-			// Atleta sem avaliação: retorna dieta sem balanço (energyBalance = null)
-			// O endpoint /energy-balance retornará 409
-			Diet diet = service.latestByAthlete(athleteId, athleteView);
-			double weightKg = getAthleteWeightKg(athleteId);
-			return DietResponse.from(diet, weightKg, null);
-		}
+		Diet diet = service.latestByAthlete(athleteId, athleteView);
+		return toDietResponse(diet);
 	}
 
 	/**
@@ -304,27 +266,11 @@ public class DietController {
 			@Parameter(description = "Identificador do atleta") @RequestParam UUID athleteId) {
 		coachAthleteGuard.requireCoachOwnsAthlete(jwt, athleteId);
 		boolean athleteView = CoachAthleteAccessGuard.isAthlete(jwt);
-		double weightKg = getAthleteWeightKg(athleteId);
-		
-		// Para histórico, calculamos o balanço para cada versão que tem avaliação
-		// Nota: na prática, a avaliação é a mesma para todas as versões (a mais recente)
 		AssessmentApplicationService.EnergyProfile profile = assessmentService
 				.latestEnergyProfile(athleteId)
 				.orElse(null);
-		
-		EnergyBalance balance = null;
-		if (profile != null) {
-			// O balanço será calculado por versão no stream abaixo
-		}
-		
 		return service.historyByAthlete(athleteId, athleteView).stream()
-				.map(diet -> {
-					EnergyBalance dietBalance = null;
-					if (profile != null) {
-						dietBalance = EnergyBalanceCalculator.calculate(diet.macros().calories(), profile.getKcal());
-					}
-					return DietResponse.from(diet, weightKg, dietBalance);
-				})
+				.map(diet -> toDietResponse(diet, profile))
 				.toList();
 	}
 
@@ -352,18 +298,7 @@ public class DietController {
 				.path("/api/v1/diets/{id}")
 				.buildAndExpand(diet.id().value())
 				.toUri();
-		double weightKg = getAthleteWeightKg(diet.athleteId().value());
-		
-		// Tenta calcular balanço energético se houver avaliação
-		EnergyBalance balance = null;
-		AssessmentApplicationService.EnergyProfile profile = assessmentService
-				.latestEnergyProfile(diet.athleteId().value())
-				.orElse(null);
-		if (profile != null) {
-			balance = EnergyBalanceCalculator.calculate(diet.macros().calories(), profile.getKcal());
-		}
-		
-		return ResponseEntity.created(location).body(DietResponse.from(diet, weightKg, balance));
+		return ResponseEntity.created(location).body(toDietResponse(diet));
 	}
 
 	@Operation(summary = "Adicionar item a uma refeição",
@@ -385,18 +320,30 @@ public class DietController {
 						request.state(), request.quantityG(), request.householdMeasure(),
 						request.preparation(), request.calories(), request.protein(),
 						request.carbohydrates(), request.fat()));
-		double weightKg = getAthleteWeightKg(diet.athleteId().value());
-		
-		// Tenta calcular balanço energético se houver avaliação
-		EnergyBalance balance = null;
-		AssessmentApplicationService.EnergyProfile profile = assessmentService
-				.latestEnergyProfile(diet.athleteId().value())
-				.orElse(null);
-		if (profile != null) {
-			balance = EnergyBalanceCalculator.calculate(diet.macros().calories(), profile.getKcal());
-		}
-		
-		return DietResponse.from(diet, weightKg, balance);
+		return toDietResponse(diet);
+	}
+
+	@Operation(summary = "Editar item de uma refeição em rascunho",
+			description = "Atualiza quantidade, medida caseira, modo de preparo e snapshot de macros de um item existente "
+					+ "(T-112 / #254). Permitido somente em versão DRAFT não congelada (readOnly=false). "
+					+ "Preserva targetMacros intacto, recalcula totals e registra AuditLog.")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Item atualizado"),
+			@ApiResponse(responseCode = "400", description = "Campos inválidos ou ausentes"),
+			@ApiResponse(responseCode = "404", description = "Dieta, refeição ou item não encontrado"),
+			@ApiResponse(responseCode = "409", description = "Dieta fora de DRAFT, somente leitura ou removida") })
+	@PreAuthorize("hasRole('COACH')")
+	@PutMapping("/{id}/meals/{mealId}/items/{itemId}")
+	public DietResponse updateMealItem(@AuthenticationPrincipal Jwt jwt,
+			@Parameter(description = "Identificador da dieta") @PathVariable UUID id,
+			@Parameter(description = "Identificador da refeição") @PathVariable UUID mealId,
+			@Parameter(description = "Identificador do item") @PathVariable UUID itemId,
+			@Valid @RequestBody UpdateMealItemRequest request) {
+		Diet diet = service.updateMealItem(UUID.fromString(jwt.getSubject()), id, mealId, itemId,
+				new DietApplicationService.UpdateMealItemCommand(
+						request.quantityG(), request.householdMeasure(), request.preparation(),
+						request.calories(), request.protein(), request.carbohydrates(), request.fat()));
+		return toDietResponse(diet);
 	}
 
 	@Operation(summary = "Remover item de uma refeição",
@@ -413,18 +360,7 @@ public class DietController {
 			@Parameter(description = "Identificador da refeição") @PathVariable UUID mealId,
 			@Parameter(description = "Identificador do item") @PathVariable UUID itemId) {
 		Diet diet = service.removeMealItem(UUID.fromString(jwt.getSubject()), id, mealId, itemId);
-		double weightKg = getAthleteWeightKg(diet.athleteId().value());
-		
-		// Tenta calcular balanço energético se houver avaliação
-		EnergyBalance balance = null;
-		AssessmentApplicationService.EnergyProfile profile = assessmentService
-				.latestEnergyProfile(diet.athleteId().value())
-				.orElse(null);
-		if (profile != null) {
-			balance = EnergyBalanceCalculator.calculate(diet.macros().calories(), profile.getKcal());
-		}
-		
-		return DietResponse.from(diet, weightKg, balance);
+		return toDietResponse(diet);
 	}
 
 	@Operation(summary = "Remover refeição da dieta",
@@ -439,18 +375,37 @@ public class DietController {
 			@Parameter(description = "Identificador da dieta") @PathVariable UUID id,
 			@Parameter(description = "Identificador da refeição") @PathVariable UUID mealId) {
 		Diet diet = service.removeMeal(UUID.fromString(jwt.getSubject()), id, mealId);
-		double weightKg = getAthleteWeightKg(diet.athleteId().value());
-		
-		// Tenta calcular balanço energético se houver avaliação
-		EnergyBalance balance = null;
-		AssessmentApplicationService.EnergyProfile profile = assessmentService
-				.latestEnergyProfile(diet.athleteId().value())
-				.orElse(null);
-		if (profile != null) {
-			balance = EnergyBalanceCalculator.calculate(diet.macros().calories(), profile.getKcal());
-		}
-		
-		return DietResponse.from(diet, weightKg, balance);
+		return toDietResponse(diet);
+	}
+
+	// ===== T-112: Diet Warnings Pre-Validation Endpoint =====
+
+	@Operation(summary = "Pré-validar warnings nutricionais (read-only)",
+			description = "Calcula os warnings nutricionais estruturados sem persistir (T-112 / #254), "
+					+ "unificando o backend como fonte única de verdade. Quando athleteId é informado, "
+					+ "valida posse da carteira e usa peso, TMB e GET da avaliação mais recente do atleta.")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Warnings avaliados"),
+			@ApiResponse(responseCode = "400", description = "Campos inválidos"),
+			@ApiResponse(responseCode = "404", description = "Atleta não encontrado ou de outro coach") })
+	@PreAuthorize("hasRole('COACH')")
+	@PostMapping("/warnings")
+	public List<WarningResponse> evaluateWarnings(@AuthenticationPrincipal Jwt jwt,
+			@Valid @RequestBody EvaluateDietWarningsRequest request) {
+		return service.evaluateWarnings(new DietApplicationService.EvaluateWarningsCommand(
+						UUID.fromString(jwt.getSubject()),
+						request.athleteId(),
+						request.calories(),
+						request.protein(),
+						request.carbohydrates(),
+						request.fat(),
+						request.fiberG(),
+						request.weightKg(),
+						request.tmbKcal(),
+						request.getKcal()))
+				.stream()
+				.map(WarningResponse::from)
+				.toList();
 	}
 
 	// ===== T-090: Supplement Management Endpoints =====
@@ -476,17 +431,7 @@ public class DietController {
 				.path("/api/v1/diets/{id}")
 				.buildAndExpand(diet.id().value())
 				.toUri();
-		double weightKg = getAthleteWeightKg(diet.athleteId().value());
-		
-		EnergyBalance balance = null;
-		AssessmentApplicationService.EnergyProfile profile = assessmentService
-				.latestEnergyProfile(diet.athleteId().value())
-				.orElse(null);
-		if (profile != null) {
-			balance = EnergyBalanceCalculator.calculate(diet.macros().calories(), profile.getKcal());
-		}
-		
-		return ResponseEntity.created(location).body(DietResponse.from(diet, weightKg, balance));
+		return ResponseEntity.created(location).body(toDietResponse(diet));
 	}
 
 	@Operation(summary = "Remover suplemento da dieta",
@@ -501,17 +446,7 @@ public class DietController {
 			@Parameter(description = "Identificador da dieta") @PathVariable UUID id,
 			@Parameter(description = "Nome do suplemento") @PathVariable String supplementName) {
 		Diet diet = service.removeSupplement(UUID.fromString(jwt.getSubject()), id, supplementName);
-		double weightKg = getAthleteWeightKg(diet.athleteId().value());
-		
-		EnergyBalance balance = null;
-		AssessmentApplicationService.EnergyProfile profile = assessmentService
-				.latestEnergyProfile(diet.athleteId().value())
-				.orElse(null);
-		if (profile != null) {
-			balance = EnergyBalanceCalculator.calculate(diet.macros().calories(), profile.getKcal());
-		}
-		
-		return DietResponse.from(diet, weightKg, balance);
+		return toDietResponse(diet);
 	}
 
 	// ===== T-088: AI Plan Proposal Endpoints =====
@@ -550,7 +485,14 @@ public class DietController {
 				.buildAndExpand(diet.id().value())
 				.toUri();
 
-		double weightKg = getAthleteWeightKg(diet.athleteId().value());
+		AssessmentApplicationService.EnergyProfile profile = assessmentService
+				.latestEnergyProfile(diet.athleteId().value())
+				.orElse(null);
+		double weightKg = profile != null ? profile.weightKg().doubleValue() : 0.0;
+		diet.evaluateWarnings(
+				profile != null ? weightKg : null,
+				profile != null ? profile.tmbKcal().doubleValue() : null,
+				profile != null ? profile.getKcal().doubleValue() : null);
 		UUID previousVersionId = diet.previousVersionId() != null ? diet.previousVersionId().value() : null;
 		return ResponseEntity.created(location)
 				.body(AiPlanProposalResponse.from(diet, weightKg, true, previousVersionId));

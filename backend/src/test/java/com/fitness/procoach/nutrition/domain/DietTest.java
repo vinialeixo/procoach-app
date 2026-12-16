@@ -468,4 +468,86 @@ class DietTest {
 
         assertThat(v1.status()).isEqualTo(DietStatus.ARCHIVED);
     }
+
+    // ===== T-112 (#254): targetMacros separation & updateMealItem =====
+
+    @Test
+    void mealMutations_shouldNeverOverwriteTargetMacrosAndFallbackWhenEmpty() {
+        Diet diet = Diet.create(COACH, ATHLETE, DietObjective.HYPERTROPHY, MACROS, AUTHOR);
+        Meal meal = Meal.create("Café da manhã", 1, "07:00", null, null);
+        diet.addMeal(meal);
+
+        // Empty meal still falls back to targetMacros
+        assertThat(diet.targetMacros()).isEqualTo(MACROS);
+        assertThat(diet.calculateTotalsFromMeals()).isEqualTo(MACROS);
+
+        MealItem egg = MealItem.create("food1", "Ovo", FoodSource.TACO, FoodKind.FOOD,
+                FoodState.RAW, 100, "2 un", "cozido", EGG_MACROS);
+        diet.addMealItem(meal.id(), egg);
+
+        // targetMacros untouched, totals reflect item
+        assertThat(diet.targetMacros()).isEqualTo(MACROS);
+        assertThat(diet.calculateTotalsFromMeals()).isEqualTo(EGG_MACROS);
+
+        // Removing the last item falls back to targetMacros instead of staying stuck at 143 kcal
+        diet.removeMealItem(meal.id(), egg.id());
+        assertThat(diet.targetMacros()).isEqualTo(MACROS);
+        assertThat(diet.calculateTotalsFromMeals()).isEqualTo(MACROS);
+    }
+
+    @Test
+    void createNewVersion_shouldPreserveNewTargetMacrosWhileCopyingMealItems() {
+        Diet v1 = Diet.create(COACH, ATHLETE, DietObjective.HYPERTROPHY, MACROS, AUTHOR);
+        Meal meal = Meal.create("Café da manhã", 1, "07:00", null, null);
+        meal.addItem(MealItem.create("food1", "Ovo", FoodSource.TACO, FoodKind.FOOD,
+                FoodState.RAW, 100, "2 un", "cozido", EGG_MACROS));
+        v1.addMeal(meal);
+
+        Macronutrients v2Targets = Macronutrients.of(2800, 200, 300, 85);
+        Diet v2 = v1.createNewVersion(DietObjective.BULKING, v2Targets, "Subir metas para bulking", AUTHOR);
+
+        assertThat(v2.targetMacros()).isEqualTo(v2Targets);
+        assertThat(v2.calculateTotalsFromMeals()).isEqualTo(EGG_MACROS);
+        assertThat(v1.targetMacros()).isEqualTo(MACROS);
+        assertThat(v1.isReadOnly()).isTrue();
+    }
+
+    @Test
+    void updateMealItem_shouldUpdateSnapshotRecalculateTotalsAndRejectNonEditableStates() {
+        Diet diet = Diet.create(COACH, ATHLETE, DietObjective.CUTTING, MACROS, AUTHOR);
+        Meal meal = Meal.create("Café da manhã", 1, "07:00", null, null);
+        MealItem egg = MealItem.create("food1", "Ovo", FoodSource.TACO, FoodKind.FOOD,
+                FoodState.RAW, 100, "2 un", "cozido", EGG_MACROS);
+        meal.addItem(egg);
+        diet.addMeal(meal);
+
+        Macronutrients updatedMacros = Macronutrients.of(214.5, 19.5, 2.4, 14.25);
+        MealItem updated = diet.updateMealItem(meal.id(), egg.id(), 150.0, "3 un", "mexido", updatedMacros);
+
+        assertThat(updated.id()).isEqualTo(egg.id());
+        assertThat(updated.quantityG()).isEqualTo(150.0);
+        assertThat(updated.householdMeasure()).isEqualTo("3 un");
+        assertThat(updated.preparation()).isEqualTo("mexido");
+        assertThat(diet.targetMacros()).isEqualTo(MACROS);
+        assertThat(diet.calculateTotalsFromMeals()).isEqualTo(updatedMacros);
+
+        assertThatThrownBy(() -> diet.updateMealItem(MealId.random(), egg.id(), 150, null, null, updatedMacros))
+                .isInstanceOf(MealNotFoundException.class);
+        assertThatThrownBy(() -> diet.updateMealItem(meal.id(), MealItemId.random(), 150, null, null, updatedMacros))
+                .isInstanceOf(MealItemNotFoundException.class);
+
+        // Freeze by creating v2 -> v1 is read-only
+        Diet v2 = diet.createNewVersion(DietObjective.CUTTING, MACROS, "Nova versão", AUTHOR);
+        assertThatThrownBy(() -> diet.updateMealItem(meal.id(), egg.id(), 200, null, null, updatedMacros))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("read-only");
+
+        // Transition v2 out of DRAFT -> blocked
+        MealId v2MealId = v2.meals().get(0).id();
+        MealItemId v2ItemId = v2.meals().get(0).items().get(0).id();
+        v2.changeStatus(DietStatus.IN_REVIEW);
+        assertThatThrownBy(() -> v2.updateMealItem(v2MealId, v2ItemId, 200, null, null, updatedMacros))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("IN_REVIEW");
+    }
 }

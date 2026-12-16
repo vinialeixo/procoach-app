@@ -69,6 +69,17 @@ public class MealItem {
                 householdMeasure, preparation, macrosSnapshot);
     }
 
+    /**
+     * Retorna uma nova instância deste item com quantidade, medida caseira,
+     * modo de preparo e snapshot de macros atualizados (T-112 / #254),
+     * preservando identidade e metadados do alimento.
+     */
+    public MealItem update(double quantityG, String householdMeasure, String preparation,
+                           Macronutrients macrosSnapshot) {
+        return new MealItem(this.id, this.foodId, this.name, this.source, this.kind, this.state,
+                quantityG, householdMeasure, preparation, macrosSnapshot);
+    }
+
     public MealItemId id() {
         return id;
     }

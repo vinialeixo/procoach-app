@@ -318,7 +318,7 @@
 
 | Status | Task ID | Épico | User Story | Task | Tipo | Prioridade | Estimativa (d) | Depende de |
 |---|---|---|---|---|---|---|---|---|
-| [ ] | **T-112** | E3 | Nutrição | Separar `targetMacros` de totais calculados na `Diet`, adicionar endpoint de edição de `MealItem` em rascunho e unificar warnings como fonte única no backend. *(GitHub #254.)* | Bug | Must | 2 | — |
+| [x] | **T-112** | E3 | Nutrição | Separar `targetMacros` de totais calculados na `Diet`, adicionar endpoint de edição de `MealItem` em rascunho e unificar warnings como fonte única no backend. *(GitHub #254.)* | Bug | Must | 2 | — |
 | [ ] | **T-113** | E5 | Treino | Suportar `copySessions` em `CreateTrainingPlanVersionRequest`/use case e flexibilizar `ExercisePrescription` (`load >= 0` para peso corporal, `intensityValue` opcional e `RIR = 0`). *(GitHub #255.)* | Bug | Must | 1.5 | — |
 | [ ] | **T-116** | E2/E3 | Metabolismo | Suportar múltiplas equações de TMB (`MIFFLIN_ST_JEOR`, `HARRIS_BENEDICT`, `KATCH_MCARDLE`) e `activityFactor` (NEAT) na avaliação física. *(GitHub #258.)* | Dev | Should | 2 | #250, #251 |
 | [ ] | **T-117** | E3/E5 | Metabolismo | Cálculo de gasto energético por METs (`ActivityEnergyExpenditure`) em `training/domain` e fachada pública `TrainingEnergyQuery` integrada ao GET/balanço de `nutrition`. *(GitHub #259.)* | Dev | Should | 2.5 | #251, T-116 |

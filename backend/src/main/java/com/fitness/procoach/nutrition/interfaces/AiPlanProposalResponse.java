@@ -48,6 +48,9 @@ public record AiPlanProposalResponse(
         @Schema(description = "Refeições criadas")
         List<MealResponse> meals,
 
+        @Schema(description = "Metas prescritas de macronutrientes (T-112)")
+        DietTargetsResponse targets,
+
         @Schema(description = "Totais calculados")
         DietTotalsResponse totals,
 
@@ -66,6 +69,10 @@ public record AiPlanProposalResponse(
 
     public static AiPlanProposalResponse from(Diet diet, double weightKg, Boolean requiresCoachApproval, UUID previousVersionId) {
         List<MealResponse> meals = diet.meals().stream().map(AiPlanProposalResponse::mapMeal).toList();
+        Macronutrients targetMacros = diet.targetMacros();
+        DietTargetsResponse targetsResponse = new DietTargetsResponse(
+                targetMacros.calories(), targetMacros.protein(),
+                targetMacros.carbohydrates(), targetMacros.fat());
         Macronutrients totals = diet.calculateTotalsFromMeals();
         DietTotalsResponse totalsResponse = new DietTotalsResponse(totals.calories(), totals.protein(),
                 totals.carbohydrates(), totals.fat());
@@ -90,11 +97,12 @@ public record AiPlanProposalResponse(
                 diet.status(),
                 requiresCoachApproval,
                 diet.objective(),
-                diet.macros().calories(),
-                diet.macros().protein(),
-                diet.macros().carbohydrates(),
-                diet.macros().fat(),
+                targetMacros.calories(),
+                targetMacros.protein(),
+                targetMacros.carbohydrates(),
+                targetMacros.fat(),
                 meals,
+                targetsResponse,
                 totalsResponse,
                 warnings,
                 derived,
@@ -134,6 +142,11 @@ public record AiPlanProposalResponse(
                 proposal.targets().carbohydrates(),
                 proposal.targets().fat(),
                 List.of(), // meals não convertidas para response no dry-run
+                new DietTargetsResponse(
+                        proposal.targets().calories(),
+                        proposal.targets().protein(),
+                        proposal.targets().carbohydrates(),
+                        proposal.targets().fat()),
                 null,
                 proposal.warnings().stream().map(WarningResponse::from).toList(),
                 proposal.derived() != null ? new DerivedMacrosResponse(

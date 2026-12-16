@@ -38,6 +38,18 @@ public class DietJpaEntity {
 	@Column(nullable = false)
 	private DietObjective objective;
 
+	@Column(name = "target_calories", nullable = false)
+	private double targetCalories;
+
+	@Column(name = "target_protein", nullable = false)
+	private double targetProtein;
+
+	@Column(name = "target_carbohydrates", nullable = false)
+	private double targetCarbohydrates;
+
+	@Column(name = "target_fat", nullable = false)
+	private double targetFat;
+
 	@Column(nullable = false)
 	private double calories;
 
@@ -121,6 +133,38 @@ public class DietJpaEntity {
 
 	public void setObjective(DietObjective objective) {
 		this.objective = objective;
+	}
+
+	public double getTargetCalories() {
+		return targetCalories;
+	}
+
+	public void setTargetCalories(double targetCalories) {
+		this.targetCalories = targetCalories;
+	}
+
+	public double getTargetProtein() {
+		return targetProtein;
+	}
+
+	public void setTargetProtein(double targetProtein) {
+		this.targetProtein = targetProtein;
+	}
+
+	public double getTargetCarbohydrates() {
+		return targetCarbohydrates;
+	}
+
+	public void setTargetCarbohydrates(double targetCarbohydrates) {
+		this.targetCarbohydrates = targetCarbohydrates;
+	}
+
+	public double getTargetFat() {
+		return targetFat;
+	}
+
+	public void setTargetFat(double targetFat) {
+		this.targetFat = targetFat;
 	}
 
 	public double getCalories() {

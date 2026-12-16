@@ -33,6 +33,10 @@ final class DietMapper {
         entity.setCoachId(diet.coachId().value());
         entity.setAthleteId(diet.athleteId().value());
         entity.setObjective(diet.objective());
+        entity.setTargetCalories(diet.targetMacros().calories());
+        entity.setTargetProtein(diet.targetMacros().protein());
+        entity.setTargetCarbohydrates(diet.targetMacros().carbohydrates());
+        entity.setTargetFat(diet.targetMacros().fat());
         entity.setCalories(diet.macros().calories());
         entity.setProtein(diet.macros().protein());
         entity.setCarbohydrates(diet.macros().carbohydrates());
@@ -142,6 +146,8 @@ final class DietMapper {
                 CoachId.of(entity.getCoachId()),
                 AthleteId.of(entity.getAthleteId()),
                 DietObjective.valueOf(entity.getObjective().name()),
+                Macronutrients.of(entity.getTargetCalories(), entity.getTargetProtein(),
+                        entity.getTargetCarbohydrates(), entity.getTargetFat()),
                 Macronutrients.of(entity.getCalories(), entity.getProtein(),
                         entity.getCarbohydrates(), entity.getFat()),
                 DietStatus.valueOf(entity.getStatus().name()),

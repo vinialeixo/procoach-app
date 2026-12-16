@@ -2,6 +2,7 @@ package com.fitness.procoach.nutrition.domain;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Objects;
 
 /**
  * Cálculo do déficit/superávit calórico de uma dieta (T-030/US-07). Função pura:
@@ -18,6 +19,15 @@ public final class EnergyBalanceCalculator {
 	private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
 	private EnergyBalanceCalculator() {
+	}
+
+	/**
+	 * Calcula o balanço energético a partir dos totais calculados das refeições da dieta,
+	 * com fallback automático para {@code targetMacros} quando não há itens (T-112 / #254).
+	 */
+	public static EnergyBalance calculate(Diet diet, BigDecimal getKcal) {
+		Objects.requireNonNull(diet, "diet");
+		return calculate(diet.calculateTotalsFromMeals().calories(), getKcal);
 	}
 
 	public static EnergyBalance calculate(double dietCalories, BigDecimal getKcal) {

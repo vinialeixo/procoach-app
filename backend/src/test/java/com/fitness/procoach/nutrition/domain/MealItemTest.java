@@ -156,4 +156,26 @@ class MealItemTest {
         assertThat(item1).isEqualTo(item2);
         assertThat(item1.hashCode()).isEqualTo(item2.hashCode());
     }
+
+    @Test
+    void update_shouldPreserveIdentityAndReplaceQuantityMeasurePreparationAndSnapshot() {
+        MealItem original = MealItem.create(
+                "taco:ovo-de-galinha-inteiro", "Ovo, de galinha, inteiro",
+                FoodSource.TACO, FoodKind.FOOD, FoodState.RAW,
+                100.0, "2 unidades", "cozido", MACROS);
+
+        Macronutrients updatedMacros = Macronutrients.of(214.5, 19.5, 2.4, 14.25);
+        MealItem updated = original.update(150.0, "3 unidades", "mexido", updatedMacros);
+
+        assertThat(updated.id()).isEqualTo(original.id());
+        assertThat(updated.foodId()).isEqualTo(original.foodId());
+        assertThat(updated.name()).isEqualTo(original.name());
+        assertThat(updated.source()).isEqualTo(original.source());
+        assertThat(updated.kind()).isEqualTo(original.kind());
+        assertThat(updated.state()).isEqualTo(original.state());
+        assertThat(updated.quantityG()).isEqualTo(150.0);
+        assertThat(updated.householdMeasure()).isEqualTo("3 unidades");
+        assertThat(updated.preparation()).isEqualTo("mexido");
+        assertThat(updated.macrosSnapshot()).isEqualTo(updatedMacros);
+    }
 }

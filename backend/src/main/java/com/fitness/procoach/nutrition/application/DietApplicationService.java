@@ -12,6 +12,7 @@ import com.fitness.procoach.nutrition.domain.AthleteId;
 import com.fitness.procoach.nutrition.domain.Diet;
 import com.fitness.procoach.nutrition.domain.DietId;
 import com.fitness.procoach.nutrition.domain.DietWarning;
+import com.fitness.procoach.nutrition.domain.DietWarningEvaluator;
 import com.fitness.procoach.nutrition.domain.EnergyBalance;
 import com.fitness.procoach.nutrition.domain.EnergyBalanceCalculator;
 import com.fitness.procoach.nutrition.domain.DietObjective;
@@ -25,6 +26,8 @@ import com.fitness.procoach.nutrition.domain.Meal;
 import com.fitness.procoach.nutrition.domain.MealId;
 import com.fitness.procoach.nutrition.domain.MealItem;
 import com.fitness.procoach.nutrition.domain.MealItemId;
+import com.fitness.procoach.nutrition.domain.MealItemNotFoundException;
+import com.fitness.procoach.nutrition.domain.MealNotFoundException;
 import com.fitness.procoach.nutrition.domain.Supplement;
 import java.time.Instant;
 import java.util.List;
@@ -254,7 +257,7 @@ public class DietApplicationService {
 		AssessmentApplicationService.EnergyProfile profile = assessmentService
 				.latestEnergyProfile(diet.athleteId().value())
 				.orElseThrow(() -> new NoAssessmentException(diet.athleteId().value()));
-		EnergyBalance balance = EnergyBalanceCalculator.calculate(diet.macros().calories(), profile.getKcal());
+		EnergyBalance balance = EnergyBalanceCalculator.calculate(diet, profile.getKcal());
 		return new DietWithEnergyBalance(diet, profile, balance);
 	}
 
@@ -266,7 +269,7 @@ public class DietApplicationService {
 		AssessmentApplicationService.EnergyProfile profile = assessmentService
 				.latestEnergyProfile(diet.athleteId().value())
 				.orElseThrow(() -> new NoAssessmentException(diet.athleteId().value()));
-		EnergyBalance balance = EnergyBalanceCalculator.calculate(diet.macros().calories(), profile.getKcal());
+		EnergyBalance balance = EnergyBalanceCalculator.calculate(diet, profile.getKcal());
 		return new DietWithEnergyBalance(diet, profile, balance);
 	}
 
@@ -283,7 +286,7 @@ public class DietApplicationService {
 				.orElseThrow(() -> new IllegalStateException(
 						"Athlete has no assessment; register one to calculate the energy balance"));
 		return new DietEnergyBalance(diet, profile,
-				EnergyBalanceCalculator.calculate(diet.macros().calories(), profile.getKcal()));
+				EnergyBalanceCalculator.calculate(diet, profile.getKcal()));
 	}
 
 	/**
@@ -328,13 +331,31 @@ public class DietApplicationService {
 		return saved;
 	}
 
+	/** Atualiza um item existente em uma refeição da dieta em rascunho (T-112 / #254). */
+	@Transactional
+	public Diet updateMealItem(UUID userId, UUID dietId, UUID mealId, UUID itemId, UpdateMealItemCommand command) {
+		Diet diet = findOwnedById(new DietId(dietId), userId);
+		MealItem updated = diet.updateMealItem(
+				new MealId(mealId),
+				new MealItemId(itemId),
+				command.quantityG(),
+				command.householdMeasure(),
+				command.preparation(),
+				Macronutrients.of(command.calories(), command.protein(), command.carbohydrates(), command.fat()));
+		Diet saved = repository.save(diet);
+		auditService.record("Diet", saved.id().value(), saved.athleteId().value(), "MEAL_ITEM_UPDATED", userId,
+				AuditData.of("mealId", mealId, "itemId", updated.id().value(), "itemName", updated.name(),
+						"quantityG", updated.quantityG(), "version", saved.version()));
+		return saved;
+	}
+
 	/** Remove um item de uma refeição da dieta (T-085). */
 	@Transactional
 	public Diet removeMealItem(UUID userId, UUID dietId, UUID mealId, UUID itemId) {
 		Diet diet = findOwnedById(new DietId(dietId), userId);
 		boolean removed = diet.removeMealItem(new MealId(mealId), new MealItemId(itemId));
 		if (!removed) {
-			throw new IllegalArgumentException("MealItem not found: " + itemId);
+			throw new MealItemNotFoundException(itemId);
 		}
 		Diet saved = repository.save(diet);
 		auditService.record("Diet", saved.id().value(), saved.athleteId().value(), "MEAL_ITEM_REMOVED", userId,
@@ -354,7 +375,7 @@ public class DietApplicationService {
 
 		boolean removed = diet.removeMeal(new MealId(mealId));
 		if (!removed) {
-			throw new IllegalArgumentException("Meal not found: " + mealId);
+			throw new MealNotFoundException(mealId);
 		}
 		Diet saved = repository.save(diet);
 		auditService.record("Diet", saved.id().value(), saved.athleteId().value(), "MEAL_REMOVED", userId,
@@ -398,6 +419,53 @@ public class DietApplicationService {
 	public record AddMealItemCommand(UUID userId, UUID dietId, UUID mealId, String foodId, String name,
 			FoodSource source, FoodKind kind, FoodState state, double quantityG, String householdMeasure,
 			String preparation, double calories, double protein, double carbohydrates, double fat) {
+	}
+
+	public record UpdateMealItemCommand(double quantityG, String householdMeasure, String preparation,
+			double calories, double protein, double carbohydrates, double fat) {
+	}
+
+	public record EvaluateWarningsCommand(UUID userId, UUID athleteId, double calories, double protein,
+			double carbohydrates, double fat, Double fiberG, Double weightKg, Double tmbKcal, Double getKcal) {
+	}
+
+	/**
+	 * Pré-valida warnings nutricionais (read-only) como fonte única de verdade no backend (T-112 / #254).
+	 * Se {@code athleteId} for informado, valida posse da carteira do coach e utiliza o perfil energético
+	 * da avaliação mais recente como padrão para peso, TMB e GET quando não informados explicitamente.
+	 */
+	@Transactional(readOnly = true)
+	public List<DietWarning> evaluateWarnings(EvaluateWarningsCommand command) {
+		CoachId coachId = coachService.requireCoachIdByUserId(command.userId());
+		Double weightKg = command.weightKg();
+		Double tmbKcal = command.tmbKcal();
+		Double getKcal = command.getKcal();
+		if (command.athleteId() != null) {
+			athleteAccessService.requireOwnedByCoach(command.athleteId(), coachId.value());
+			AssessmentApplicationService.EnergyProfile profile = assessmentService
+					.latestEnergyProfile(command.athleteId())
+					.orElse(null);
+			if (profile != null) {
+				if (weightKg == null) {
+					weightKg = profile.weightKg().doubleValue();
+				}
+				if (tmbKcal == null) {
+					tmbKcal = profile.tmbKcal().doubleValue();
+				}
+				if (getKcal == null) {
+					getKcal = profile.getKcal().doubleValue();
+				}
+			}
+		}
+		return DietWarningEvaluator.evaluate(
+				command.calories(),
+				command.protein(),
+				command.carbohydrates(),
+				command.fat(),
+				weightKg,
+				tmbKcal,
+				getKcal,
+				command.fiberG());
 	}
 
 	public record NewVersionCommand(UUID userId, UUID dietId, DietObjective objective,

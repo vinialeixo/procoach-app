@@ -162,4 +162,26 @@ class MealTest {
         assertThat(meal1).isEqualTo(meal2);
         assertThat(meal1.hashCode()).isEqualTo(meal2.hashCode());
     }
+
+    @Test
+    void updateItem_shouldReplaceInPlaceAndRecalculateMealTotals() {
+        Meal meal = Meal.create("Café da manhã", 1, "07:00", null, null);
+        MealItem egg = MealItem.create("food1", "Ovo", FoodSource.TACO, FoodKind.FOOD,
+                FoodState.RAW, 100, "2 un", "cozido", EGG_MACROS);
+        MealItem rice = MealItem.create("food2", "Arroz", FoodSource.TACO, FoodKind.FOOD,
+                FoodState.RAW, 100, "1 xícara", "cozido", RICE_MACROS);
+        meal.addItem(egg);
+        meal.addItem(rice);
+
+        Macronutrients newEggMacros = Macronutrients.of(214.5, 19.5, 2.4, 14.25);
+        MealItem updated = meal.updateItem(egg.id(), 150, "3 un", "mexido", newEggMacros);
+
+        assertThat(updated).isNotNull();
+        assertThat(meal.items()).hasSize(2);
+        assertThat(meal.items().get(0).id()).isEqualTo(egg.id());
+        assertThat(meal.items().get(0).quantityG()).isEqualTo(150);
+        assertThat(meal.items().get(1).id()).isEqualTo(rice.id());
+        assertThat(meal.calculateTotals().calories()).isEqualTo(214.5 + 130);
+        assertThat(meal.updateItem(MealItemId.random(), 100, null, null, EGG_MACROS)).isNull();
+    }
 }

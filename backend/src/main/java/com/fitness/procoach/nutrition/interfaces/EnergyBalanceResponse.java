@@ -24,7 +24,8 @@ public record EnergyBalanceResponse(
 		@Schema(description = "Peso da avaliação usada no cálculo (kg)", example = "61.0") BigDecimal weightKg) {
 
 	public static EnergyBalanceResponse from(DietApplicationService.DietEnergyBalance result) {
-		return new EnergyBalanceResponse(result.diet().id().value(), result.diet().macros().calories(),
+		return new EnergyBalanceResponse(result.diet().id().value(),
+				result.diet().calculateTotalsFromMeals().calories(),
 				result.profile().tmbKcal(), result.balance().getKcal(), result.balance().balanceKcal(),
 				result.balance().balancePercent(), result.balance().classification().name(),
 				result.profile().assessmentDate(), result.profile().weightKg());
