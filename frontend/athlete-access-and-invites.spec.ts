@@ -145,9 +145,11 @@ test("convite pendente aparece na ficha, some ao revogar e o backend reflete (T-
     page.getByText(`Convite pendente: ${athleteEmail}`)
   ).toBeVisible();
 
-  // Revoga pela UI (o window.confirm é aceito no handler de diálogo).
-  page.on("dialog", (dialog) => dialog.accept());
+  // Revoga pela UI (confirmação via Modal acessível).
   await page.getByRole("button", { name: "Revogar convite" }).click();
+  const revokeDialog = page.getByRole("dialog", { name: "Revogar convite" });
+  await expect(revokeDialog).toBeVisible();
+  await revokeDialog.getByRole("button", { name: "Revogar convite" }).click();
 
   await expect(
     page.getByText(/O atleta ainda não tem acesso nem convite pendente/)

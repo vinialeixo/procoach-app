@@ -49,22 +49,26 @@ class ExerciseLibraryIntegrationTest {
 
 	@Test
 	void criaEBuscaExercicioPorNome() {
-		Exercise created = service.create(command("Supino Reto", List.of(MuscleGroup.PEITO, MuscleGroup.TRICEPS)));
+		String tag = UUID.randomUUID().toString().substring(0, 8);
+		String name = "Supino Reto " + tag;
+		Exercise created = service.create(command(name, List.of(MuscleGroup.PEITO, MuscleGroup.TRICEPS)));
 
-		List<Exercise> byName = service.search("supino", null);
+		List<Exercise> byName = service.search("supino reto " + tag.toLowerCase(), null);
 		assertEquals(1, byName.size());
-		assertEquals("Supino Reto", byName.get(0).getName());
+		assertEquals(name, byName.get(0).getName());
 		assertEquals(created.getId(), byName.get(0).getId());
 	}
 
 	@Test
 	void buscaPorGrupoMuscular() {
-		service.create(command("Agachamento", List.of(MuscleGroup.QUADRICEPS, MuscleGroup.GLUTEOS)));
-		service.create(command("Supino Reto", List.of(MuscleGroup.PEITO)));
+		String tag = UUID.randomUUID().toString().substring(0, 8);
+		Exercise agachamento = service.create(
+				command("Agachamento " + tag, List.of(MuscleGroup.QUADRICEPS, MuscleGroup.GLUTEOS)));
+		Exercise supino = service.create(command("Supino Reto " + tag, List.of(MuscleGroup.PEITO)));
 
 		List<Exercise> byGroup = service.search(null, MuscleGroup.QUADRICEPS);
-		assertEquals(1, byGroup.size());
-		assertEquals("Agachamento", byGroup.get(0).getName());
+		assertTrue(byGroup.stream().anyMatch(e -> e.getId().equals(agachamento.getId())));
+		assertTrue(byGroup.stream().noneMatch(e -> e.getId().equals(supino.getId())));
 	}
 
 	@Test
@@ -88,11 +92,12 @@ class ExerciseLibraryIntegrationTest {
 
 	@Test
 	void buscaEListagemMostramSoAVersaoCorrente() {
-		Exercise created = service.create(command("Supino Reto", List.of(MuscleGroup.PEITO)));
-		Exercise updated = service.update(created.getId(), updateCommand("Supino Inclinado", Equipment.HALTERES),
+		String tag = UUID.randomUUID().toString().substring(0, 8);
+		Exercise created = service.create(command("Supino Reto " + tag, List.of(MuscleGroup.PEITO)));
+		Exercise updated = service.update(created.getId(), updateCommand("Supino Inclinado " + tag, Equipment.HALTERES),
 				coachId);
 
-		List<Exercise> byName = service.search("supino", null);
+		List<Exercise> byName = service.search(tag.toLowerCase(), null);
 		assertEquals(1, byName.size());
 		assertEquals(updated.getId(), byName.get(0).getId());
 		assertTrue(service.findAll().stream().noneMatch(e -> e.getId().equals(created.getId())));
