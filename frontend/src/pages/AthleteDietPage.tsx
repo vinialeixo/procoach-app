@@ -9,27 +9,38 @@ import {
   useCurrentAthleteDiet,
 } from "@/lib/diets";
 import { AthleteShell } from "@/layouts/AthleteShell";
+import { StateMessage } from "@/components/ui/StateMessage";
 import "./AthleteContent.css";
 
-function RequestError({ status }: { status?: number }) {
+function RequestError({
+  status,
+  onRetry,
+}: {
+  status?: number;
+  onRetry: () => void;
+}) {
   if (status === 401) {
     return (
-      <p role="alert">
-        Sua sessão expirou. Entre novamente para consultar sua dieta.
-      </p>
+      <StateMessage
+        kind="error"
+        description="Sua sessão expirou. Entre novamente para consultar sua dieta."
+      />
     );
   }
   if (status === 403) {
     return (
-      <p role="alert">
-        Você não tem permissão para consultar este conteúdo.
-      </p>
+      <StateMessage
+        kind="error"
+        description="Você não tem permissão para consultar este conteúdo."
+      />
     );
   }
   return (
-    <p role="alert">
-      Não foi possível carregar a dieta. Tente novamente mais tarde.
-    </p>
+    <StateMessage
+      kind="error"
+      description="Não foi possível carregar a dieta. Tente novamente mais tarde."
+      onRetry={onRetry}
+    />
   );
 }
 
@@ -151,13 +162,19 @@ export function AthleteDietPage() {
       <section className="athlete-content">
         <h1>Minha dieta</h1>
         {!athleteId ? (
-          <p role="alert">
-            Não foi possível identificar sua conta. Entre novamente.
-          </p>
+          <StateMessage
+            kind="error"
+            description="Não foi possível identificar sua conta. Entre novamente."
+          />
         ) : query.isPending ? (
-          <p role="status">Carregando sua dieta…</p>
+          <StateMessage kind="info" description="Carregando sua dieta…" />
         ) : query.isError ? (
-          <RequestError status={status} />
+          <RequestError
+            status={status}
+            onRetry={() => {
+              void query.refetch();
+            }}
+          />
         ) : !diet || !derived ? (
           <p>Ainda não há uma dieta aprovada disponível.</p>
         ) : (
