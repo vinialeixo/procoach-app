@@ -8,6 +8,7 @@ import com.fitness.procoach.assessment.domain.AssessmentId;
 import com.fitness.procoach.assessment.domain.AssessmentMetrics;
 import com.fitness.procoach.assessment.domain.AssessmentMetricsCalculator;
 import com.fitness.procoach.assessment.domain.AssessmentRepository;
+import com.fitness.procoach.assessment.domain.BmrEquation;
 import com.fitness.procoach.assessment.domain.BodyMeasurements;
 import com.fitness.procoach.athlete.application.AthleteAccessService;
 import com.fitness.procoach.coach.application.CoachApplicationService;
@@ -56,10 +57,15 @@ public class AssessmentApplicationService {
 				command.assessmentDate(),
 				new BodyMeasurements(command.weightKg(), command.heightCm(),
 						command.bodyFatPercentage(), command.muscleMassKg(),
-						command.waistCm(), command.hipCm()));
+						command.waistCm(), command.hipCm()),
+				command.bmrEquation(),
+				command.activityFactor());
 		Assessment saved = repository.save(assessment);
 		auditService.record("Assessment", saved.id().value(), saved.athleteId(), "ASSESSMENT_REGISTERED",
-				command.userId(), AuditData.of("assessmentDate", saved.assessmentDate()));
+				command.userId(), AuditData.of(
+						"assessmentDate", saved.assessmentDate(),
+						"bmrEquation", saved.bmrEquation().name(),
+						"activityFactor", saved.activityFactor()));
 		return saved;
 	}
 
@@ -88,7 +94,8 @@ public class AssessmentApplicationService {
 		BigDecimal previousWeight = null;
 		for (Assessment assessment : assessments) {
 			AssessmentMetrics metrics = AssessmentMetricsCalculator.calculate(assessment.measurements(),
-					assessment.assessmentDate(), profile.male(), profile.birthDate(), previousWeight);
+					assessment.assessmentDate(), profile.male(), profile.birthDate(), previousWeight,
+					assessment.bmrEquation(), assessment.activityFactor());
 			views.add(new AssessmentView(assessment, metrics));
 			previousWeight = assessment.measurements().weightKg();
 		}
@@ -167,6 +174,14 @@ public class AssessmentApplicationService {
 
 	public record RegisterAssessmentCommand(UUID userId, UUID athleteId, LocalDate assessmentDate,
 			BigDecimal weightKg, BigDecimal heightCm, BigDecimal bodyFatPercentage,
-			BigDecimal muscleMassKg, BigDecimal waistCm, BigDecimal hipCm) {
+			BigDecimal muscleMassKg, BigDecimal waistCm, BigDecimal hipCm,
+			BmrEquation bmrEquation, BigDecimal activityFactor) {
+
+		public RegisterAssessmentCommand(UUID userId, UUID athleteId, LocalDate assessmentDate,
+				BigDecimal weightKg, BigDecimal heightCm, BigDecimal bodyFatPercentage,
+				BigDecimal muscleMassKg, BigDecimal waistCm, BigDecimal hipCm) {
+			this(userId, athleteId, assessmentDate, weightKg, heightCm, bodyFatPercentage,
+					muscleMassKg, waistCm, hipCm, null, null);
+		}
 	}
 }

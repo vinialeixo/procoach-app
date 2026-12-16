@@ -74,7 +74,8 @@ public class AssessmentController {
 				new AssessmentApplicationService.RegisterAssessmentCommand(
 						UUID.fromString(jwt.getSubject()), request.athleteId(), request.assessmentDate(),
 						request.weightKg(), request.heightCm(), request.bodyFatPercentage(),
-						request.muscleMassKg(), request.waistCm(), request.hipCm()));
+						request.muscleMassKg(), request.waistCm(), request.hipCm(),
+						request.bmrEquation(), request.activityFactor()));
 		URI location = ServletUriComponentsBuilder.fromCurrentRequest()
 				.path("/{id}")
 				.buildAndExpand(assessment.id().value())

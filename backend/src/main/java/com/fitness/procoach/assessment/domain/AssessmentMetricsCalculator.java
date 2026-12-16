@@ -33,6 +33,25 @@ public final class AssessmentMetricsCalculator {
 	 */
 	public static AssessmentMetrics calculate(BodyMeasurements measurements, LocalDate assessmentDate,
 			boolean male, LocalDate birthDate, BigDecimal previousWeightKg) {
+		return calculate(measurements, assessmentDate, male, birthDate, previousWeightKg,
+				BmrEquation.MIFFLIN_ST_JEOR, DEFAULT_ACTIVITY_FACTOR);
+	}
+
+	/**
+	 * Calcula IMC, TMB (conforme {@code bmrEquation}), GET ({@code TMB × activityFactor})
+	 * e evolução de peso (T-116 / #258).
+	 *
+	 * @param measurements      medidas da avaliação (peso e altura obrigatórios)
+	 * @param assessmentDate    data da avaliação, usada para calcular a idade
+	 * @param male              sexo biológico do atleta
+	 * @param birthDate         data de nascimento do atleta
+	 * @param previousWeightKg  peso da avaliação anterior, ou {@code null} se não houver
+	 * @param bmrEquation       equação de TMB; se {@code null}, usa {@link BmrEquation#DEFAULT}
+	 * @param activityFactor    fator de atividade (NEAT); se {@code null}, usa {@link #DEFAULT_ACTIVITY_FACTOR}
+	 */
+	public static AssessmentMetrics calculate(BodyMeasurements measurements, LocalDate assessmentDate,
+			boolean male, LocalDate birthDate, BigDecimal previousWeightKg,
+			BmrEquation bmrEquation, BigDecimal activityFactor) {
 		BigDecimal weight = measurements.weightKg();
 		BigDecimal height = measurements.heightCm();
 
@@ -40,11 +59,14 @@ public final class AssessmentMetricsCalculator {
 		BigDecimal imc = weight.divide(heightM.multiply(heightM), 2, RoundingMode.HALF_UP);
 
 		int age = Math.max(0, Period.between(birthDate, assessmentDate).getYears());
-		BigDecimal tmb = weight.multiply(BigDecimal.TEN)
-				.add(height.multiply(new BigDecimal("6.25")))
-				.subtract(BigDecimal.valueOf(5L * age))
-				.add(BigDecimal.valueOf(male ? 5 : -161));
-		BigDecimal get = tmb.multiply(DEFAULT_ACTIVITY_FACTOR);
+		BmrEquation equation = bmrEquation != null ? bmrEquation : BmrEquation.DEFAULT;
+		BigDecimal factor = activityFactor != null ? activityFactor : DEFAULT_ACTIVITY_FACTOR;
+		if (factor.compareTo(BigDecimal.ONE) < 0) {
+			throw new IllegalArgumentException("activityFactor deve ser >= 1.0, recebido: " + factor);
+		}
+
+		BigDecimal tmb = calculateBmr(equation, measurements, male, age);
+		BigDecimal get = tmb.multiply(factor);
 
 		BigDecimal changeKg = null;
 		BigDecimal changePercent = null;
@@ -57,5 +79,36 @@ public final class AssessmentMetricsCalculator {
 		}
 		return new AssessmentMetrics(imc, tmb.setScale(0, RoundingMode.HALF_UP),
 				get.setScale(0, RoundingMode.HALF_UP), changeKg, changePercent);
+	}
+
+	private static BigDecimal calculateBmr(BmrEquation equation, BodyMeasurements measurements,
+			boolean male, int age) {
+		BigDecimal weight = measurements.weightKg();
+		BigDecimal height = measurements.heightCm();
+		return switch (equation) {
+			case MIFFLIN_ST_JEOR -> weight.multiply(BigDecimal.TEN)
+					.add(height.multiply(new BigDecimal("6.25")))
+					.subtract(BigDecimal.valueOf(5L * age))
+					.add(BigDecimal.valueOf(male ? 5 : -161));
+			case HARRIS_BENEDICT -> male
+					? new BigDecimal("88.362")
+							.add(new BigDecimal("13.397").multiply(weight))
+							.add(new BigDecimal("4.799").multiply(height))
+							.subtract(new BigDecimal("5.677").multiply(BigDecimal.valueOf(age)))
+					: new BigDecimal("447.593")
+							.add(new BigDecimal("9.247").multiply(weight))
+							.add(new BigDecimal("3.098").multiply(height))
+							.subtract(new BigDecimal("4.330").multiply(BigDecimal.valueOf(age)));
+			case KATCH_MCARDLE -> {
+				BigDecimal bodyFat = measurements.bodyFatPercentage();
+				if (bodyFat == null) {
+					throw new IllegalArgumentException(
+							"Katch-McArdle requer bodyFatPercentage informado na avaliação");
+				}
+				BigDecimal leanBodyMass = weight.multiply(
+						BigDecimal.ONE.subtract(bodyFat.divide(HUNDRED, 6, RoundingMode.HALF_UP)));
+				yield new BigDecimal("370").add(new BigDecimal("21.6").multiply(leanBodyMass));
+			}
+		};
 	}
 }

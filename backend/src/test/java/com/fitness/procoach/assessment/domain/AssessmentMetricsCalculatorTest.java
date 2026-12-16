@@ -1,6 +1,7 @@
 package com.fitness.procoach.assessment.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -160,5 +161,66 @@ class AssessmentMetricsCalculatorTest {
 
 		assertThat(metrics.weightChangeKg()).isNull();
 		assertThat(metrics.weightChangePercent()).isNull();
+	}
+
+	// ===== Testes T-116 (#258): Harris-Benedict, Mifflin-St Jeor, Katch-McArdle e activityFactor =====
+
+	@Test
+	void formulaHarrisBenedictHomemEMulher() {
+		// Homem: 80kg, 180cm, 30 anos -> 88.362 + 13.397*80 + 4.799*180 - 5.677*30 = 1853.632 -> 1854
+		// GET com fator 1.55 -> 1853.632 * 1.55 = 2873.1296 -> 2873
+		AssessmentMetrics maleMetrics = AssessmentMetricsCalculator.calculate(measurements("80", "180"),
+				ASSESSMENT_DATE, true, LocalDate.of(1995, 6, 15), null,
+				BmrEquation.HARRIS_BENEDICT, new BigDecimal("1.55"));
+
+		assertThat(maleMetrics.tmbKcal()).isEqualByComparingTo("1854");
+		assertThat(maleMetrics.getKcal()).isEqualByComparingTo("2873");
+
+		// Mulher: 60kg, 165cm, 28 anos -> 447.593 + 9.247*60 + 3.098*165 - 4.330*28 = 1392.343 -> 1392
+		// GET com fator 1.375 -> 1392.343 * 1.375 = 1914.471625 -> 1914
+		AssessmentMetrics femaleMetrics = AssessmentMetricsCalculator.calculate(measurements("60", "165"),
+				ASSESSMENT_DATE, false, LocalDate.of(1997, 6, 15), null,
+				BmrEquation.HARRIS_BENEDICT, new BigDecimal("1.375"));
+
+		assertThat(femaleMetrics.tmbKcal()).isEqualByComparingTo("1392");
+		assertThat(femaleMetrics.getKcal()).isEqualByComparingTo("1914");
+	}
+
+	@Test
+	void formulaKatchMcArdleHomemEMulherIndependeDoSexo() {
+		// 80kg com 15% gordura -> LBM = 80 * 0.85 = 68kg -> TMB = 370 + 21.6 * 68 = 1838.8 -> 1839
+		// GET com fator 1.4 -> 1838.8 * 1.4 = 2574.32 -> 2574
+		BodyMeasurements withBf = new BodyMeasurements(new BigDecimal("80"), new BigDecimal("180"),
+				new BigDecimal("15"), null, null, null);
+
+		AssessmentMetrics maleMetrics = AssessmentMetricsCalculator.calculate(withBf,
+				ASSESSMENT_DATE, true, LocalDate.of(1995, 6, 15), null,
+				BmrEquation.KATCH_MCARDLE, new BigDecimal("1.4"));
+		AssessmentMetrics femaleMetrics = AssessmentMetricsCalculator.calculate(withBf,
+				ASSESSMENT_DATE, false, LocalDate.of(1995, 6, 15), null,
+				BmrEquation.KATCH_MCARDLE, new BigDecimal("1.4"));
+
+		assertThat(maleMetrics.tmbKcal()).isEqualByComparingTo("1839");
+		assertThat(maleMetrics.getKcal()).isEqualByComparingTo("2574");
+		assertThat(femaleMetrics.tmbKcal()).isEqualByComparingTo("1839");
+		assertThat(femaleMetrics.getKcal()).isEqualByComparingTo("2574");
+	}
+
+	@Test
+	void katchMcArdleSemBodyFatPercentageLancaErroClaro() {
+		assertThatThrownBy(() -> AssessmentMetricsCalculator.calculate(measurements("80", "180"),
+				ASSESSMENT_DATE, true, LocalDate.of(1995, 6, 15), null,
+				BmrEquation.KATCH_MCARDLE, new BigDecimal("1.2")))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("bodyFatPercentage");
+	}
+
+	@Test
+	void activityFactorMenorQueUmLancaErro() {
+		assertThatThrownBy(() -> AssessmentMetricsCalculator.calculate(measurements("80", "180"),
+				ASSESSMENT_DATE, true, LocalDate.of(1995, 6, 15), null,
+				BmrEquation.HARRIS_BENEDICT, new BigDecimal("0.9")))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("activityFactor");
 	}
 }
