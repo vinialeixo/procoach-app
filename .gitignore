@@ -5,3 +5,9 @@
 
 # Worktrees locais do OpenCode/git
 .worktrees/
+
+# Saida local do Graphify (grafo de conhecimento)
+graphify-out/
+
+# Trilha de estudos local
+docs/study/

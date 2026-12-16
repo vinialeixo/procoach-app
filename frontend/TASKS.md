@@ -215,3 +215,22 @@
 | Coaches (lista + detalhe) | 2 | 4 |
 | Admins, senhas e convite | 1 | 3 |
 | TOTAL | 4 | 9 |
+
+---
+
+# Adendo — Evolução de Nutrição, Treino e Motor Metabólico (2026-12-15)
+
+> Escopo derivado da auditoria do fluxo de dietas e treinos frente aos modelos de referência
+> (Plano Alimentar + Planejamento de Treinamento 8 semanas). Épico no GitHub: **#249**.
+> Responsável Frontend: **@jooaodias**.
+> Decisões de produto abertas no backlog: **#250**, **#251**, **#252**, **#253**.
+
+| Status | Task ID | Épico | User Story | Task | Tipo | Prioridade | Estimativa (d) | Depende de |
+|---|---|---|---|---|---|---|---|---|
+| [ ] | **T-114** | E3 | Nutrição | Exibir `targets` vs. `totals` corretamente na `DietMealsPage`, edição inline de `MealItem`, consumir warnings do backend e presets rápidos de metas no `DietEditorPage`. *(GitHub #256.)* | Bug | Must | 2 | T-112 |
+| [ ] | **T-115** | E5 | Treino | Permitir carga `0` (peso corporal), intensidade opcional/`RIR 0` no `SessionEditorView`/`AthleteTrainingPage` e validar `copySessions: false` no `PlanVersionModal`. *(GitHub #257.)* | Bug | Must | 1.5 | T-113 |
+| [ ] | **T-118** | E2/E3 | Metabolismo | Escolha de equação de TMB/NEAT na avaliação e painel de cálculos metabólicos (TMB, GCDT decomposto, gasto semanal/diário via METs) integrado ao editor e resumo de dieta. *(GitHub #260.)* | Dev | Should | 2.5 | T-116, T-117 |
+| [ ] | **T-121** | E5 | Treino | Grade semana × dia na `PlanOverviewView`, editor de split muscular e microciclos, ação "Gerar treinos"/replicar semana, painel de volume por grupo e blocos de cardio/alongamento + faixa de reps/cadência. *(GitHub #263.)* | Dev | Should | 3.5 | T-119, T-120 |
+| [ ] | **T-123** | E3 | Nutrição | Seletor de unidade no `DietMealsPage`, formulário compacto para catálogo, botão "Duplicar refeição", exibição de kcal/grupo por item na visão do atleta e exportação PDF/impressão com macros. *(GitHub #265.)* | Dev | Should | 2.5 | T-114, T-122 |
+| [ ] | **T-124** | E3/E5 | UX | Unificar jornada do atleta na ficha (`Avaliação → Metabolismo → Treino → Dieta`) com `ProtocolLineageBar` clínica padronizada (peso, IMC, TMB, GCDT, gasto semanal). *(GitHub #266.)* | Dev | Should | 2 | T-118, T-121 |
+

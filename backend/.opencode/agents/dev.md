@@ -14,6 +14,8 @@ Regras:
 - Siga o AGENTS.md (regras inegociáveis, camadas, boundaries do Spring Modulith).
 - Leia só: a linha da task em TASKS.md, as US indicadas em `docs/US_MAP.md` (seções correspondentes
   de USER_STORIES.md) e a seção do UML do agregado tocado.
+- Para explorar código do backend, consulte primeiro o grafo na raiz do repo (`graphify explain`, `graphify callers`, `graphify path`, `graphify tests`) antes de sair fazendo greps amplos.
+- Ao concluir alterações no backend, rode `graphify update .` na raiz do repo para manter `graphify-out/` atualizado.
 - `coachId` vem sempre do JWT, nunca do cliente.
 - Escreva apenas os testes unitários mínimos que você precisa para validar seu próprio código.
   Um agente de QA separado escreverá os testes de aceite depois; não tente cobrir tudo.

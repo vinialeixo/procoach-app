@@ -305,3 +305,24 @@
 | Frontend do painel | 4 (em `frontend/TASKS.md`) | 9 | 0 |
 | QA, mocks e E2E | 1 (em `TASKS.md` da raiz) | 0 | 2 |
 | TOTAL | 10 | 20 | 2 |
+
+---
+
+# Adendo — Evolução de Nutrição, Treino e Motor Metabólico (2026-12-15)
+
+> Escopo derivado da auditoria do fluxo de dietas e treinos frente aos modelos de referência
+> (Plano Alimentar + Planejamento de Treinamento 8 semanas). Épico no GitHub: **#249**.
+> Responsável Backend: **@vinialeixo**.
+> Decisões de produto abertas no backlog: **#250** (equação padrão de TMB), **#251** (fórmula GCDT/GET),
+> **#252** (peso cru `RAW` vs. cozido `COOKED`), **#253** (geração de semanas materializadas vs. em leitura).
+
+| Status | Task ID | Épico | User Story | Task | Tipo | Prioridade | Estimativa (d) | Depende de |
+|---|---|---|---|---|---|---|---|---|
+| [ ] | **T-112** | E3 | Nutrição | Separar `targetMacros` de totais calculados na `Diet`, adicionar endpoint de edição de `MealItem` em rascunho e unificar warnings como fonte única no backend. *(GitHub #254.)* | Bug | Must | 2 | — |
+| [ ] | **T-113** | E5 | Treino | Suportar `copySessions` em `CreateTrainingPlanVersionRequest`/use case e flexibilizar `ExercisePrescription` (`load >= 0` para peso corporal, `intensityValue` opcional e `RIR = 0`). *(GitHub #255.)* | Bug | Must | 1.5 | — |
+| [ ] | **T-116** | E2/E3 | Metabolismo | Suportar múltiplas equações de TMB (`MIFFLIN_ST_JEOR`, `HARRIS_BENEDICT`, `KATCH_MCARDLE`) e `activityFactor` (NEAT) na avaliação física. *(GitHub #258.)* | Dev | Should | 2 | #250, #251 |
+| [ ] | **T-117** | E3/E5 | Metabolismo | Cálculo de gasto energético por METs (`ActivityEnergyExpenditure`) em `training/domain` e fachada pública `TrainingEnergyQuery` integrada ao GET/balanço de `nutrition`. *(GitHub #259.)* | Dev | Should | 2.5 | #251, T-116 |
+| [ ] | **T-119** | E5 | Treino | Microciclos (`BASE`/`SHOCK`/`DELOAD`/`REGENERATIVE`), esquema semanal por `Periodization`, `WeeklySplit` (incluindo `GLUTEO_MAXIMO`/`GLUTEO_MEDIO`), sessões-template e geração automática de semanas. *(GitHub #261.)* | Dev | Should | 3 | #253, T-113 |
+| [ ] | **T-120** | E5 | Treino | Evoluir `ExercisePrescription` com faixa de repetições (`repsMin`/`repsMax`), cadência (`tempo`), técnicas avançadas, blocos de cardio/alongamento (integrados aos METs) e volume semanal por grupo muscular. *(GitHub #262.)* | Dev | Should | 2.5 | T-117, T-119 |
+| [ ] | **T-122** | E3 | Nutrição | `MealItem` com `quantityUnit`/`quantityValue` (conversão via catálogo), snapshot de `foodGroup`, endpoint de duplicar refeição e suporte a `FoodState.COOKED` (conforme #252). *(GitHub #264.)* | Dev | Should | 2 | #252, T-112 |
+
