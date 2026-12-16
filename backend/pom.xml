@@ -33,6 +33,10 @@
 		     quebraria o build com "must not be empty". Boot 4 -> Spring Framework 7
 		     exige Spring Modulith 2.x (a série 1.x é só para Boot 3). -->
 		<spring-modulith.version>2.2.0</spring-modulith.version>
+		<!-- Perfil padrão do ./mvnw test: H2 em memória (sem Docker).
+		     Para Testcontainers (CI): -Dtest.profile=postgres
+		     Para Postgres nativo local: -Dtest.profile=local-pg -->
+		<test.profile>h2</test.profile>
 	</properties>
 	<dependencies>
 		<!-- H2 é exclusivamente ferramenta de teste de integração (perfil h2).
@@ -169,6 +173,16 @@
 	</dependencyManagement>
 	<build>
 		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<argLine>-Xmx768m</argLine>
+					<systemPropertyVariables>
+						<spring.profiles.active>${test.profile}</spring.profiles.active>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>

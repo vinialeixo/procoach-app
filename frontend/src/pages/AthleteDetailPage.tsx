@@ -11,6 +11,7 @@ import { SelectField } from "@/components/ui/SelectField";
 import { TextareaField } from "@/components/ui/TextareaField";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { StateMessage } from "@/components/ui/StateMessage";
 import { GOAL_LABEL, SEX_LABEL, useAthlete, useChangeAthleteStatus } from "@/lib/athletes";
 import { currentPlanVersion, usePeriodizations, useTrainingPlans } from "@/lib/training";
 import { AthleteAssessmentsPanel } from "./AthleteAssessmentsPanel";
@@ -71,9 +72,12 @@ export function AthleteDetailPage() {
   const justCreated = navState.created ?? false;
   const assessmentCreated = navState.assessmentCreated ?? false;
   const dietVersionCreated = navState.dietVersionCreated ?? null;
-  const { data: athlete, isLoading, isError } = useAthlete(id);
-  const { data: periodizations } = usePeriodizations(id);
-  const { data: trainingPlans } = useTrainingPlans(id);
+  const athleteQuery = useAthlete(id);
+  const { data: athlete, isLoading, isError } = athleteQuery;
+  const periodizationsQuery = usePeriodizations(id);
+  const trainingPlansQuery = useTrainingPlans(id);
+  const periodizations = periodizationsQuery.data;
+  const trainingPlans = trainingPlansQuery.data;
   const activePlan = currentPlanVersion(trainingPlans ?? []);
   const activePeriodization = activePlan
     ? (periodizations ?? []).find((p) => p.id === activePlan.periodizationId)
@@ -123,9 +127,13 @@ export function AthleteDetailPage() {
   if (isError) {
     return (
       <AppShell navItems={COACH_NAV}>
-        <p className="athlete-detail__error" role="alert">
-          Não foi possível carregar o atleta.
-        </p>
+        <StateMessage
+          kind="error"
+          description="Não foi possível carregar o atleta."
+          onRetry={() => {
+            void athleteQuery.refetch();
+          }}
+        />
       </AppShell>
     );
   }
@@ -133,7 +141,7 @@ export function AthleteDetailPage() {
   if (isLoading || !athlete) {
     return (
       <AppShell navItems={COACH_NAV}>
-        <p className="athlete-detail__loading">Carregando ficha…</p>
+        <StateMessage kind="info" description="Carregando ficha…" />
       </AppShell>
     );
   }
@@ -246,7 +254,18 @@ export function AthleteDetailPage() {
             <AthleteDietsPanel athleteId={athlete.id} />
           ) : activeTab === "treinos" ? (
             <div className="athlete-detail__training-summary">
-              {activePlan ? (
+              {periodizationsQuery.isLoading || trainingPlansQuery.isLoading ? (
+                <StateMessage kind="info" description="Carregando planos de treino…" />
+              ) : periodizationsQuery.isError || trainingPlansQuery.isError ? (
+                <StateMessage
+                  kind="error"
+                  description="Não foi possível carregar os planos de treino."
+                  onRetry={() => {
+                    void periodizationsQuery.refetch();
+                    void trainingPlansQuery.refetch();
+                  }}
+                />
+              ) : activePlan ? (
                 <>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                     <span className="diets__ver diets__ver--current">v{activePlan.version}</span>
@@ -266,7 +285,7 @@ export function AthleteDetailPage() {
                       to={`/coach/training?athlete=${athlete.id}&periodization=${activePlan.periodizationId}&plan=${activePlan.id}`}
                       variant="ghost"
                     >
-                      Abrir no workbench de treinos
+                      Abrir no editor de treinos
                     </ButtonLink>
                   </div>
                 </>

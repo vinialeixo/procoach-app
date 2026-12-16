@@ -12,8 +12,9 @@ import org.testcontainers.utility.DockerImageName;
  * integração. O @ServiceConnection injeta automaticamente o datasource e o
  * Flyway roda as migrações contra o container.
  */
-// Com o profile h2 (./mvnw test -Dspring.profiles.active=h2) os testes usam H2 em memória, sem Docker.
-@Profile("!h2")
+// Com o profile h2 (padrão local via ./mvnw test) os testes usam H2 em memória, sem Docker.
+// Com o profile local-pg (./mvnw test -Dspring.profiles.active=local-pg) usam o Postgres nativo local.
+@Profile("!h2 & !local-pg")
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 

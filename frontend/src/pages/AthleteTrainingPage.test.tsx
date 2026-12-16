@@ -219,4 +219,22 @@ describe("AthleteTrainingPage (Issue #210)", () => {
       expect(screen.getByText("RPE 7")).toBeInTheDocument();
     });
   });
+
+  it("renders a single StateMessage alert with retry on API error (#209)", async () => {
+    vi.mocked(apiClient.get).mockRejectedValueOnce({
+      response: { status: 500 },
+    });
+
+    renderPage();
+
+    await waitFor(() => {
+      const alerts = screen.getAllByRole("alert");
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]).toHaveTextContent(
+        "Não foi possível carregar o treino. Tente novamente mais tarde."
+      );
+    });
+
+    expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
+  });
 });

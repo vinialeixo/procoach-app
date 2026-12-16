@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fitness.procoach.ProcoachApplication;
-import com.fitness.procoach.athlete.infrastructure.PostgresTestcontainersConfiguration;
+import com.fitness.procoach.TestcontainersConfiguration;
 import com.fitness.procoach.security.application.AuthService;
 import com.jayway.jsonpath.JsonPath;
 import java.util.UUID;
@@ -25,7 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 /** GET /api/v1/assessments/compare (T-026): valores do núcleo, autorização e erros. */
 @SpringBootTest(classes = ProcoachApplication.class)
 @AutoConfigureMockMvc
-@Import(PostgresTestcontainersConfiguration.class)
+@Import(TestcontainersConfiguration.class)
 class AssessmentComparisonControllerTest {
 
 	@Autowired

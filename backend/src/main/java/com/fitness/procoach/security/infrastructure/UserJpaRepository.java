@@ -13,6 +13,8 @@ public interface UserJpaRepository extends JpaRepository<UserJpaEntity, UUID> {
 
 	Optional<UserJpaEntity> findByUsername(String username);
 
+	boolean existsByUsernameIgnoreCase(String username);
+
 	Optional<UserJpaEntity> findByEmail(String email);
 
 	boolean existsByEmailIgnoreCase(String email);

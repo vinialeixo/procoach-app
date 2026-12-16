@@ -23,10 +23,14 @@ const DAY_LABELS: Record<number, string> = {
   7: "Domingo",
 };
 
-function RequestError({ status }: { status?: number }) {
-  if (status === 401) return <p role="alert">Sua sessão expirou. Entre novamente para consultar seu treino.</p>;
-  if (status === 403) return <p role="alert">Você não tem permissão para consultar este conteúdo.</p>;
-  return <p role="alert">Não foi possível carregar o treino. Tente novamente mais tarde.</p>;
+function getTrainingErrorMessage(status?: number): string {
+  if (status === 401) {
+    return "Sua sessão expirou. Entre novamente para consultar seu treino.";
+  }
+  if (status === 403) {
+    return "Você não tem permissão para consultar este conteúdo.";
+  }
+  return "Não foi possível carregar o treino. Tente novamente mais tarde.";
 }
 
 function sessionOrder(a: TrainingSession, b: TrainingSession) {
@@ -67,19 +71,18 @@ export function AthleteTrainingPage() {
         ) : plansQuery.isPending || (plan && sessionsQuery.isPending) ? (
           <StateMessage kind="info" description="Carregando seu treino…" />
         ) : error ? (
-          <>
-            <RequestError status={status} />
-            {status !== 401 && status !== 403 && (
-              <StateMessage
-                kind="error"
-                description="Tente atualizar novamente."
-                onRetry={() => {
-                  void plansQuery.refetch();
-                  if (plan) void sessionsQuery.refetch();
-                }}
-              />
-            )}
-          </>
+          <StateMessage
+            kind="error"
+            description={getTrainingErrorMessage(status)}
+            onRetry={
+              status !== 401 && status !== 403
+                ? () => {
+                    void plansQuery.refetch();
+                    if (plan) void sessionsQuery.refetch();
+                  }
+                : undefined
+            }
+          />
         ) : <>
               {!plan || !sessionsQuery.data?.length ? <p>Ainda não há um treino ativo disponível.</p>
                 : <>

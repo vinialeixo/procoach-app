@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "@/lib/api-client";
@@ -111,6 +112,27 @@ describe("AthleteDietPage (T-095)", () => {
       expect(screen.getByRole("alert")).toHaveTextContent(
         "Você não tem permissão para consultar este conteúdo."
       );
+    });
+  });
+
+  it("renders StateMessage with retry on generic error (#209)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(apiClient.get)
+      .mockRejectedValueOnce({ response: { status: 500 } })
+      .mockResolvedValueOnce({ data: makeDietResponse() });
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Não foi possível carregar a dieta. Tente novamente mais tarde."
+      );
+    });
+
+    await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Hipertrofia")).toBeInTheDocument();
     });
   });
 

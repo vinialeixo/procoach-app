@@ -8,6 +8,7 @@ export function AthleteShell({ children }: { children: ReactNode }) {
   return (
     <AppShell
       navItems={ATHLETE_NAV}
+      homeHref="/athlete"
       headerActions={<AthleteNotifications athleteId={getAthleteId()} />}
     >
       {children}

@@ -40,6 +40,12 @@ public class JpaUserRepository implements UserRepository {
 
 	@Override
 	@Transactional(readOnly = true)
+	public boolean existsByUsernameIgnoreCase(String username) {
+		return jpaRepository.existsByUsernameIgnoreCase(username);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Optional<User> findByEmail(String email) {
 		return jpaRepository.findByEmail(email).map(UserMapper::toDomain);
 	}

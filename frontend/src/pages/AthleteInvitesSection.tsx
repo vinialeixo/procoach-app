@@ -2,6 +2,7 @@ import { useState } from "react";
 import { type Athlete } from "@/lib/athletes";
 import { AthleteAccessBadge } from "@/components/ui/StatusBadge";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { StateMessage } from "@/components/ui/StateMessage";
 import {
   formatInviteExpiration,
@@ -23,6 +24,7 @@ export function AthleteInvitesSection({ athlete, onOpenInviteModal }: Props) {
   const revokeMutation = useRevokeAthleteInvite(athlete.id);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [revokeError, setRevokeError] = useState<string | null>(null);
+  const [revokingInvite, setRevokingInvite] = useState<AthleteInvite | null>(null);
   const [showReissueConfirm, setShowReissueConfirm] = useState(false);
 
   // A listagem do backend (T-077) já inclui os convites pendentes com status
@@ -47,13 +49,23 @@ export function AthleteInvitesSection({ athlete, onOpenInviteModal }: Props) {
     }
   }
 
-  async function handleRevoke(inviteId: string) {
-    if (!window.confirm("Deseja realmente revogar este convite?")) {
-      return;
-    }
+  function handleRequestRevoke(invite: AthleteInvite) {
+    setRevokeError(null);
+    setRevokingInvite(invite);
+  }
+
+  function handleCancelRevoke() {
+    if (revokeMutation.isPending) return;
+    setRevokingInvite(null);
+    setRevokeError(null);
+  }
+
+  async function handleConfirmRevoke() {
+    if (!revokingInvite) return;
     setRevokeError(null);
     try {
-      await revokeMutation.mutateAsync(inviteId);
+      await revokeMutation.mutateAsync(revokingInvite.id);
+      setRevokingInvite(null);
     } catch {
       setRevokeError("Não foi possível revogar o convite. Tente novamente.");
     }
@@ -142,8 +154,8 @@ export function AthleteInvitesSection({ athlete, onOpenInviteModal }: Props) {
                     <Button
                       type="button"
                       variant="ghost"
-                      onClick={() => handleRevoke(inv.id)}
-                      loading={revokeMutation.isPending}
+                      onClick={() => handleRequestRevoke(inv)}
+                      loading={revokeMutation.isPending && revokingInvite?.id === inv.id}
                     >
                       Revogar convite
                     </Button>
@@ -151,7 +163,7 @@ export function AthleteInvitesSection({ athlete, onOpenInviteModal }: Props) {
                 </div>
               );
             })}
-            {revokeError && (
+            {revokeError && !revokingInvite && (
               <p className="athlete-invites__error" role="alert">
                 {revokeError}
               </p>
@@ -193,6 +205,39 @@ export function AthleteInvitesSection({ athlete, onOpenInviteModal }: Props) {
           </div>
         )}
       </div>
+      <Modal
+        open={Boolean(revokingInvite)}
+        title="Revogar convite"
+        onClose={handleCancelRevoke}
+      >
+        <p>
+          Deseja realmente revogar o convite pendente para{" "}
+          <strong>{revokingInvite?.email}</strong>? O link atual deixará de funcionar
+          imediatamente.
+        </p>
+        {revokeError && (
+          <p className="athlete-invites__error" role="alert">
+            {revokeError}
+          </p>
+        )}
+        <div className="pc-modal__actions">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={handleCancelRevoke}
+            disabled={revokeMutation.isPending}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            onClick={handleConfirmRevoke}
+            loading={revokeMutation.isPending}
+          >
+            Revogar convite
+          </Button>
+        </div>
+      </Modal>
     </section>
   );
 }

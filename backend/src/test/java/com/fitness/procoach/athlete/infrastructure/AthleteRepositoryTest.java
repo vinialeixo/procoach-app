@@ -11,6 +11,7 @@ import com.fitness.procoach.athlete.domain.Height;
 import com.fitness.procoach.athlete.domain.Name;
 import com.fitness.procoach.athlete.domain.Sex;
 import com.fitness.procoach.ProcoachApplication;
+import com.fitness.procoach.TestcontainersConfiguration;
 import com.fitness.procoach.athlete.domain.Weight;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -22,7 +23,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
 @SpringBootTest(classes = ProcoachApplication.class)
-@Import(PostgresTestcontainersConfiguration.class)
+@Import(TestcontainersConfiguration.class)
 class AthleteRepositoryTest {
 
 	@Autowired

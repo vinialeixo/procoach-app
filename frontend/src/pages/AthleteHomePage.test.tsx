@@ -88,7 +88,10 @@ describe("AthleteHomePage", () => {
       isPending: false,
     } as never);
     vi.mocked(useAthleteNotifications).mockReturnValue({
-      data: [{ id: "n-1", readAt: null }],
+      data: [
+        { id: "n-1", read: false, readAt: null },
+        { id: "n-2", read: true, readAt: null },
+      ],
     } as never);
   });
 
@@ -104,5 +107,8 @@ describe("AthleteHomePage", () => {
     expect(screen.getByText("Almoço")).toBeInTheDocument();
     expect(screen.getByText(/2400 kcal · P 180g · C 260g · G 70g/)).toBeInTheDocument();
     expect(screen.getByText("1")).toBeInTheDocument();
+    expect(
+      screen.getByText("Consulte a dieta aprovada pelo seu coach, refeições e lista de compras.")
+    ).toBeInTheDocument();
   });
 });

@@ -13,6 +13,9 @@ public interface UserRepository {
 
 	Optional<User> findByUsername(String username);
 
+	/** Existe credencial com este username (case-insensitive)? */
+	boolean existsByUsernameIgnoreCase(String username);
+
 	Optional<User> findByEmail(String email);
 
 	/**
