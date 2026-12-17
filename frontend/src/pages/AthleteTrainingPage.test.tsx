@@ -237,4 +237,35 @@ describe("AthleteTrainingPage (Issue #210)", () => {
 
     expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
   });
+
+  it("exibe 'Peso corporal' quando load == 0 e 'Intensidade: RIR 0' quando RIR == 0 (T-115 / #257)", async () => {
+    const bodyweightSessions: TrainingSession[] = [
+      {
+        ...ACTIVE_SESSIONS[0],
+        exercises: [
+          {
+            ...ACTIVE_SESSIONS[0].exercises[0],
+            exerciseName: "Barra fixa",
+            load: 0,
+            intensityType: "RIR",
+            intensityValue: 0,
+          },
+        ],
+      },
+    ];
+
+    vi.mocked(apiClient.get).mockImplementation(async (url: string) => {
+      if (url.includes("/plans")) return { data: [ACTIVE_PLAN] };
+      return { data: bodyweightSessions };
+    });
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText("Barra fixa")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Peso corporal")).toBeInTheDocument();
+    expect(screen.getByText("Intensidade: RIR 0")).toBeInTheDocument();
+  });
 });

@@ -59,6 +59,11 @@ interface SessionEditorViewProps {
   saveExerciseError?: unknown;
 }
 
+function parseOptionalIntensityValue(raw: unknown): number | null {
+  const trimmed = String(raw ?? "").trim();
+  return trimmed === "" ? null : Number(trimmed);
+}
+
 export function SessionEditorView({
   selectedSession,
   exercises,
@@ -218,7 +223,7 @@ export function SessionEditorView({
       repetitions: Number(form.get("repetitions")),
       load: Number(form.get("load")),
       intensityType: String(form.get("intensityType")) as IntensityType,
-      intensityValue: form.get("intensityValue") ? Number(form.get("intensityValue")) : null,
+      intensityValue: parseOptionalIntensityValue(form.get("intensityValue")),
       restSeconds: Number(form.get("restSeconds")),
     };
     await onAddExercise(payload);
@@ -237,7 +242,7 @@ export function SessionEditorView({
       repetitions: Number(form.get("repetitions")),
       load: Number(form.get("load")),
       intensityType: String(form.get("intensityType")) as IntensityType,
-      intensityValue: Number(form.get("intensityValue")),
+      intensityValue: parseOptionalIntensityValue(form.get("intensityValue")),
       restSeconds: Number(form.get("restSeconds")),
       notes: String(form.get("notes") ?? "").trim() || null,
     };
@@ -318,8 +323,11 @@ export function SessionEditorView({
                   )}
                 </div>
                 <span>
-                  {exercise.sets} séries × {exercise.repetitions} reps · {exercise.load} kg ·{" "}
-                  {exercise.intensityType}
+                  {exercise.sets} séries × {exercise.repetitions} reps ·{" "}
+                  {exercise.load == null || exercise.load === 0
+                    ? "Peso corporal"
+                    : `${exercise.load} kg`}{" "}
+                  · {exercise.intensityType}
                   {exercise.intensityValue !== null ? ` ${exercise.intensityValue}` : ""} · descanso{" "}
                   {exercise.restSeconds}s
                 </span>
@@ -632,7 +640,7 @@ export function SessionEditorView({
               <div className="training-page__form-grid training-page__form-grid--prescription">
                 <Field name="sets" label="Séries" type="number" min="1" step="1" required />
                 <Field name="repetitions" label="Repetições" type="number" min="1" step="1" required />
-                <Field name="load" label="Carga (kg)" type="number" min="0.1" step="0.1" required />
+                <Field name="load" label="Carga (kg)" hint="0 = peso corporal" type="number" min="0" step="0.1" required />
                 <SelectField
                   name="intensityType"
                   label="Intensidade"
@@ -640,7 +648,7 @@ export function SessionEditorView({
                   placeholder="Selecione"
                   required
                 />
-                <Field name="intensityValue" label="Valor da intensidade" type="number" min="0.1" step="0.1" />
+                <Field name="intensityValue" label="Valor da intensidade" type="number" min="0" step="0.1" />
                 <Field name="restSeconds" label="Descanso (segundos)" type="number" min="1" step="1" required />
               </div>
               {Boolean(addExerciseError) && (
@@ -757,10 +765,11 @@ export function SessionEditorView({
               <Field
                 name="load"
                 label="Carga (kg)"
+                hint="0 = peso corporal"
                 type="number"
-                min="0.1"
+                min="0"
                 step="0.1"
-                defaultValue={editingPrescription.load}
+                defaultValue={editingPrescription.load ?? 0}
                 required
               />
               <SelectField
@@ -774,10 +783,9 @@ export function SessionEditorView({
                 name="intensityValue"
                 label="Valor da intensidade"
                 type="number"
-                min="0.1"
+                min="0"
                 step="0.1"
                 defaultValue={editingPrescription.intensityValue ?? ""}
-                required
               />
               <Field
                 name="restSeconds"
