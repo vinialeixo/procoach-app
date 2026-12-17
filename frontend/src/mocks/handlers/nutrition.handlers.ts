@@ -115,7 +115,25 @@ function buildEnergyBalanceResponse(diet: ApiDiet) {
     );
   }
 
-  const getKcal = latestAssessment.metrics.getKcal;
+  const tmbKcal = latestAssessment.metrics.tmbKcal;
+  const activityFactor = latestAssessment.activityFactor ?? 1.2;
+  const neatKcal = Math.max(0, Math.round(tmbKcal * (activityFactor - 1)));
+  const tefKcal = 0;
+
+  // Estima gasto líquido diário de treino via METs (força = 5.0 -> líquido 4.0 * peso * 1h * dias / 7)
+  const latestPlan = mockDb.plans
+    .filter((p) => p.athleteId === diet.athleteId && !p.deleted)
+    .sort((a, b) => b.version - a.version)[0];
+  const sessions = latestPlan
+    ? mockDb.sessions.filter((s) => s.planId === latestPlan.id && !s.deleted)
+    : [];
+  const distinctDays = Math.min(7, new Set(sessions.map((s) => s.dayOfWeek)).size);
+  const trainingKcal =
+    distinctDays > 0
+      ? Math.round((4.0 * latestAssessment.weightKg * distinctDays) / 7)
+      : 0;
+
+  const getKcal = tmbKcal + neatKcal + tefKcal + trainingKcal;
   const balanceKcal = Math.round(diet.calories - getKcal);
   const balancePercent = Number(((balanceKcal / getKcal) * 100).toFixed(1));
 
@@ -129,7 +147,10 @@ function buildEnergyBalanceResponse(diet: ApiDiet) {
   return HttpResponse.json({
     dietId: diet.id,
     calories: diet.calories,
-    tmbKcal: latestAssessment.metrics.tmbKcal,
+    tmbKcal,
+    neatKcal,
+    tefKcal,
+    trainingKcal,
     getKcal,
     balanceKcal,
     balancePercent,

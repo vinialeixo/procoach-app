@@ -334,6 +334,9 @@ export type EnergyBalance = {
   dietId: string;
   calories: number;
   tmbKcal: number;
+  neatKcal?: number;
+  tefKcal?: number;
+  trainingKcal?: number;
   getKcal: number;
   balanceKcal: number; // calorias da dieta - GET; negativo = déficit
   balancePercent: number;

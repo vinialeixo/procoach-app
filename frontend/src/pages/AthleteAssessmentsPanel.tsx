@@ -11,8 +11,10 @@ import {
 import { DataTable, Column } from "@/components/ui/DataTable";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
 import { StateMessage } from "@/components/ui/StateMessage";
 import { Assessment, useAssessments } from "@/lib/assessments";
+import { useEnergyBalance } from "@/lib/diets";
 import "./AthleteAssessments.css";
 
 // T-027 — Painel "Avaliações" da ficha do atleta (US-007/008/009/010).
@@ -88,6 +90,7 @@ export function AthleteAssessmentsPanel({
     isError,
     refetch,
   } = useAssessments(athleteId);
+  const energyBalanceQuery = useEnergyBalance(athleteId);
   const [chartMetricKey, setChartMetricKey] = useState(CHART_METRICS[0].key);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -96,6 +99,7 @@ export function AthleteAssessmentsPanel({
   const sorted = [...(assessments ?? [])].sort((a, b) =>
     a.assessmentDate.localeCompare(b.assessmentDate)
   );
+  const latest = sorted[sorted.length - 1];
 
   const chartMetric =
     CHART_METRICS.find((m) => m.key === chartMetricKey) ?? CHART_METRICS[0];
@@ -269,6 +273,21 @@ export function AthleteAssessmentsPanel({
         <StateMessage kind="info" description="Carregando avaliações..." />
       ) : (
         <>
+          {latest && (
+            <MetabolicPanel
+              weightKg={latest.measurements.weightKg}
+              heightCm={latest.measurements.heightCm}
+              imc={latest.metrics.imc}
+              tmbKcal={energyBalanceQuery.data?.tmbKcal ?? latest.metrics.tmbKcal}
+              bmrEquation={latest.bmrEquation}
+              activityFactor={latest.activityFactor}
+              neatKcal={energyBalanceQuery.data?.neatKcal}
+              tefKcal={energyBalanceQuery.data?.tefKcal}
+              trainingKcal={energyBalanceQuery.data?.trainingKcal}
+              getKcal={energyBalanceQuery.data?.getKcal ?? latest.metrics.getKcal}
+              assessmentDate={latest.assessmentDate}
+            />
+          )}
           <div className="assessments__chart-card">
             <div className="assessments__chart-head">
               <h3 className="assessments__section-title">Evolução</h3>

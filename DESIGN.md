@@ -199,3 +199,7 @@ Tight two-step architectural radius scale: `4px` (`--radius-sm`) for buttons, in
 ### Don't:
 - **Don't** use `border-left` or `border-right` thicker than `1px` on cards, list items, or callouts.
 - **Don't** introduce external UI kits (MUI, Chakra) or generic consumer-fitness aesthetics.
+
+## Decisions log
+
+- **2026-12-16 — `MetabolicPanel` (T-118 / #260):** Painel de cálculos metabólicos reutilizado na aba *Avaliações* da ficha e nas telas de *Dieta* (*Editor*, *Refeições*, *Detalhe*). Linha compacta sempre visível (`Peso`, `Altura`, `IMC`, `TMB`, `Treino (METs)`, `GET integrado`) com decomposição expansível (`TMB + NEAT + TEF + Treino = GET`) e tag `Track Rust` para equação/fator ativos; na `AssessmentCreatePage`, presets de fator de atividade (`1.2`, `1.375`, `1.55`, `1.725`) sincronizados com campo numérico editável (`>= 1.0`).

@@ -5,9 +5,9 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
 import { useAssessments } from "@/lib/assessments";
 import {
-  CLASSIFICATION_LABEL,
   DietStatus,
   DietVersion,
   DIET_STATUS_FLOW,
@@ -57,11 +57,6 @@ function formatShortDate(iso: string): string {
 
 function formatNumber(value: number, suffix = ""): string {
   return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}${suffix}`;
-}
-
-function formatSignedKcal(value: number): string {
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${formatNumber(value, " kcal")}`;
 }
 
 function isHttpStatus(error: unknown, status: number): boolean {
@@ -448,45 +443,19 @@ export function AthleteDietsPanel({ athleteId }: { athleteId: string }) {
                   )}
                 </div>
               )}
-              {energyBalance.data && (
-                <div className="diets__energy" aria-label="Balanço energético">
-                  <div className="diets__energy-row">
-                    <span className="diets__energy-badge">
-                      {CLASSIFICATION_LABEL[energyBalance.data.classification]}
-                    </span>
-                    <span>
-                      GET:{" "}
-                      <strong className="diets__mono">
-                        {formatNumber(energyBalance.data.getKcal, " kcal")}
-                      </strong>
-                    </span>
-                    <span>
-                      Delta:{" "}
-                      <strong className="diets__mono">
-                        {formatSignedKcal(energyBalance.data.balanceKcal)}
-                      </strong>
-                    </span>
-                    <span className="diets__meta">
-                      Avaliação de {formatShortDate(energyBalance.data.basedOnAssessmentDate)}
-                    </span>
-                  </div>
-                </div>
-              )}
-              {energyBalanceMissingAssessment && (
-                <div className="diets__energy diets__energy--empty" role="status">
-                  <div className="diets__energy-row">
-                    <span>
-                      Balanço energético indisponível: registre uma avaliação física para
-                      calcular o GET e comparar com a dieta.
-                    </span>
-                    <ButtonLink
-                      to={`/coach/athletes/${athleteId}/assessments/new`}
-                      variant="ghost"
-                    >
-                      Registrar avaliação
-                    </ButtonLink>
-                  </div>
-                </div>
+              {(energyBalance.data || energyBalanceMissingAssessment) && (
+                <MetabolicPanel
+                  weightKg={energyBalance.data?.weightKg}
+                  tmbKcal={energyBalance.data?.tmbKcal}
+                  neatKcal={energyBalance.data?.neatKcal}
+                  tefKcal={energyBalance.data?.tefKcal}
+                  trainingKcal={energyBalance.data?.trainingKcal}
+                  getKcal={energyBalance.data?.getKcal}
+                  assessmentDate={energyBalance.data?.basedOnAssessmentDate}
+                  classification={energyBalance.data?.classification}
+                  balanceKcal={energyBalance.data?.balanceKcal}
+                  missingAssessmentHref={`/coach/athletes/${athleteId}/assessments/new`}
+                />
               )}
               {nextTransition && (
                 <p className="diets__meta">
