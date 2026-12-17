@@ -49,7 +49,9 @@ public class TrainingEnergyQuery {
 		if (sessions.isEmpty()) {
 			return TrainingEnergySummary.ZERO;
 		}
-		int distinctDays = (int) sessions.stream()
+		List<Training> scheduledSessions = sessions.stream().filter(s -> !s.isTemplate()).toList();
+		List<Training> effectiveSessions = scheduledSessions.isEmpty() ? sessions : scheduledSessions;
+		int distinctDays = (int) effectiveSessions.stream()
 				.map(Training::getDayOfWeek)
 				.distinct()
 				.count();

@@ -52,6 +52,11 @@ public class CreateTrainingUseCase {
 
 	public Training execute(UUID periodizationId, UUID planId, UUID athleteId, UUID userId, String name,
 			String description, int weekNumber, int dayOfWeek) {
+		return execute(periodizationId, planId, athleteId, userId, name, description, weekNumber, dayOfWeek, false);
+	}
+
+	public Training execute(UUID periodizationId, UUID planId, UUID athleteId, UUID userId, String name,
+			String description, int weekNumber, int dayOfWeek, boolean template) {
 		// T-058: o coachId nunca vem do request — é resolvido server-side a partir
 		// do usuário autenticado, e o atleta-alvo precisa pertencer a esse coach.
 		UUID coachId = coachService.requireCoachIdByUserId(userId).value();
@@ -76,9 +81,11 @@ public class CreateTrainingUseCase {
 			throw new IllegalStateException("Plan version is finished; create a new version to add sessions");
 		}
 
-		Training training = Training.create(periodization.getId(), plan.getId(), athleteId, coachId, name, description,
-				weekNumber,
-				dayOfWeek);
+		Training training = template
+				? Training.createTemplate(periodization.getId(), plan.getId(), athleteId, coachId, name, description,
+						dayOfWeek)
+				: Training.create(periodization.getId(), plan.getId(), athleteId, coachId, name, description,
+						weekNumber, dayOfWeek);
 		Training saved = this.trainingRepository.save(training);
 
 		this.eventPublisher.publishEvent(
@@ -86,7 +93,7 @@ public class CreateTrainingUseCase {
 						saved.getCoachId(), saved.getName()));
 
 		this.auditService.record("Training", saved.getId(), saved.getAthleteId(), "TRAINING_CREATED", userId,
-				AuditData.of("name", saved.getName()));
+				AuditData.of("name", saved.getName(), "template", saved.isTemplate()));
 		return saved;
 	}
 

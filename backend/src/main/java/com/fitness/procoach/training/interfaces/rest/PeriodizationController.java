@@ -9,6 +9,7 @@ import com.fitness.procoach.coach.application.CoachApplicationService;
 import com.fitness.procoach.security.application.CoachAthleteAccessGuard;
 import com.fitness.procoach.training.application.CreatePeriodizationUseCase;
 import com.fitness.procoach.training.application.TrainingQueryService;
+import com.fitness.procoach.training.application.UpdatePeriodizationScheduleUseCase;
 import com.fitness.procoach.training.domain.model.Periodization;
 
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,6 +41,8 @@ public class PeriodizationController {
 
 	private final CreatePeriodizationUseCase createPeriodizationUseCase;
 
+	private final UpdatePeriodizationScheduleUseCase updateScheduleUseCase;
+
 	private final TrainingQueryService queryService;
 
 	private final CoachApplicationService coachService;
@@ -48,9 +52,11 @@ public class PeriodizationController {
 	private final CoachAthleteAccessGuard coachAthleteGuard;
 
 	public PeriodizationController(CreatePeriodizationUseCase createPeriodizationUseCase,
+			UpdatePeriodizationScheduleUseCase updateScheduleUseCase,
 			TrainingQueryService queryService, CoachApplicationService coachService,
 			AthleteAccessService athleteAccessService, CoachAthleteAccessGuard coachAthleteGuard) {
 		this.createPeriodizationUseCase = createPeriodizationUseCase;
+		this.updateScheduleUseCase = updateScheduleUseCase;
 		this.queryService = queryService;
 		this.coachService = coachService;
 		this.athleteAccessService = athleteAccessService;
@@ -110,5 +116,26 @@ public class PeriodizationController {
 			.map(PeriodizationResponse::from)
 			.toList();
 		return ResponseEntity.ok(result);
+	}
+
+	@Operation(summary = "Atualizar esquema semanal da periodização",
+			description = "Define ou atualiza os microciclos semanais (BASE/SHOCK/DELOAD/REGENERATIVE) e/ou "
+					+ "a divisão muscular semanal (WeeklySplit) da periodização (T-119).")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Esquema semanal atualizado"),
+			@ApiResponse(responseCode = "400", description = "Dados inválidos (ex.: semana ou dia duplicado)"),
+			@ApiResponse(responseCode = "404", description = "Periodização não encontrada") })
+	@PreAuthorize("hasRole('COACH')")
+	@PutMapping("/{id}/schedule")
+	public ResponseEntity<PeriodizationResponse> updateSchedule(@AuthenticationPrincipal Jwt jwt,
+			@Parameter(description = "Identificador da periodização") @PathVariable UUID id,
+			@Valid @RequestBody UpdatePeriodizationScheduleRequest request) {
+		var microcycles = request.microcycles() == null ? null
+				: request.microcycles().stream().map(MicrocycleDto::toDomain).toList();
+		var weeklySplits = request.weeklySplits() == null ? null
+				: request.weeklySplits().stream().map(WeeklySplitDto::toDomain).toList();
+		Periodization updated = this.updateScheduleUseCase.execute(id, UUID.fromString(jwt.getSubject()),
+				microcycles, weeklySplits);
+		return ResponseEntity.ok(PeriodizationResponse.from(updated));
 	}
 }

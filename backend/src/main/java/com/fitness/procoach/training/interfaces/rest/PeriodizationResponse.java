@@ -2,6 +2,7 @@ package com.fitness.procoach.training.interfaces.rest;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import com.fitness.procoach.training.domain.model.Periodization;
@@ -24,6 +25,9 @@ public record PeriodizationResponse(
 		@Schema(description = "Data de término", example = "2026-11-29") LocalDate endDate,
 		@Schema(description = "Status da periodização (DRAFT, ACTIVE, FINISHED, ARCHIVED)",
 				example = "DRAFT") PeriodizationStatus status,
+		@Schema(description = "Total de semanas da periodização", example = "12") int totalWeeks,
+		@Schema(description = "Esquema semanal de microciclos (T-119)") List<MicrocycleDto> microcycles,
+		@Schema(description = "Divisão muscular semanal (T-119)") List<WeeklySplitDto> weeklySplits,
 		@Schema(description = "Data/hora de criação do registro", example = "2026-09-01T10:15:30Z") Instant createdAt,
 		@Schema(description = "Data/hora da última atualização", example = "2026-09-01T10:15:30Z") Instant updatedAt,
 		@Schema(description = "true quando o registro foi excluído logicamente (soft-delete)",
@@ -31,7 +35,10 @@ public record PeriodizationResponse(
 
 	public static PeriodizationResponse from(Periodization p) {
 		return new PeriodizationResponse(p.getId(), p.getAthleteId(), p.getCoachId(), p.getName(), p.getDescription(),
-				p.getStartDate(), p.getEndDate(), p.getStatus(), p.getCreatedAt(), p.getUpdatedAt(), p.isDeleted());
+				p.getStartDate(), p.getEndDate(), p.getStatus(), p.totalWeeks(),
+				p.getMicrocycles().stream().map(MicrocycleDto::from).toList(),
+				p.getWeeklySplits().stream().map(WeeklySplitDto::from).toList(), p.getCreatedAt(), p.getUpdatedAt(),
+				p.isDeleted());
 	}
 
 }

@@ -24,5 +24,12 @@ public record CreateTrainingRequest(
 		@Schema(description = "Semana da periodização em que o treino ocorre", example = "1")
 		int weekNumber,
 		@Schema(description = "Dia da semana do treino (1 = segunda-feira, 7 = domingo)", example = "1")
-		int dayOfWeek) {
+		int dayOfWeek,
+		@Schema(description = "true quando a sessão é um template para geração automática de semanas (T-119)",
+				example = "false")
+		Boolean template) {
+
+	public boolean isTemplate() {
+		return Boolean.TRUE.equals(this.template);
+	}
 }
