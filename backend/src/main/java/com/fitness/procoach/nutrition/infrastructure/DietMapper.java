@@ -114,6 +114,10 @@ final class DietMapper {
         itemEntity.setKind(item.kind());
         itemEntity.setState(item.state());
         itemEntity.setQuantityG(item.quantityG());
+        itemEntity.setQuantityUnit(item.quantityUnit());
+        itemEntity.setQuantityValue(item.quantityValue());
+        itemEntity.setFoodGroup(item.foodGroup());
+        itemEntity.setEstimatedCookedWeightG(item.estimatedCookedWeightG());
         itemEntity.setHouseholdMeasure(item.householdMeasure());
         itemEntity.setPreparation(item.preparation());
         itemEntity.setCalories(item.macrosSnapshot().calories());
@@ -199,6 +203,8 @@ final class DietMapper {
     }
 
     private static MealItem toDomain(MealItemJpaEntity itemEntity) {
+        double quantityValue = itemEntity.getQuantityValue() > 0
+                ? itemEntity.getQuantityValue() : itemEntity.getQuantityG();
         return MealItem.reconstitute(
                 MealItemId.of(itemEntity.getId()),
                 itemEntity.getFoodId(),
@@ -207,6 +213,10 @@ final class DietMapper {
                 itemEntity.getKind(),
                 itemEntity.getState(),
                 itemEntity.getQuantityG(),
+                itemEntity.getQuantityUnit(),
+                quantityValue,
+                itemEntity.getFoodGroup(),
+                itemEntity.getEstimatedCookedWeightG(),
                 itemEntity.getHouseholdMeasure(),
                 itemEntity.getPreparation(),
                 Macronutrients.of(itemEntity.getCalories(), itemEntity.getProtein(),

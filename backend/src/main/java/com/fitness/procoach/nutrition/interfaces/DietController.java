@@ -325,9 +325,10 @@ public class DietController {
 		Diet diet = service.addMealItem(UUID.fromString(jwt.getSubject()), id, mealId,
 				new DietApplicationService.AddMealItemCommand(UUID.fromString(jwt.getSubject()), id, mealId,
 						request.foodId(), request.name(), request.source(), request.kind(),
-						request.state(), request.quantityG(), request.householdMeasure(),
-						request.preparation(), request.calories(), request.protein(),
-						request.carbohydrates(), request.fat()));
+						request.state(), request.quantityG(), request.quantityUnit(),
+						request.quantityValue(), request.foodGroup(), request.estimatedCookedWeightG(),
+						request.householdMeasure(), request.preparation(), request.calories(),
+						request.protein(), request.carbohydrates(), request.fat()));
 		return toDietResponse(diet);
 	}
 
@@ -349,9 +350,34 @@ public class DietController {
 			@Valid @RequestBody UpdateMealItemRequest request) {
 		Diet diet = service.updateMealItem(UUID.fromString(jwt.getSubject()), id, mealId, itemId,
 				new DietApplicationService.UpdateMealItemCommand(
-						request.quantityG(), request.householdMeasure(), request.preparation(),
+						request.quantityG(), request.quantityUnit(), request.quantityValue(),
+						request.estimatedCookedWeightG(), request.householdMeasure(), request.preparation(),
 						request.calories(), request.protein(), request.carbohydrates(), request.fat()));
 		return toDietResponse(diet);
+	}
+
+	@Operation(summary = "Duplicar refeição em rascunho",
+			description = "Replica uma refeição existente e todos os seus itens com novos IDs (T-122 / #264). "
+					+ "Permitido somente em versão DRAFT não congelada. Recalcula totais e gera AuditLog.")
+	@ApiResponses({
+			@ApiResponse(responseCode = "201", description = "Refeição duplicada"),
+			@ApiResponse(responseCode = "404", description = "Dieta ou refeição não encontrada"),
+			@ApiResponse(responseCode = "409", description = "Dieta fora de DRAFT, somente leitura ou removida") })
+	@PreAuthorize("hasRole('COACH')")
+	@PostMapping("/{id}/meals/{mealId}/duplicate")
+	public ResponseEntity<DietResponse> duplicateMeal(@AuthenticationPrincipal Jwt jwt,
+			@Parameter(description = "Identificador da dieta") @PathVariable UUID id,
+			@Parameter(description = "Identificador da refeição de origem") @PathVariable UUID mealId,
+			@Valid @RequestBody(required = false) DuplicateMealRequest request) {
+		DietApplicationService.DuplicateMealCommand cmd = request != null
+				? new DietApplicationService.DuplicateMealCommand(request.name(), request.time(), request.order())
+				: new DietApplicationService.DuplicateMealCommand(null, null, null);
+		Diet diet = service.duplicateMeal(UUID.fromString(jwt.getSubject()), id, mealId, cmd);
+		URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+				.path("/api/v1/diets/{id}")
+				.buildAndExpand(diet.id().value())
+				.toUri();
+		return ResponseEntity.created(location).body(toDietResponse(diet));
 	}
 
 	@Operation(summary = "Remover item de uma refeição",

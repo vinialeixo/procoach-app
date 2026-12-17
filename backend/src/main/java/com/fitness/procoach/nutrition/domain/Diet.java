@@ -231,10 +231,7 @@ public class Diet {
         for (Meal meal : this.meals) {
             List<MealItem> copiedItems = new ArrayList<>();
             for (MealItem item : meal.items()) {
-                copiedItems.add(MealItem.reconstitute(
-                        MealItemId.random(), item.foodId(), item.name(), item.source(),
-                        item.kind(), item.state(), item.quantityG(),
-                        item.householdMeasure(), item.preparation(), item.macrosSnapshot()));
+                copiedItems.add(item.copyWithNewId());
             }
             Meal copiedMeal = Meal.reconstitute(
                     MealId.random(), meal.name(), meal.order(), meal.time(),
@@ -315,12 +312,51 @@ public class Diet {
     }
 
     /**
+     * Duplica uma refeição existente e todos os seus itens (com novos IDs) na dieta em rascunho (T-122 / #264).
+     * Recalcula os totais da dieta sem alterar {@code targetMacros}.
+     */
+    public Meal duplicateMeal(MealId sourceMealId, String newName, String newTime, Integer newOrder) {
+        Objects.requireNonNull(sourceMealId, "sourceMealId");
+        requireEditable("duplicate meal");
+        Meal source = meals.stream()
+                .filter(m -> m.id().equals(sourceMealId))
+                .findFirst()
+                .orElseThrow(() -> new MealNotFoundException(sourceMealId.value()));
+        String resolvedName = (newName == null || newName.isBlank())
+                ? source.name() + " (cópia)" : newName.trim();
+        String resolvedTime = (newTime == null || newTime.isBlank()) ? source.time() : newTime.trim();
+        int resolvedOrder = newOrder != null ? newOrder : meals.size() + 1;
+        List<MealItem> copiedItems = source.items().stream()
+                .map(MealItem::copyWithNewId)
+                .toList();
+        Meal duplicated = Meal.reconstitute(
+                MealId.random(), resolvedName, resolvedOrder, resolvedTime,
+                source.notes(), source.target(), copiedItems);
+        meals.add(duplicated);
+        recalculateMacrosFromMeals();
+        this.updatedAt = Instant.now();
+        return duplicated;
+    }
+
+    /**
      * Atualiza quantidade, medida caseira, preparo e snapshot de macros de um item existente
      * em uma refeição da dieta (T-112 / #254, apenas em rascunho não congelado) e recalcula os totais.
      */
     public MealItem updateMealItem(MealId mealId, MealItemId itemId, double quantityG,
                                    String householdMeasure, String preparation,
                                    Macronutrients macrosSnapshot) {
+        return updateMealItem(mealId, itemId, quantityG, QuantityUnit.GRAM, quantityG, null,
+                householdMeasure, preparation, macrosSnapshot);
+    }
+
+    /**
+     * Atualiza quantidade (gramas + unidade), peso cozido estimado, medida caseira, preparo e snapshot
+     * de macros de um item existente em uma refeição da dieta em rascunho (T-122 / #264).
+     */
+    public MealItem updateMealItem(MealId mealId, MealItemId itemId, double quantityG,
+                                   QuantityUnit quantityUnit, double quantityValue,
+                                   Double estimatedCookedWeightG, String householdMeasure,
+                                   String preparation, Macronutrients macrosSnapshot) {
         Objects.requireNonNull(mealId, "mealId");
         Objects.requireNonNull(itemId, "itemId");
         Objects.requireNonNull(macrosSnapshot, "macrosSnapshot");
@@ -329,7 +365,8 @@ public class Diet {
                 .filter(m -> m.id().equals(mealId))
                 .findFirst()
                 .orElseThrow(() -> new MealNotFoundException(mealId.value()));
-        MealItem updated = meal.updateItem(itemId, quantityG, householdMeasure, preparation, macrosSnapshot);
+        MealItem updated = meal.updateItem(itemId, quantityG, quantityUnit, quantityValue,
+                estimatedCookedWeightG, householdMeasure, preparation, macrosSnapshot);
         if (updated == null) {
             throw new MealItemNotFoundException(itemId.value());
         }

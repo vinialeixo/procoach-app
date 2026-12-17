@@ -77,11 +77,26 @@ public class Meal {
      */
     public MealItem updateItem(MealItemId itemId, double quantityG, String householdMeasure,
                                String preparation, Macronutrients macrosSnapshot) {
+        return updateItem(itemId, quantityG, QuantityUnit.GRAM, quantityG, null,
+                householdMeasure, preparation, macrosSnapshot);
+    }
+
+    /**
+     * Atualiza quantidade (em gramas e unidade), peso cozido estimado, medida caseira,
+     * preparo e snapshot de macros de um item existente preservando sua posição na refeição (T-122).
+     */
+    public MealItem updateItem(MealItemId itemId, double quantityG, QuantityUnit quantityUnit,
+                               double quantityValue, Double estimatedCookedWeightG,
+                               String householdMeasure, String preparation,
+                               Macronutrients macrosSnapshot) {
         Objects.requireNonNull(itemId, "itemId");
         for (int i = 0; i < items.size(); i++) {
             MealItem current = items.get(i);
             if (current.id().equals(itemId)) {
-                MealItem updated = current.update(quantityG, householdMeasure, preparation, macrosSnapshot);
+                Double cookedWeight = estimatedCookedWeightG != null
+                        ? estimatedCookedWeightG : current.estimatedCookedWeightG();
+                MealItem updated = current.update(quantityG, quantityUnit, quantityValue,
+                        cookedWeight, householdMeasure, preparation, macrosSnapshot);
                 items.set(i, updated);
                 return updated;
             }

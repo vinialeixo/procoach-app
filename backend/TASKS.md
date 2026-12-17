@@ -324,5 +324,5 @@
 | [x] | **T-117** | E3/E5 | Metabolismo | Cálculo de gasto energético por METs (`ActivityEnergyExpenditure`) em `training/domain` e fachada pública `TrainingEnergyQuery` integrada ao GET/balanço de `nutrition`. *(GitHub #259.)* | Dev | Should | 2.5 | #251, T-116 |
 | [ ] | **T-119** | E5 | Treino | Microciclos (`BASE`/`SHOCK`/`DELOAD`/`REGENERATIVE`), esquema semanal por `Periodization`, `WeeklySplit` (incluindo `GLUTEO_MAXIMO`/`GLUTEO_MEDIO`), sessões-template e geração automática de semanas. *(GitHub #261.)* | Dev | Should | 3 | #253, T-113 |
 | [ ] | **T-120** | E5 | Treino | Evoluir `ExercisePrescription` com faixa de repetições (`repsMin`/`repsMax`), cadência (`tempo`), técnicas avançadas, blocos de cardio/alongamento (integrados aos METs) e volume semanal por grupo muscular. *(GitHub #262.)* | Dev | Should | 2.5 | T-117, T-119 |
-| [ ] | **T-122** | E3 | Nutrição | `MealItem` com `quantityUnit`/`quantityValue` (conversão via catálogo), snapshot de `foodGroup`, endpoint de duplicar refeição e suporte a `FoodState.COOKED` (conforme #252). *(GitHub #264.)* | Dev | Should | 2 | #252, T-112 |
+| [x] | **T-122** | E3 | Nutrição | `MealItem` com `quantityUnit`/`quantityValue` (conversão via catálogo), snapshot de `foodGroup`, endpoint de duplicar refeição e suporte a `FoodState.COOKED` (conforme #252). *(GitHub #264.)* | Dev | Should | 2 | #252, T-112 |
 

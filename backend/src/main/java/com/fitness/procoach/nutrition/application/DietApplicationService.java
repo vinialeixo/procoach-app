@@ -19,7 +19,11 @@ import com.fitness.procoach.nutrition.domain.EnergyBalanceCalculator;
 import com.fitness.procoach.nutrition.domain.DietObjective;
 import com.fitness.procoach.nutrition.domain.DietRepository;
 import com.fitness.procoach.nutrition.domain.DietStatus;
+import com.fitness.procoach.nutrition.domain.Food;
+import com.fitness.procoach.nutrition.domain.FoodId;
 import com.fitness.procoach.nutrition.domain.FoodKind;
+import com.fitness.procoach.nutrition.domain.FoodMacros;
+import com.fitness.procoach.nutrition.domain.FoodRepository;
 import com.fitness.procoach.nutrition.domain.FoodSource;
 import com.fitness.procoach.nutrition.domain.FoodState;
 import com.fitness.procoach.nutrition.domain.Macronutrients;
@@ -29,6 +33,7 @@ import com.fitness.procoach.nutrition.domain.MealItem;
 import com.fitness.procoach.nutrition.domain.MealItemId;
 import com.fitness.procoach.nutrition.domain.MealItemNotFoundException;
 import com.fitness.procoach.nutrition.domain.MealNotFoundException;
+import com.fitness.procoach.nutrition.domain.QuantityUnit;
 import com.fitness.procoach.nutrition.domain.Supplement;
 import java.time.Instant;
 import java.util.List;
@@ -44,6 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DietApplicationService {
 
 	private final DietRepository repository;
+	private final FoodRepository foodRepository;
 	private final CoachApplicationService coachService;
 	private final AthleteAccessService athleteAccessService;
 	private final AssessmentApplicationService assessmentService;
@@ -54,7 +60,7 @@ public class DietApplicationService {
 	public DietApplicationService(DietRepository repository, CoachApplicationService coachService,
 			AthleteAccessService athleteAccessService, AssessmentApplicationService assessmentService,
 			AuditService auditService, NotificationService notificationService) {
-		this(repository, coachService, athleteAccessService, assessmentService, null, auditService,
+		this(repository, null, coachService, athleteAccessService, assessmentService, null, auditService,
 				notificationService);
 	}
 
@@ -62,11 +68,20 @@ public class DietApplicationService {
 			AthleteAccessService athleteAccessService, AssessmentApplicationService assessmentService,
 			TrainingEnergyQuery trainingEnergyQuery, AuditService auditService,
 			NotificationService notificationService) {
+		this(repository, null, coachService, athleteAccessService, assessmentService, trainingEnergyQuery,
+				auditService, notificationService);
+	}
+
+	public DietApplicationService(DietRepository repository, FoodRepository foodRepository,
+			CoachApplicationService coachService, AthleteAccessService athleteAccessService,
+			AssessmentApplicationService assessmentService, TrainingEnergyQuery trainingEnergyQuery,
+			AuditService auditService, NotificationService notificationService) {
 		this.notificationService = notificationService;
 		this.auditService = auditService;
 		this.assessmentService = assessmentService;
 		this.trainingEnergyQuery = trainingEnergyQuery;
 		this.repository = repository;
+		this.foodRepository = foodRepository;
 		this.coachService = coachService;
 		this.athleteAccessService = athleteAccessService;
 	}
@@ -330,43 +345,151 @@ public class DietApplicationService {
 		return saved;
 	}
 
-	/** Adiciona um item a uma refeição da dieta (T-085). */
+	/** Adiciona um item a uma refeição da dieta (T-085 / T-122). */
 	@Transactional
 	public Diet addMealItem(UUID userId, UUID dietId, UUID mealId, AddMealItemCommand command) {
 		Diet diet = findOwnedById(new DietId(dietId), userId);
+		Food catalogFood = resolveCatalogFood(command.foodId());
+		ResolvedQuantity resolvedQty = resolveQuantity(
+				command.quantityG(), command.quantityUnit(), command.quantityValue(), catalogFood);
+		Macronutrients macros = resolveMacros(
+				command.calories(), command.protein(), command.carbohydrates(), command.fat(),
+				resolvedQty.quantityG(), catalogFood);
+		String foodGroup = (command.foodGroup() != null && !command.foodGroup().isBlank())
+				? command.foodGroup().trim()
+				: (catalogFood != null ? catalogFood.category() : null);
 		MealItem item = MealItem.create(
 				command.foodId(),
 				command.name(),
 				command.source(),
 				command.kind(),
 				command.state(),
-				command.quantityG(),
+				resolvedQty.quantityG(),
+				resolvedQty.quantityUnit(),
+				resolvedQty.quantityValue(),
+				foodGroup,
+				command.estimatedCookedWeightG(),
 				command.householdMeasure(),
 				command.preparation(),
-				Macronutrients.of(command.calories(), command.protein(), command.carbohydrates(), command.fat()));
+				macros);
 		diet.addMealItem(new MealId(mealId), item);
 		Diet saved = repository.save(diet);
 		auditService.record("Diet", saved.id().value(), saved.athleteId().value(), "MEAL_ITEM_ADDED", userId,
-				AuditData.of("mealId", mealId, "itemId", item.id().value(), "itemName", item.name(), "version", saved.version()));
+				AuditData.of("mealId", mealId, "itemId", item.id().value(), "itemName", item.name(),
+						"quantityG", item.quantityG(), "quantityUnit", item.quantityUnit().name(),
+						"version", saved.version()));
 		return saved;
 	}
 
-	/** Atualiza um item existente em uma refeição da dieta em rascunho (T-112 / #254). */
+	/** Atualiza um item existente em uma refeição da dieta em rascunho (T-112 / #254 / T-122). */
 	@Transactional
 	public Diet updateMealItem(UUID userId, UUID dietId, UUID mealId, UUID itemId, UpdateMealItemCommand command) {
 		Diet diet = findOwnedById(new DietId(dietId), userId);
+		MealItem existing = diet.meals().stream()
+				.filter(m -> m.id().value().equals(mealId))
+				.flatMap(m -> m.items().stream())
+				.filter(i -> i.id().value().equals(itemId))
+				.findFirst()
+				.orElse(null);
+		Food catalogFood = existing != null ? resolveCatalogFood(existing.foodId()) : null;
+		ResolvedQuantity resolvedQty = resolveQuantity(
+				command.quantityG(), command.quantityUnit(), command.quantityValue(), catalogFood);
+		Macronutrients macros = resolveMacros(
+				command.calories(), command.protein(), command.carbohydrates(), command.fat(),
+				resolvedQty.quantityG(), catalogFood);
 		MealItem updated = diet.updateMealItem(
 				new MealId(mealId),
 				new MealItemId(itemId),
-				command.quantityG(),
+				resolvedQty.quantityG(),
+				resolvedQty.quantityUnit(),
+				resolvedQty.quantityValue(),
+				command.estimatedCookedWeightG(),
 				command.householdMeasure(),
 				command.preparation(),
-				Macronutrients.of(command.calories(), command.protein(), command.carbohydrates(), command.fat()));
+				macros);
 		Diet saved = repository.save(diet);
 		auditService.record("Diet", saved.id().value(), saved.athleteId().value(), "MEAL_ITEM_UPDATED", userId,
 				AuditData.of("mealId", mealId, "itemId", updated.id().value(), "itemName", updated.name(),
-						"quantityG", updated.quantityG(), "version", saved.version()));
+						"quantityG", updated.quantityG(), "quantityUnit", updated.quantityUnit().name(),
+						"version", saved.version()));
 		return saved;
+	}
+
+	/** Duplica uma refeição existente e seus itens em rascunho, recalculando totais e registrando auditoria (T-122 / #264). */
+	@Transactional
+	public Diet duplicateMeal(UUID userId, UUID dietId, UUID mealId, DuplicateMealCommand command) {
+		Diet diet = findOwnedById(new DietId(dietId), userId);
+		Meal duplicated = diet.duplicateMeal(
+				new MealId(mealId),
+				command != null ? command.name() : null,
+				command != null ? command.time() : null,
+				command != null ? command.order() : null);
+		Diet saved = repository.save(diet);
+		auditService.record("Diet", saved.id().value(), saved.athleteId().value(), "MEAL_DUPLICATED", userId,
+				AuditData.of("sourceMealId", mealId, "newMealId", duplicated.id().value(),
+						"mealName", duplicated.name(), "copiedItemsCount", duplicated.items().size(),
+						"version", saved.version()));
+		return saved;
+	}
+
+	private Food resolveCatalogFood(String foodId) {
+		if (foodRepository == null || foodId == null || foodId.isBlank()) {
+			return null;
+		}
+		try {
+			UUID uuid = UUID.fromString(foodId.trim());
+			return foodRepository.findById(FoodId.of(uuid)).orElse(null);
+		} catch (IllegalArgumentException ignored) {
+			return null;
+		}
+	}
+
+	private ResolvedQuantity resolveQuantity(Double quantityG, QuantityUnit quantityUnit,
+			Double quantityValue, Food catalogFood) {
+		if (quantityUnit != null && quantityValue != null) {
+			Double householdGrams = catalogFood != null ? catalogFood.householdMeasureGrams() : null;
+			double resolvedG;
+			if (quantityG != null && quantityG > 0 && householdGrams == null
+					&& (quantityUnit == QuantityUnit.UNIT || quantityUnit == QuantityUnit.SLICE
+							|| quantityUnit == QuantityUnit.SCOOP)) {
+				resolvedG = quantityG;
+			} else {
+				resolvedG = quantityUnit.toGrams(quantityValue, householdGrams);
+			}
+			return new ResolvedQuantity(resolvedG, quantityUnit, quantityValue);
+		}
+		if (quantityG == null || quantityG <= 0) {
+			throw new IllegalArgumentException(
+					"Inform either positive quantityG or quantityUnit + quantityValue");
+		}
+		QuantityUnit unit = quantityUnit != null ? quantityUnit : QuantityUnit.GRAM;
+		double value = quantityValue != null ? quantityValue : quantityG;
+		return new ResolvedQuantity(quantityG, unit, value);
+	}
+
+	private Macronutrients resolveMacros(Double calories, Double protein, Double carbohydrates, Double fat,
+			double quantityG, Food catalogFood) {
+		if (calories != null && protein != null && carbohydrates != null && fat != null) {
+			return Macronutrients.of(calories, protein, carbohydrates, fat);
+		}
+		if (catalogFood != null) {
+			FoodMacros per100g = catalogFood.macrosPer100g();
+			double factor = quantityG / 100.0;
+			return Macronutrients.of(
+					calories != null ? calories : round2(per100g.calories() * factor),
+					protein != null ? protein : round2(per100g.protein() * factor),
+					carbohydrates != null ? carbohydrates : round2(per100g.carbohydrates() * factor),
+					fat != null ? fat : round2(per100g.fat() * factor));
+		}
+		throw new IllegalArgumentException(
+				"calories, protein, carbohydrates and fat are required when foodId is not found in catalog");
+	}
+
+	private static double round2(double value) {
+		return Math.round(value * 100.0) / 100.0;
+	}
+
+	private record ResolvedQuantity(double quantityG, QuantityUnit quantityUnit, double quantityValue) {
 	}
 
 	/** Remove um item de uma refeição da dieta (T-085). */
@@ -437,12 +560,30 @@ public class DietApplicationService {
 	}
 
 	public record AddMealItemCommand(UUID userId, UUID dietId, UUID mealId, String foodId, String name,
-			FoodSource source, FoodKind kind, FoodState state, double quantityG, String householdMeasure,
-			String preparation, double calories, double protein, double carbohydrates, double fat) {
+			FoodSource source, FoodKind kind, FoodState state, Double quantityG, QuantityUnit quantityUnit,
+			Double quantityValue, String foodGroup, Double estimatedCookedWeightG, String householdMeasure,
+			String preparation, Double calories, Double protein, Double carbohydrates, Double fat) {
+
+		public AddMealItemCommand(UUID userId, UUID dietId, UUID mealId, String foodId, String name,
+				FoodSource source, FoodKind kind, FoodState state, double quantityG, String householdMeasure,
+				String preparation, double calories, double protein, double carbohydrates, double fat) {
+			this(userId, dietId, mealId, foodId, name, source, kind, state, quantityG, QuantityUnit.GRAM,
+					quantityG, null, null, householdMeasure, preparation, calories, protein, carbohydrates, fat);
+		}
 	}
 
-	public record UpdateMealItemCommand(double quantityG, String householdMeasure, String preparation,
-			double calories, double protein, double carbohydrates, double fat) {
+	public record UpdateMealItemCommand(Double quantityG, QuantityUnit quantityUnit, Double quantityValue,
+			Double estimatedCookedWeightG, String householdMeasure, String preparation,
+			Double calories, Double protein, Double carbohydrates, Double fat) {
+
+		public UpdateMealItemCommand(double quantityG, String householdMeasure, String preparation,
+				double calories, double protein, double carbohydrates, double fat) {
+			this(quantityG, QuantityUnit.GRAM, quantityG, null, householdMeasure, preparation,
+					calories, protein, carbohydrates, fat);
+		}
+	}
+
+	public record DuplicateMealCommand(String name, String time, Integer order) {
 	}
 
 	public record EvaluateWarningsCommand(UUID userId, UUID athleteId, double calories, double protein,
