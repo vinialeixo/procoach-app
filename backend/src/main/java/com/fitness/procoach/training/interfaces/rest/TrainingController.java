@@ -8,8 +8,10 @@ import java.util.UUID;
 import com.fitness.procoach.athlete.application.AthleteAccessService;
 import com.fitness.procoach.coach.application.CoachApplicationService;
 import com.fitness.procoach.security.application.CoachAthleteAccessGuard;
+import com.fitness.procoach.training.application.AddActivityBlockToTrainingUseCase;
 import com.fitness.procoach.training.application.AddExerciseToTrainingUseCase;
 import com.fitness.procoach.training.application.CreateTrainingUseCase;
+import com.fitness.procoach.training.application.RemoveActivityBlockFromTrainingUseCase;
 import com.fitness.procoach.training.application.RemoveExerciseFromTrainingUseCase;
 import com.fitness.procoach.training.application.ReorderExercisesUseCase;
 import com.fitness.procoach.training.application.SoftDeleteTrainingUseCase;
@@ -71,13 +73,19 @@ public class TrainingController {
 
 	private final RemoveExerciseFromTrainingUseCase removeExerciseUseCase;
 
+	private final AddActivityBlockToTrainingUseCase addActivityBlockUseCase;
+
+	private final RemoveActivityBlockFromTrainingUseCase removeActivityBlockUseCase;
+
 	public TrainingController(CreateTrainingUseCase createTrainingUseCase,
 			AddExerciseToTrainingUseCase addExerciseUseCase, ReorderExercisesUseCase reorderExercisesUseCase,
 			TransitionTrainingStatusUseCase transitionStatusUseCase, SoftDeleteTrainingUseCase softDeleteUseCase,
 			TrainingQueryService queryService, CoachApplicationService coachService,
 			AthleteAccessService athleteAccessService, CoachAthleteAccessGuard coachAthleteGuard,
 			UpdateExercisePrescriptionUseCase updateExerciseUseCase,
-			RemoveExerciseFromTrainingUseCase removeExerciseUseCase) {
+			RemoveExerciseFromTrainingUseCase removeExerciseUseCase,
+			AddActivityBlockToTrainingUseCase addActivityBlockUseCase,
+			RemoveActivityBlockFromTrainingUseCase removeActivityBlockUseCase) {
 		this.createTrainingUseCase = createTrainingUseCase;
 		this.addExerciseUseCase = addExerciseUseCase;
 		this.reorderExercisesUseCase = reorderExercisesUseCase;
@@ -89,6 +97,8 @@ public class TrainingController {
 		this.coachAthleteGuard = coachAthleteGuard;
 		this.updateExerciseUseCase = updateExerciseUseCase;
 		this.removeExerciseUseCase = removeExerciseUseCase;
+		this.addActivityBlockUseCase = addActivityBlockUseCase;
+		this.removeActivityBlockUseCase = removeActivityBlockUseCase;
 	}
 
 	@Operation(summary = "Criar treino",
@@ -185,7 +195,8 @@ public class TrainingController {
 			@Valid @RequestBody AddExerciseRequest request) {
 		Training training = this.addExerciseUseCase.execute(id, UUID.fromString(jwt.getSubject()),
 				request.exerciseId(), request.exerciseName(),
-				request.customExercise(), request.orderIndex(), request.sets(), request.repetitions(), request.load(),
+				request.customExercise(), request.orderIndex(), request.sets(), request.repetitions(),
+				request.repsMin(), request.repsMax(), request.tempo(), request.technique(), request.load(),
 				request.intensityType(), request.intensityValue(), request.restSeconds(), request.notes());
 		return ResponseEntity.ok(toResponse(training));
 	}
@@ -227,7 +238,8 @@ public class TrainingController {
 			@Parameter(description = "Identificador da prescrição") @PathVariable UUID prescriptionId,
 			@Valid @RequestBody UpdateExercisePrescriptionRequest request) {
 		Training training = this.updateExerciseUseCase.execute(id, prescriptionId, UUID.fromString(jwt.getSubject()),
-				request.exerciseId(), request.exerciseName(), request.sets(), request.repetitions(), request.load(),
+				request.exerciseId(), request.exerciseName(), request.sets(), request.repetitions(),
+				request.repsMin(), request.repsMax(), request.tempo(), request.technique(), request.load(),
 				request.intensityType(), request.intensityValue(), request.restSeconds(), request.notes());
 		return ResponseEntity.ok(toResponse(training));
 	}
@@ -244,6 +256,38 @@ public class TrainingController {
 			@Parameter(description = "Identificador do treino") @PathVariable UUID id,
 			@Parameter(description = "Identificador da prescrição") @PathVariable UUID prescriptionId) {
 		Training training = this.removeExerciseUseCase.execute(id, prescriptionId, UUID.fromString(jwt.getSubject()));
+		return ResponseEntity.ok(toResponse(training));
+	}
+
+	@Operation(summary = "Adicionar bloco de cardio ou alongamento ao treino",
+			description = "Adiciona um bloco não-resistido (CARDIO ou STRETCHING) à sessão de treino (T-120). "
+					+ "Alimenta automaticamente o cálculo semanal de METs.")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Bloco adicionado ao treino"),
+			@ApiResponse(responseCode = "400", description = "Dados inválidos"),
+			@ApiResponse(responseCode = "404", description = "Treino não encontrado") })
+	@PreAuthorize("hasRole('COACH')")
+	@PostMapping("/{id}/activity-blocks")
+	public ResponseEntity<TrainingResponse> addActivityBlock(@AuthenticationPrincipal Jwt jwt,
+			@Parameter(description = "Identificador do treino") @PathVariable UUID id,
+			@Valid @RequestBody ActivityBlockRequest request) {
+		Training training = this.addActivityBlockUseCase.execute(id, UUID.fromString(jwt.getSubject()),
+				request.type(), request.description(), request.resolvedDurationSeconds(), request.met(),
+				request.resolvedOrderIndex());
+		return ResponseEntity.ok(toResponse(training));
+	}
+
+	@Operation(summary = "Remover bloco de cardio ou alongamento do treino",
+			description = "Remove um bloco não-resistido (CARDIO ou STRETCHING) da sessão de treino (T-120).")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Bloco removido"),
+			@ApiResponse(responseCode = "404", description = "Treino ou bloco não encontrados") })
+	@PreAuthorize("hasRole('COACH')")
+	@DeleteMapping("/{id}/activity-blocks/{blockId}")
+	public ResponseEntity<TrainingResponse> removeActivityBlock(@AuthenticationPrincipal Jwt jwt,
+			@Parameter(description = "Identificador do treino") @PathVariable UUID id,
+			@Parameter(description = "Identificador do bloco") @PathVariable UUID blockId) {
+		Training training = this.removeActivityBlockUseCase.execute(id, blockId, UUID.fromString(jwt.getSubject()));
 		return ResponseEntity.ok(toResponse(training));
 	}
 

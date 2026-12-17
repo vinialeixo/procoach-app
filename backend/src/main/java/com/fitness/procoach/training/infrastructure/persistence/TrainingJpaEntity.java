@@ -63,6 +63,10 @@ public class TrainingJpaEntity {
 	@OrderBy("orderIndex ASC")
 	private List<ExercisePrescriptionJpaEntity> exercises = new ArrayList<>();
 
+	@OneToMany(mappedBy = "trainingId", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+	@OrderBy("orderIndex ASC")
+	private List<ActivityBlockJpaEntity> activityBlocks = new ArrayList<>();
+
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
 
@@ -180,6 +184,14 @@ public class TrainingJpaEntity {
 
 	public void setExercises(List<ExercisePrescriptionJpaEntity> exercises) {
 		this.exercises = exercises;
+	}
+
+	public List<ActivityBlockJpaEntity> getActivityBlocks() {
+		return this.activityBlocks;
+	}
+
+	public void setActivityBlocks(List<ActivityBlockJpaEntity> activityBlocks) {
+		this.activityBlocks = activityBlocks;
 	}
 
 	public Instant getCreatedAt() {

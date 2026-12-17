@@ -9,6 +9,7 @@ import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.training.domain.model.ExercisePrescription;
 import com.fitness.procoach.training.domain.model.IntensityType;
 import com.fitness.procoach.training.domain.model.Training;
+import com.fitness.procoach.training.domain.model.TrainingTechnique;
 import com.fitness.procoach.training.domain.repository.TrainingRepository;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -42,6 +43,14 @@ public class AddExerciseToTrainingUseCase {
 	public Training execute(UUID trainingId, UUID userId, UUID exerciseId, String exerciseName,
 			boolean customExercise, int orderIndex, int sets, int repetitions, BigDecimal load,
 			IntensityType intensityType, BigDecimal intensityValue, int restSeconds, String notes) {
+		return execute(trainingId, userId, exerciseId, exerciseName, customExercise, orderIndex, sets, repetitions,
+				null, null, null, null, load, intensityType, intensityValue, restSeconds, notes);
+	}
+
+	public Training execute(UUID trainingId, UUID userId, UUID exerciseId, String exerciseName,
+			boolean customExercise, int orderIndex, int sets, int repetitions, Integer repsMin, Integer repsMax,
+			String tempo, TrainingTechnique technique, BigDecimal load, IntensityType intensityType,
+			BigDecimal intensityValue, int restSeconds, String notes) {
 		Training training = this.trainingRepository.findById(trainingId)
 			.orElseThrow(() -> new TrainingResourceNotFoundException("Training not found: " + trainingId));
 
@@ -50,7 +59,8 @@ public class AddExerciseToTrainingUseCase {
 		this.ownershipGuard.requireResourceOwnedByCoach(training.getAthleteId(), userId);
 
 		ExercisePrescription prescription = ExercisePrescription.create(exerciseId, exerciseName, customExercise,
-				orderIndex, sets, repetitions, load, intensityType, intensityValue, restSeconds, notes);
+				orderIndex, sets, repetitions, repsMin, repsMax, tempo, technique, load, intensityType, intensityValue,
+				restSeconds, notes);
 
 		training.addExercise(prescription);
 		Training saved = this.trainingRepository.save(training);
@@ -59,7 +69,9 @@ public class AddExerciseToTrainingUseCase {
 		this.auditService.record("Training", saved.getId(), saved.getAthleteId(), "TRAINING_EXERCISE_ADDED", userId,
 				AuditData.of("prescriptionId", prescription.getId(), "exerciseId", prescription.getExerciseId(),
 						"exerciseName", prescription.getExerciseName(), "custom", prescription.isCustomExercise(),
-						"sets", prescription.getSets(), "repetitions", prescription.getRepetitions(), "load",
+						"sets", prescription.getSets(), "repetitions", prescription.getRepetitions(), "repsMin",
+						prescription.getRepsMin(), "repsMax", prescription.getRepsMax(), "tempo",
+						prescription.getTempo(), "technique", prescription.getTechnique(), "load",
 						prescription.getLoad(), "intensityType", prescription.getIntensityType(), "intensityValue",
 						prescription.getIntensityValue(), "restSeconds", prescription.getRestSeconds()));
 		this.notifier.trainingChanged(saved, "Seu coach adicionou \"" + prescription.getExerciseName()

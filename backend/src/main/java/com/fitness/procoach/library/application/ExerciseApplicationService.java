@@ -217,6 +217,24 @@ public class ExerciseApplicationService {
 		return result;
 	}
 
+	/**
+	 * Grupos musculares (nomes de enum) dos exercícios da biblioteca informados, por id (T-120).
+	 * Usado pelo módulo {@code training} para cálculo de volume semanal por grupo muscular sem vazar
+	 * tipos de {@code library.domain}.
+	 */
+	@Transactional(readOnly = true)
+	public java.util.Map<UUID, List<String>> muscleGroupsByExerciseIds(java.util.Collection<UUID> exerciseIds) {
+		java.util.Map<UUID, List<String>> result = new java.util.LinkedHashMap<>();
+		for (UUID exerciseId : new java.util.LinkedHashSet<>(exerciseIds)) {
+			repository.findById(exerciseId).ifPresent(exercise -> {
+				List<String> groups = exercise.getMuscleGroups() == null ? List.of()
+						: exercise.getMuscleGroups().stream().map(Enum::name).toList();
+				result.put(exerciseId, groups);
+			});
+		}
+		return result;
+	}
+
 	public Exercise findById(UUID id) {
 		return repository.findById(id)
 				.orElseThrow(() -> new ExerciseNotFoundException(id));

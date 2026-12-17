@@ -35,6 +35,8 @@ public class Training {
 
 	private final List<ExercisePrescription> exercises;
 
+	private final List<ActivityBlock> activityBlocks;
+
 	private final Instant createdAt;
 
 	private Instant updatedAt;
@@ -55,6 +57,14 @@ public class Training {
 			String description, int weekNumber, int dayOfWeek, TrainingStatus status, boolean template,
 			UUID templateTrainingId, List<ExercisePrescription> exercises, Instant createdAt, Instant updatedAt,
 			boolean deleted, Instant deletedAt) {
+		this(id, periodizationId, planId, athleteId, coachId, name, description, weekNumber, dayOfWeek, status,
+				template, templateTrainingId, exercises, List.of(), createdAt, updatedAt, deleted, deletedAt);
+	}
+
+	public Training(UUID id, UUID periodizationId, UUID planId, UUID athleteId, UUID coachId, String name,
+			String description, int weekNumber, int dayOfWeek, TrainingStatus status, boolean template,
+			UUID templateTrainingId, List<ExercisePrescription> exercises, List<ActivityBlock> activityBlocks,
+			Instant createdAt, Instant updatedAt, boolean deleted, Instant deletedAt) {
 		this.id = Objects.requireNonNull(id, "id must not be null");
 		this.periodizationId = Objects.requireNonNull(periodizationId,
 				"periodizationId must not be null — training must be linked to a periodization");
@@ -70,6 +80,7 @@ public class Training {
 		this.template = template;
 		this.templateTrainingId = templateTrainingId;
 		this.exercises = new ArrayList<>(exercises != null ? exercises : List.of());
+		this.activityBlocks = new ArrayList<>(activityBlocks != null ? activityBlocks : List.of());
 		this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
 		this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
 		this.deleted = deleted;
@@ -122,6 +133,14 @@ public class Training {
 	public void updateExercise(UUID exercisePrescriptionId, UUID exerciseId, String exerciseName, int sets,
 			int repetitions, java.math.BigDecimal load, IntensityType intensityType,
 			java.math.BigDecimal intensityValue, int restSeconds, String notes) {
+		updateExercise(exercisePrescriptionId, exerciseId, exerciseName, sets, repetitions, null, null, null, null,
+				load, intensityType, intensityValue, restSeconds, notes);
+	}
+
+	public void updateExercise(UUID exercisePrescriptionId, UUID exerciseId, String exerciseName, int sets,
+			int repetitions, Integer repsMin, Integer repsMax, String tempo, TrainingTechnique technique,
+			java.math.BigDecimal load, IntensityType intensityType, java.math.BigDecimal intensityValue,
+			int restSeconds, String notes) {
 		ensureEditable();
 		for (int i = 0; i < this.exercises.size(); i++) {
 			ExercisePrescription current = this.exercises.get(i);
@@ -132,12 +151,28 @@ public class Training {
 					: exerciseId;
 			this.exercises.set(i,
 					new ExercisePrescription(current.getId(), newExerciseId, exerciseName, current.isCustomExercise(),
-							current.getOrderIndex(), sets, repetitions, load, intensityType, intensityValue,
-							restSeconds, notes));
+							current.getOrderIndex(), sets, repetitions, repsMin, repsMax, tempo, technique, load,
+							intensityType, intensityValue, restSeconds, notes));
 			touch();
 			return;
 		}
 		throw new IllegalArgumentException("Exercise prescription not found: " + exercisePrescriptionId);
+	}
+
+	public void addActivityBlock(ActivityBlock block) {
+		ensureEditable();
+		this.activityBlocks.add(Objects.requireNonNull(block, "block must not be null"));
+		this.activityBlocks.sort(Comparator.comparingInt(ActivityBlock::getOrderIndex));
+		touch();
+	}
+
+	public void removeActivityBlock(UUID blockId) {
+		ensureEditable();
+		boolean removed = this.activityBlocks.removeIf(b -> b.getId().equals(blockId));
+		if (!removed) {
+			throw new IllegalArgumentException("Activity block not found: " + blockId);
+		}
+		touch();
 	}
 
 	public void removeExercise(UUID exercisePrescriptionId) {
@@ -163,7 +198,8 @@ public class Training {
 				.findFirst()
 				.orElseThrow(() -> new IllegalArgumentException("Prescription not found: " + pid));
 			reordered.add(new ExercisePrescription(found.getId(), found.getExerciseId(), found.getExerciseName(),
-					found.isCustomExercise(), i, found.getSets(), found.getRepetitions(), found.getLoad(),
+					found.isCustomExercise(), i, found.getSets(), found.getRepetitions(), found.getRepsMin(),
+					found.getRepsMax(), found.getTempo(), found.getTechnique(), found.getLoad(),
 					found.getIntensityType(), found.getIntensityValue(), found.getRestSeconds(), found.getNotes()));
 		}
 		this.exercises.clear();
@@ -181,12 +217,17 @@ public class Training {
 		Instant now = Instant.now();
 		List<ExercisePrescription> copies = this.exercises.stream()
 			.map(e -> new ExercisePrescription(UUID.randomUUID(), e.getExerciseId(), e.getExerciseName(),
-					e.isCustomExercise(), e.getOrderIndex(), e.getSets(), e.getRepetitions(), e.getLoad(),
+					e.isCustomExercise(), e.getOrderIndex(), e.getSets(), e.getRepetitions(), e.getRepsMin(),
+					e.getRepsMax(), e.getTempo(), e.getTechnique(), e.getLoad(),
 					e.getIntensityType(), e.getIntensityValue(), e.getRestSeconds(), e.getNotes()))
+			.toList();
+		List<ActivityBlock> blockCopies = this.activityBlocks.stream()
+			.map(b -> new ActivityBlock(UUID.randomUUID(), b.getType(), b.getDescription(), b.getDurationSeconds(),
+					b.getMet(), b.getOrderIndex()))
 			.toList();
 		return new Training(UUID.randomUUID(), this.periodizationId, newPlanId, this.athleteId, this.coachId,
 				this.name, this.description, this.weekNumber, this.dayOfWeek, TrainingStatus.DRAFT, this.template,
-				this.templateTrainingId, copies, now, now, false, null);
+				this.templateTrainingId, copies, blockCopies, now, now, false, null);
 	}
 
 	/**
@@ -204,12 +245,17 @@ public class Training {
 		Instant now = Instant.now();
 		List<ExercisePrescription> copies = this.exercises.stream()
 			.map(e -> new ExercisePrescription(UUID.randomUUID(), e.getExerciseId(), e.getExerciseName(),
-					e.isCustomExercise(), e.getOrderIndex(), e.getSets(), e.getRepetitions(), e.getLoad(),
+					e.isCustomExercise(), e.getOrderIndex(), e.getSets(), e.getRepetitions(), e.getRepsMin(),
+					e.getRepsMax(), e.getTempo(), e.getTechnique(), e.getLoad(),
 					e.getIntensityType(), e.getIntensityValue(), e.getRestSeconds(), e.getNotes()))
+			.toList();
+		List<ActivityBlock> blockCopies = this.activityBlocks.stream()
+			.map(b -> new ActivityBlock(UUID.randomUUID(), b.getType(), b.getDescription(), b.getDurationSeconds(),
+					b.getMet(), b.getOrderIndex()))
 			.toList();
 		return new Training(UUID.randomUUID(), this.periodizationId, this.planId, this.athleteId, this.coachId,
 				this.name, this.description, targetWeekNumber, this.dayOfWeek, TrainingStatus.DRAFT, false, this.id,
-				copies, now, now, false, null);
+				copies, blockCopies, now, now, false, null);
 	}
 
 	/**
@@ -340,6 +386,10 @@ public class Training {
 
 	public List<ExercisePrescription> getExercises() {
 		return Collections.unmodifiableList(this.exercises);
+	}
+
+	public List<ActivityBlock> getActivityBlocks() {
+		return Collections.unmodifiableList(this.activityBlocks);
 	}
 
 	public Instant getCreatedAt() {

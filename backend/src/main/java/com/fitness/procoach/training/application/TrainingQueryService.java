@@ -175,4 +175,65 @@ public class TrainingQueryService {
 		return this.periodizationRepository.findByAthleteIdAndDeletedFalse(athleteId);
 	}
 
+	/**
+	 * Resumo de volume semanal por grupo muscular (séries efetivas/semana) para uma versão do plano (T-120 / #262).
+	 * Quando {@code weekNumber} é omitido, utiliza a primeira semana disponível (ou sessões-template se não houver
+	 * semanas instanciadas) para evitar contagem duplicada entre semanas.
+	 */
+	public WeeklyVolumeSummary calculateWeeklyVolume(UUID planId, Integer weekNumber) {
+		List<Training> allSessions = this.trainingRepository.findByPlanIdAndDeletedFalse(planId);
+		if (allSessions.isEmpty()) {
+			return new WeeklyVolumeSummary(planId, weekNumber, 0, 0, java.util.Map.of());
+		}
+
+		List<Training> targetSessions;
+		Integer resolvedWeek = weekNumber;
+		if (weekNumber != null) {
+			targetSessions = allSessions.stream()
+				.filter(t -> !t.isTemplate() && t.getWeekNumber() == weekNumber)
+				.toList();
+		}
+		else {
+			List<Training> scheduled = allSessions.stream().filter(t -> !t.isTemplate()).toList();
+			if (!scheduled.isEmpty()) {
+				int firstWeek = scheduled.stream().mapToInt(Training::getWeekNumber).min().orElse(1);
+				resolvedWeek = firstWeek;
+				targetSessions = scheduled.stream().filter(t -> t.getWeekNumber() == firstWeek).toList();
+			}
+			else {
+				resolvedWeek = 0;
+				targetSessions = allSessions;
+			}
+		}
+
+		List<UUID> exerciseIds = targetSessions.stream()
+			.flatMap(t -> t.getExercises().stream())
+			.filter(e -> !e.isCustomExercise() && e.getExerciseId() != null)
+			.map(e -> e.getExerciseId())
+			.toList();
+		java.util.Map<UUID, List<String>> muscleGroupsByExercise = exerciseIds.isEmpty() ? java.util.Map.of()
+				: this.exerciseService.muscleGroupsByExerciseIds(exerciseIds);
+
+		java.util.Map<String, Integer> setsByMuscleGroup = new java.util.TreeMap<>();
+		int totalEffectiveSets = 0;
+		for (Training session : targetSessions) {
+			for (var prescription : session.getExercises()) {
+				int sets = prescription.getSets();
+				totalEffectiveSets += sets;
+				List<String> groups = prescription.getExerciseId() == null ? List.of()
+						: muscleGroupsByExercise.getOrDefault(prescription.getExerciseId(), List.of());
+				for (String group : groups) {
+					setsByMuscleGroup.merge(group, sets, Integer::sum);
+				}
+			}
+		}
+
+		return new WeeklyVolumeSummary(planId, resolvedWeek, targetSessions.size(), totalEffectiveSets,
+				java.util.Collections.unmodifiableMap(setsByMuscleGroup));
+	}
+
+	public record WeeklyVolumeSummary(UUID planId, Integer weekNumber, int sessionCount, int totalEffectiveSets,
+			java.util.Map<String, Integer> setsByMuscleGroup) {
+	}
+
 }

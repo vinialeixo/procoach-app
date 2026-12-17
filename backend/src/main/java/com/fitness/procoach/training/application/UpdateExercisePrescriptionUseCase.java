@@ -5,6 +5,7 @@ import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.training.domain.model.ExercisePrescription;
 import com.fitness.procoach.training.domain.model.IntensityType;
 import com.fitness.procoach.training.domain.model.Training;
+import com.fitness.procoach.training.domain.model.TrainingTechnique;
 import com.fitness.procoach.training.domain.repository.TrainingRepository;
 import java.math.BigDecimal;
 import java.util.List;
@@ -40,14 +41,21 @@ public class UpdateExercisePrescriptionUseCase {
 	public Training execute(UUID trainingId, UUID prescriptionId, UUID userId, UUID exerciseId, String exerciseName,
 			int sets, int repetitions, BigDecimal load, IntensityType intensityType, BigDecimal intensityValue,
 			int restSeconds, String notes) {
+		return execute(trainingId, prescriptionId, userId, exerciseId, exerciseName, sets, repetitions, null, null,
+				null, null, load, intensityType, intensityValue, restSeconds, notes);
+	}
+
+	public Training execute(UUID trainingId, UUID prescriptionId, UUID userId, UUID exerciseId, String exerciseName,
+			int sets, int repetitions, Integer repsMin, Integer repsMax, String tempo, TrainingTechnique technique,
+			BigDecimal load, IntensityType intensityType, BigDecimal intensityValue, int restSeconds, String notes) {
 		Training training = this.trainingRepository.findById(trainingId)
 			.orElseThrow(() -> new TrainingResourceNotFoundException("Training not found: " + trainingId));
 		// T-058 (anti-IDOR): treino de outro coach resulta em 404.
 		this.ownershipGuard.requireResourceOwnedByCoach(training.getAthleteId(), userId);
 		ExercisePrescription before = find(training, prescriptionId);
 
-		training.updateExercise(prescriptionId, exerciseId, exerciseName, sets, repetitions, load, intensityType,
-				intensityValue, restSeconds, notes);
+		training.updateExercise(prescriptionId, exerciseId, exerciseName, sets, repetitions, repsMin, repsMax, tempo,
+				technique, load, intensityType, intensityValue, restSeconds, notes);
 
 		ExercisePrescription after = find(training, prescriptionId);
 		List<PrescriptionChanges.Change> changes = PrescriptionChanges.between(before, after);
