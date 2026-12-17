@@ -261,7 +261,6 @@ export function SessionEditorView({
     event.preventDefault();
     if (!editingPrescription) return;
     const form = new FormData(event.currentTarget);
-    const rawIntensity = String(form.get("intensityValue") ?? "").trim();
     const rawRepsMin = String(form.get("repsMin") ?? "").trim();
     const rawRepsMax = String(form.get("repsMax") ?? "").trim();
     const rawTempo = String(form.get("tempo") ?? "").trim();
