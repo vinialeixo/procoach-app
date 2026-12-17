@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.fitness.procoach.training.domain.model.ActivityBlock;
 import com.fitness.procoach.training.domain.model.ExercisePrescription;
 import com.fitness.procoach.training.domain.model.Training;
 import com.fitness.procoach.training.domain.model.TrainingStatus;
@@ -94,6 +95,10 @@ public class TrainingPersistenceAdapter implements TrainingRepository {
 			ee.setOrderIndex(e.getOrderIndex());
 			ee.setSets(e.getSets());
 			ee.setRepetitions(e.getRepetitions());
+			ee.setRepsMin(e.getRepsMin());
+			ee.setRepsMax(e.getRepsMax());
+			ee.setTempo(e.getTempo());
+			ee.setTechnique(e.getTechnique());
 			ee.setLoad(e.getLoad());
 			ee.setIntensityType(e.getIntensityType());
 			ee.setIntensityValue(e.getIntensityValue());
@@ -102,20 +107,39 @@ public class TrainingPersistenceAdapter implements TrainingRepository {
 			return ee;
 		}).toList();
 
+		List<ActivityBlockJpaEntity> blockEntities = domain.getActivityBlocks().stream().map(b -> {
+			ActivityBlockJpaEntity be = new ActivityBlockJpaEntity();
+			be.setId(b.getId());
+			be.setTrainingId(domain.getId());
+			be.setBlockType(b.getType());
+			be.setDescription(b.getDescription());
+			be.setDurationSeconds(b.getDurationSeconds());
+			be.setMet(b.getMet());
+			be.setOrderIndex(b.getOrderIndex());
+			return be;
+		}).toList();
+
 		entity.setExercises(exerciseEntities);
+		entity.setActivityBlocks(blockEntities);
 		return entity;
 	}
 
 	private Training toDomain(TrainingJpaEntity entity) {
 		List<ExercisePrescription> exercises = entity.getExercises().stream().map(ee -> new ExercisePrescription(
 				ee.getId(), ee.getExerciseId(), ee.getExerciseName(), ee.isCustomExercise(), ee.getOrderIndex(),
-				ee.getSets(), ee.getRepetitions(), ee.getLoad(), ee.getIntensityType(), ee.getIntensityValue(),
-				ee.getRestSeconds(), ee.getNotes())).toList();
+				ee.getSets(), ee.getRepetitions(), ee.getRepsMin(), ee.getRepsMax(), ee.getTempo(), ee.getTechnique(),
+				ee.getLoad(), ee.getIntensityType(), ee.getIntensityValue(), ee.getRestSeconds(), ee.getNotes()))
+			.toList();
+
+		List<ActivityBlock> blocks = entity.getActivityBlocks() == null ? List.of()
+				: entity.getActivityBlocks().stream().map(be -> new ActivityBlock(be.getId(), be.getBlockType(),
+						be.getDescription(), be.getDurationSeconds(), be.getMet(), be.getOrderIndex())).toList();
 
 		return new Training(entity.getId(), entity.getPeriodizationId(), entity.getPlanId(), entity.getAthleteId(),
 				entity.getCoachId(), entity.getName(), entity.getDescription(), entity.getWeekNumber(),
 				entity.getDayOfWeek(), entity.getStatus(), entity.isTemplate(), entity.getTemplateTrainingId(),
-				exercises, entity.getCreatedAt(), entity.getUpdatedAt(), entity.isDeleted(), entity.getDeletedAt());
+				exercises, blocks, entity.getCreatedAt(), entity.getUpdatedAt(), entity.isDeleted(),
+				entity.getDeletedAt());
 	}
 
 }

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 import com.fitness.procoach.training.domain.model.IntensityType;
+import com.fitness.procoach.training.domain.model.TrainingTechnique;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMin;
@@ -26,6 +27,15 @@ public record AddExerciseRequest(
 		int sets,
 		@Schema(description = "Repetições por série", example = "10")
 		int repetitions,
+		@Schema(description = "Limite mínimo da faixa de repetições (opcional, ex.: 12 em 12-15)", example = "12")
+		Integer repsMin,
+		@Schema(description = "Limite máximo da faixa de repetições (opcional, ex.: 15 em 12-15)", example = "15")
+		Integer repsMax,
+		@Schema(description = "Cadência de execução (opcional, ex.: 3-0-1-0)", example = "3-0-1-0")
+		String tempo,
+		@Schema(description = "Técnica avançada opcional (STRAIGHT_SET, DROP_SET, BI_SET, REST_PAUSE, etc.)",
+				example = "DROP_SET")
+		TrainingTechnique technique,
 		@Schema(description = "Carga utilizada (kg). Pode ser 0 ou null para exercícios de peso corporal", example = "60.0")
 		@DecimalMin(value = "0.0", message = "load não pode ser negativo") BigDecimal load,
 		@Schema(description = "Tipo de intensidade: PERCENT_1RM, RPE, RIR ou ABSOLUTE_LOAD", example = "RPE")
@@ -38,4 +48,11 @@ public record AddExerciseRequest(
 		@Schema(description = "Observações do coach sobre a prescrição",
 				example = "Cadência controlada na fase excêntrica.")
 		String notes) {
+
+	public AddExerciseRequest(UUID exerciseId, String exerciseName, boolean customExercise, int orderIndex, int sets,
+			int repetitions, BigDecimal load, IntensityType intensityType, BigDecimal intensityValue, int restSeconds,
+			String notes) {
+		this(exerciseId, exerciseName, customExercise, orderIndex, sets, repetitions, null, null, null, null, load,
+				intensityType, intensityValue, restSeconds, notes);
+	}
 }

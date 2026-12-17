@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.fitness.procoach.library.application.ExerciseApplicationService;
 import com.fitness.procoach.training.domain.model.ExercisePrescription;
 import com.fitness.procoach.training.domain.model.IntensityType;
+import com.fitness.procoach.training.domain.model.TrainingTechnique;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -21,6 +22,10 @@ public record ExercisePrescriptionResponse(
 		@Schema(description = "Posição do exercício na ordem de execução do treino", example = "1") int orderIndex,
 		@Schema(description = "Número de séries", example = "4") int sets,
 		@Schema(description = "Repetições por série", example = "10") int repetitions,
+		@Schema(description = "Limite mínimo da faixa de repetições (opcional)", example = "12") Integer repsMin,
+		@Schema(description = "Limite máximo da faixa de repetições (opcional)", example = "15") Integer repsMax,
+		@Schema(description = "Cadência de execução (opcional, ex.: 3-0-1-0)", example = "3-0-1-0") String tempo,
+		@Schema(description = "Técnica avançada opcional", example = "DROP_SET") TrainingTechnique technique,
 		@Schema(description = "Carga utilizada (kg)", example = "60.0") BigDecimal load,
 		@Schema(description = "Tipo de intensidade: PERCENT_1RM, RPE, RIR ou ABSOLUTE_LOAD",
 				example = "RPE") IntensityType intensityType,
@@ -44,7 +49,8 @@ public record ExercisePrescriptionResponse(
 	public static ExercisePrescriptionResponse from(ExercisePrescription e,
 			ExerciseApplicationService.ExerciseVersionStatus versionStatus) {
 		return new ExercisePrescriptionResponse(e.getId(), e.getExerciseId(), e.getExerciseName(), e.isCustomExercise(),
-				e.getOrderIndex(), e.getSets(), e.getRepetitions(), e.getLoad(), e.getIntensityType(),
+				e.getOrderIndex(), e.getSets(), e.getRepetitions(), e.getRepsMin(), e.getRepsMax(), e.getTempo(),
+				e.getTechnique(), e.getLoad(), e.getIntensityType(),
 				e.getIntensityValue(), e.getRestSeconds(), e.getNotes(),
 				versionStatus == null ? null : versionStatus.version(),
 				versionStatus != null && versionStatus.newerVersionAvailable(),

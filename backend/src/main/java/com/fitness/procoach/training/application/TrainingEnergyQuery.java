@@ -1,5 +1,6 @@
 package com.fitness.procoach.training.application;
 
+import com.fitness.procoach.training.domain.model.ActivityBlock;
 import com.fitness.procoach.training.domain.model.ActivityEnergyExpenditure;
 import com.fitness.procoach.training.domain.model.Training;
 import com.fitness.procoach.training.domain.model.TrainingPlan;
@@ -7,6 +8,7 @@ import com.fitness.procoach.training.domain.repository.TrainingPlanRepository;
 import com.fitness.procoach.training.domain.repository.TrainingRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -51,23 +53,46 @@ public class TrainingEnergyQuery {
 		}
 		List<Training> scheduledSessions = sessions.stream().filter(s -> !s.isTemplate()).toList();
 		List<Training> effectiveSessions = scheduledSessions.isEmpty() ? sessions : scheduledSessions;
-		int distinctDays = (int) effectiveSessions.stream()
+
+		// Seleciona uma semana representativa (menor weekNumber) para não duplicar blocos em planos multi-semana.
+		List<Training> representativeWeek = selectRepresentativeWeek(effectiveSessions);
+
+		int distinctDays = (int) representativeWeek.stream()
 				.map(Training::getDayOfWeek)
 				.distinct()
 				.count();
 		int daysPerWeek = Math.max(1, Math.min(7, distinctDays));
-		ActivityEnergyExpenditure strength = new ActivityEnergyExpenditure(
+
+		List<ActivityEnergyExpenditure> activities = new ArrayList<>();
+		activities.add(new ActivityEnergyExpenditure(
 				ActivityEnergyExpenditure.Modality.STRENGTH,
 				ActivityEnergyExpenditure.Modality.STRENGTH.defaultMet(),
 				DEFAULT_STRENGTH_DURATION_MINUTES,
-				daysPerWeek);
+				daysPerWeek));
+
+		// T-120 (#262): blocos de CARDIO e STRETCHING por dia alimentam automaticamente o cálculo semanal de METs.
+		for (Training session : representativeWeek) {
+			for (ActivityBlock block : session.getActivityBlocks()) {
+				activities.add(new ActivityEnergyExpenditure(
+						block.getType().toModality(),
+						block.getMet(),
+						block.durationMinutesRounded(),
+						1));
+			}
+		}
+
 		ActivityEnergyExpenditure.WeeklySummary summary = ActivityEnergyExpenditure.calculateWeekly(
-				List.of(strength), weightKg);
+				activities, weightKg);
 		return new TrainingEnergySummary(
 				summary.weeklyGrossKcal(),
 				summary.dailyAverageGrossKcal(),
 				summary.weeklyNetKcal(),
 				summary.dailyAverageNetKcal());
+	}
+
+	private static List<Training> selectRepresentativeWeek(List<Training> sessions) {
+		int minWeek = sessions.stream().mapToInt(Training::getWeekNumber).min().orElse(0);
+		return sessions.stream().filter(s -> s.getWeekNumber() == minWeek).toList();
 	}
 
 	/**

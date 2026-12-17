@@ -31,6 +31,7 @@ public record TrainingResponse(
 		@Schema(description = "true quando a sessão é um template semanal (T-119)", example = "false") boolean template,
 		@Schema(description = "Identificador da sessão-template de origem quando gerado automaticamente (T-119)") UUID templateTrainingId,
 		@Schema(description = "Prescrições de exercícios na ordem de execução") List<ExercisePrescriptionResponse> exercises,
+		@Schema(description = "Blocos não-resistidos (CARDIO e STRETCHING) da sessão (T-120)") List<ActivityBlockResponse> activityBlocks,
 		@Schema(description = "Data/hora de criação do registro", example = "2026-09-01T10:15:30Z") Instant createdAt,
 		@Schema(description = "Data/hora da última atualização", example = "2026-09-01T10:15:30Z") Instant updatedAt,
 		@Schema(description = "true quando o registro foi excluído logicamente (soft-delete)",
@@ -48,9 +49,14 @@ public record TrainingResponse(
 			.map(e -> ExercisePrescriptionResponse.from(e,
 				e.getExerciseId() == null ? null : versionStatuses.get(e.getExerciseId())))
 			.toList();
+		List<ActivityBlockResponse> blockResponses = t.getActivityBlocks()
+			.stream()
+			.map(ActivityBlockResponse::from)
+			.toList();
 		return new TrainingResponse(t.getId(), t.getPeriodizationId(), t.getPlanId(), t.getAthleteId(), t.getCoachId(), t.getName(),
 				t.getDescription(), t.getWeekNumber(), t.getDayOfWeek(), t.getStatus(), t.isTemplate(),
-				t.getTemplateTrainingId(), exerciseResponses, t.getCreatedAt(), t.getUpdatedAt(), t.isDeleted());
+				t.getTemplateTrainingId(), exerciseResponses, blockResponses, t.getCreatedAt(), t.getUpdatedAt(),
+				t.isDeleted());
 	}
 
 }

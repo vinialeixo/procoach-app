@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -237,5 +238,24 @@ public class TrainingPlanController {
 			.map(t -> TrainingResponse.from(t, statuses))
 			.toList();
 		return ResponseEntity.status(HttpStatus.CREATED).body(responses);
+	}
+
+	@Operation(summary = "Volume semanal por grupo muscular",
+			description = "Calcula e retorna as séries efetivas semanais agrupadas por grupo muscular para a versão "
+					+ "do plano informada (T-120).")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Volume semanal calculado com sucesso"),
+			@ApiResponse(responseCode = "404", description = "Plano não encontrado") })
+	@PreAuthorize("hasRole('COACH')")
+	@GetMapping("/{id}/weekly-volume")
+	public ResponseEntity<WeeklyVolumeResponse> weeklyVolume(@AuthenticationPrincipal Jwt jwt,
+			@Parameter(description = "Identificador da versão do plano") @PathVariable UUID id,
+			@Parameter(description = "Semana específica (opcional; usa a primeira semana disponível quando omitida)")
+			@RequestParam(required = false) Integer weekNumber) {
+		if (this.queryService.findTrainingPlanById(id, UUID.fromString(jwt.getSubject())).isEmpty()) {
+			return ResponseEntity.notFound().build();
+		}
+		TrainingQueryService.WeeklyVolumeSummary summary = this.queryService.calculateWeeklyVolume(id, weekNumber);
+		return ResponseEntity.ok(WeeklyVolumeResponse.from(summary));
 	}
 }

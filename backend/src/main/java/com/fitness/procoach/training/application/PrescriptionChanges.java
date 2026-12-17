@@ -38,6 +38,18 @@ final class PrescriptionChanges {
 		if (before.getRepetitions() != after.getRepetitions()) {
 			changes.add(new Change("repetitions", "repetições", before.getRepetitions(), after.getRepetitions(), true));
 		}
+		if (!Objects.equals(before.getRepsMin(), after.getRepsMin())) {
+			changes.add(new Change("repsMin", "reps mín.", before.getRepsMin(), after.getRepsMin(), true));
+		}
+		if (!Objects.equals(before.getRepsMax(), after.getRepsMax())) {
+			changes.add(new Change("repsMax", "reps máx.", before.getRepsMax(), after.getRepsMax(), true));
+		}
+		if (!Objects.equals(before.getTempo(), after.getTempo())) {
+			changes.add(new Change("tempo", "cadência", before.getTempo(), after.getTempo(), true));
+		}
+		if (before.getTechnique() != after.getTechnique()) {
+			changes.add(new Change("technique", "técnica", before.getTechnique(), after.getTechnique(), true));
+		}
 		if (decimalChanged(before.getLoad(), after.getLoad())) {
 			changes.add(new Change("load", "carga (kg)", before.getLoad(), after.getLoad(), true));
 		}
