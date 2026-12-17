@@ -6,24 +6,32 @@ import { SelectField } from "@/components/ui/SelectField";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TextareaField } from "@/components/ui/TextareaField";
 import {
+  AddActivityBlockPayload,
   AddExercisePayload,
   Exercise,
   ExercisePrescription,
   IntensityType,
   MUSCLE_GROUPS,
   MuscleGroup,
+  NonResistanceBlockType,
   SaveExercisePayload,
   TrainingSession,
+  TrainingTechnique,
   UpdateExercisePrescriptionPayload,
+  formatRepsLabel,
 } from "@/lib/training";
 import { ExerciseFormModal } from "./ExerciseFormModal";
 import {
+  BLOCK_TYPE_LABELS,
+  BLOCK_TYPE_OPTIONS,
   DAY_LABELS,
   EQUIPMENT_LABELS,
   INTENSITY_OPTIONS,
   MUSCLE_LABELS,
   STATUS_ACTION,
   STATUS_NEXT,
+  TECHNIQUE_LABELS,
+  TECHNIQUE_OPTIONS,
   errorMessage,
   movePrescription,
 } from "./training-constants";
@@ -57,6 +65,10 @@ interface SessionEditorViewProps {
   onUpdateExercise?: (id: string, payload: SaveExercisePayload) => Promise<Exercise>;
   saveExercisePending?: boolean;
   saveExerciseError?: unknown;
+  activityBlockPending?: boolean;
+  activityBlockError?: unknown;
+  onAddActivityBlock?: (payload: AddActivityBlockPayload) => Promise<void>;
+  onRemoveActivityBlock?: (blockId: string) => Promise<void>;
 }
 
 function parseOptionalIntensityValue(raw: unknown): number | null {
@@ -93,6 +105,10 @@ export function SessionEditorView({
   onUpdateExercise,
   saveExercisePending = false,
   saveExerciseError = null,
+  activityBlockPending = false,
+  activityBlockError = null,
+  onAddActivityBlock,
+  onRemoveActivityBlock,
 }: SessionEditorViewProps) {
   const [libraryName, setLibraryName] = useState("");
   const [libraryMuscle, setLibraryMuscle] = useState<MuscleGroup | "">("");
@@ -214,6 +230,12 @@ export function SessionEditorView({
     if (!selectedExercise) return;
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
+    const rawRepsMin = String(form.get("repsMin") ?? "").trim();
+    const rawRepsMax = String(form.get("repsMax") ?? "").trim();
+    const rawTempo = String(form.get("tempo") ?? "").trim();
+    const rawTechnique = String(form.get("technique") ?? "").trim();
+    const repsMin = rawRepsMin !== "" ? Number(rawRepsMin) : null;
+    const repsMax = rawRepsMax !== "" ? Number(rawRepsMax) : null;
     const payload: AddExercisePayload = {
       exerciseId: selectedExercise.id,
       exerciseName: selectedExercise.name,
@@ -221,6 +243,10 @@ export function SessionEditorView({
         Math.max(-1, ...selectedSession.exercises.map((exercise) => exercise.orderIndex)) + 1,
       sets: Number(form.get("sets")),
       repetitions: Number(form.get("repetitions")),
+      repsMin,
+      repsMax,
+      tempo: rawTempo || null,
+      technique: (rawTechnique as TrainingTechnique) || null,
       load: Number(form.get("load")),
       intensityType: String(form.get("intensityType")) as IntensityType,
       intensityValue: parseOptionalIntensityValue(form.get("intensityValue")),
@@ -235,11 +261,20 @@ export function SessionEditorView({
     event.preventDefault();
     if (!editingPrescription) return;
     const form = new FormData(event.currentTarget);
+    const rawIntensity = String(form.get("intensityValue") ?? "").trim();
+    const rawRepsMin = String(form.get("repsMin") ?? "").trim();
+    const rawRepsMax = String(form.get("repsMax") ?? "").trim();
+    const rawTempo = String(form.get("tempo") ?? "").trim();
+    const rawTechnique = String(form.get("technique") ?? "").trim();
     const payload: UpdateExercisePrescriptionPayload = {
       exerciseId: editingPrescription.exerciseId,
       exerciseName: String(form.get("exerciseName")),
       sets: Number(form.get("sets")),
       repetitions: Number(form.get("repetitions")),
+      repsMin: rawRepsMin !== "" ? Number(rawRepsMin) : null,
+      repsMax: rawRepsMax !== "" ? Number(rawRepsMax) : null,
+      tempo: rawTempo || null,
+      technique: (rawTechnique as TrainingTechnique) || null,
       load: Number(form.get("load")),
       intensityType: String(form.get("intensityType")) as IntensityType,
       intensityValue: parseOptionalIntensityValue(form.get("intensityValue")),
@@ -323,13 +358,15 @@ export function SessionEditorView({
                   )}
                 </div>
                 <span>
-                  {exercise.sets} séries × {exercise.repetitions} reps ·{" "}
+                  {exercise.sets} séries × {formatRepsLabel(exercise)} reps ·{" "}
                   {exercise.load == null || exercise.load === 0
                     ? "Peso corporal"
                     : `${exercise.load} kg`}{" "}
                   · {exercise.intensityType}
                   {exercise.intensityValue !== null ? ` ${exercise.intensityValue}` : ""} · descanso{" "}
                   {exercise.restSeconds}s
+                  {exercise.tempo ? ` · cadência ${exercise.tempo}` : ""}
+                  {exercise.technique ? ` · ${TECHNIQUE_LABELS[exercise.technique]}` : ""}
                 </span>
                 {exercise.notes && <small>Observações: {exercise.notes}</small>}
                 {exercise.newerVersionAvailable && exercise.currentExerciseId && (
@@ -640,6 +677,8 @@ export function SessionEditorView({
               <div className="training-page__form-grid training-page__form-grid--prescription">
                 <Field name="sets" label="Séries" type="number" min="1" step="1" required />
                 <Field name="repetitions" label="Repetições" type="number" min="1" step="1" required />
+                <Field name="repsMin" label="Reps mín. (opcional)" type="number" min="1" step="1" />
+                <Field name="repsMax" label="Reps máx. (opcional)" type="number" min="1" step="1" />
                 <Field name="load" label="Carga (kg)" hint="0 = peso corporal" type="number" min="0" step="0.1" required />
                 <SelectField
                   name="intensityType"
@@ -650,6 +689,13 @@ export function SessionEditorView({
                 />
                 <Field name="intensityValue" label="Valor da intensidade" type="number" min="0" step="0.1" />
                 <Field name="restSeconds" label="Descanso (segundos)" type="number" min="1" step="1" required />
+                <Field name="tempo" label="Cadência (opcional)" placeholder="Ex.: 3-0-1-0" />
+                <SelectField
+                  name="technique"
+                  label="Técnica (opcional)"
+                  options={TECHNIQUE_OPTIONS}
+                  placeholder="Nenhuma"
+                />
               </div>
               {Boolean(addExerciseError) && (
                 <p className="training-page__alert" role="alert">
@@ -658,6 +704,99 @@ export function SessionEditorView({
               )}
               <Button type="submit" loading={addExercisePending}>
                 Adicionar à sessão
+              </Button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {onAddActivityBlock && (
+        <div className="training-page__blocks-section">
+          <h3>Blocos de alongamento e cardio</h3>
+          {(selectedSession.activityBlocks ?? []).length > 0 ? (
+            <ul className="training-page__blocks-list">
+              {(selectedSession.activityBlocks ?? []).map((block) => (
+                <li key={block.id} className="training-page__block-item">
+                  <span>
+                    <strong>{BLOCK_TYPE_LABELS[block.type]}</strong> · {block.description} ·{" "}
+                    {Math.max(1, Math.round(block.durationSeconds / 60))} min
+                    {block.met != null ? ` · ${block.met} MET` : ""}
+                  </span>
+                  {onRemoveActivityBlock && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      fullWidth={false}
+                      disabled={selectedSession.status === "FINISHED" || activityBlockPending}
+                      onClick={() => onRemoveActivityBlock(block.id)}
+                    >
+                      Remover
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="training-page__muted">
+              Nenhum bloco de cardio ou alongamento cadastrado nesta sessão.
+            </p>
+          )}
+          {selectedSession.status !== "FINISHED" && (
+            <form
+              className="training-page__form training-page__form--inline"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const formEl = event.currentTarget;
+                const form = new FormData(formEl);
+                const rawMet = String(form.get("met") ?? "").trim();
+                const payload: AddActivityBlockPayload = {
+                  type: String(form.get("blockType")) as NonResistanceBlockType,
+                  description: String(form.get("blockDescription") ?? "").trim(),
+                  durationMinutes: Number(form.get("durationMinutes")),
+                  met: rawMet !== "" ? Number(rawMet) : null,
+                  orderIndex: (selectedSession.activityBlocks ?? []).length,
+                };
+                if (!payload.description || !payload.durationMinutes) return;
+                await onAddActivityBlock(payload);
+                formEl.reset();
+              }}
+            >
+              <div className="training-page__form-grid training-page__form-grid--prescription">
+                <SelectField
+                  name="blockType"
+                  label="Tipo de bloco"
+                  options={BLOCK_TYPE_OPTIONS}
+                  required
+                />
+                <Field
+                  name="blockDescription"
+                  label="Descrição do bloco"
+                  placeholder="Ex.: Esteira leve / Mobilidade de quadril"
+                  required
+                />
+                <Field
+                  name="durationMinutes"
+                  label="Duração (min)"
+                  type="number"
+                  min="1"
+                  step="1"
+                  required
+                />
+                <Field
+                  name="met"
+                  label="MET (opcional)"
+                  type="number"
+                  min="0.1"
+                  step="0.1"
+                />
+              </div>
+              {Boolean(activityBlockError) && (
+                <p className="training-page__alert" role="alert">
+                  {errorMessage(activityBlockError, "Não foi possível salvar o bloco da sessão.")}
+                </p>
+              )}
+              <Button type="submit" loading={activityBlockPending}>
+                Adicionar bloco
               </Button>
             </form>
           )}
@@ -763,6 +902,22 @@ export function SessionEditorView({
                 required
               />
               <Field
+                name="repsMin"
+                label="Reps mín. (opcional)"
+                type="number"
+                min="1"
+                step="1"
+                defaultValue={editingPrescription.repsMin ?? ""}
+              />
+              <Field
+                name="repsMax"
+                label="Reps máx. (opcional)"
+                type="number"
+                min="1"
+                step="1"
+                defaultValue={editingPrescription.repsMax ?? ""}
+              />
+              <Field
                 name="load"
                 label="Carga (kg)"
                 hint="0 = peso corporal"
@@ -795,6 +950,18 @@ export function SessionEditorView({
                 step="1"
                 defaultValue={editingPrescription.restSeconds}
                 required
+              />
+              <Field
+                name="tempo"
+                label="Cadência (opcional)"
+                defaultValue={editingPrescription.tempo ?? ""}
+              />
+              <SelectField
+                name="technique"
+                label="Técnica (opcional)"
+                options={TECHNIQUE_OPTIONS}
+                placeholder="Nenhuma"
+                defaultValue={editingPrescription.technique ?? ""}
               />
             </div>
             <TextareaField

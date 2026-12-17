@@ -1,19 +1,26 @@
 import { FormEvent, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { Column, DataTable } from "@/components/ui/DataTable";
 import { Field } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
 import { SelectField } from "@/components/ui/SelectField";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
+  Exercise,
+  Microcycle,
   Periodization,
   PlanComparison,
   TrainingPlan,
   TrainingSession,
   TrainingStatus,
+  WeeklySplit,
 } from "@/lib/training";
+import { PeriodizationSchedulePanel } from "./PeriodizationSchedulePanel";
+import { WeeklyVolumePanel } from "./WeeklyVolumePanel";
 import {
   DAY_LABELS,
   DAY_OPTIONS,
+  MICROCYCLE_LABELS,
   PLAN_STATUS_ACTION,
   STATUS_NEXT,
   errorMessage,
@@ -46,7 +53,45 @@ interface PlanOverviewViewProps {
   onOpenVersioning: () => void;
   onOpenComparing: () => void;
   onTransitionPlan: (targetStatus: TrainingStatus) => void;
+  exercises?: Exercise[];
+  saveSchedulePending?: boolean;
+  saveScheduleError?: unknown;
+  generateWeeksPending?: boolean;
+  generateWeeksError?: unknown;
+  replicateWeekPending?: boolean;
+  replicateWeekError?: unknown;
+  bulkUpdatePending?: boolean;
+  bulkUpdateError?: unknown;
+  onSaveSchedule?: (payload: {
+    microcycles: Microcycle[];
+    weeklySplits: WeeklySplit[];
+  }) => Promise<void>;
+  onGenerateWeeks?: (payload?: { fromWeek?: number; toWeek?: number }) => Promise<void>;
+  onReplicateWeek?: (sourceWeek: number, targetWeek: number) => Promise<void>;
+  onBulkUpdateWeek?: (payload: {
+    weekNumber: number;
+    sets?: number | null;
+    repsMin?: number | null;
+    repsMax?: number | null;
+  }) => Promise<void>;
 }
+
+type MatrixRow = {
+  id: string;
+  weekNumber: number;
+  microcycleType: Microcycle["type"] | null;
+  byDay: Map<number, TrainingSession[]>;
+};
+
+const SHORT_DAY_LABELS: Record<number, string> = {
+  1: "Seg",
+  2: "Ter",
+  3: "Qua",
+  4: "Qui",
+  5: "Sex",
+  6: "Sáb",
+  7: "Dom",
+};
 
 export function PlanOverviewView({
   selectedPeriodization,
@@ -71,10 +116,112 @@ export function PlanOverviewView({
   onOpenVersioning,
   onOpenComparing,
   onTransitionPlan,
+  exercises = [],
+  saveSchedulePending = false,
+  saveScheduleError = null,
+  generateWeeksPending = false,
+  generateWeeksError = null,
+  replicateWeekPending = false,
+  replicateWeekError = null,
+  bulkUpdatePending = false,
+  bulkUpdateError = null,
+  onSaveSchedule,
+  onGenerateWeeks,
+  onReplicateWeek,
+  onBulkUpdateWeek,
 }: PlanOverviewViewProps) {
   const [pendingTransition, setPendingTransition] = useState<TrainingStatus | null>(null);
-
+  const [viewMode, setViewMode] = useState<"matrix" | "list">("list");
   const [showNewSessionForm, setShowNewSessionForm] = useState(sessions.length === 0);
+  const [prefillSlot, setPrefillSlot] = useState<{ weekNumber: number; dayOfWeek: number } | null>(
+    null
+  );
+  const [replicateOpen, setReplicateOpen] = useState(false);
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
+
+  const sessionWeeks = Array.from(new Set(sessions.map((s) => s.weekNumber))).sort((a, b) => a - b);
+  const totalWeeks = Math.max(
+    selectedPeriodization?.totalWeeks ?? 0,
+    sessionWeeks.length ? Math.max(...sessionWeeks) : 0,
+    1
+  );
+  const microcycleByWeek = new Map(
+    (selectedPeriodization?.microcycles ?? []).map((m) => [m.weekNumber, m])
+  );
+
+  const matrixRows: MatrixRow[] = Array.from({ length: totalWeeks }, (_, idx) => {
+    const weekNumber = idx + 1;
+    const byDay = new Map<number, TrainingSession[]>();
+    for (const session of sessions) {
+      if (session.weekNumber !== weekNumber) continue;
+      const list = byDay.get(session.dayOfWeek) ?? [];
+      list.push(session);
+      byDay.set(session.dayOfWeek, list);
+    }
+    return {
+      id: `matrix-week-${weekNumber}`,
+      weekNumber,
+      microcycleType: microcycleByWeek.get(weekNumber)?.type ?? null,
+      byDay,
+    };
+  });
+
+  const matrixColumns: Column<MatrixRow>[] = [
+    {
+      key: "week",
+      header: "Semana",
+      render: (row) => (
+        <div className="training-page__matrix-week">
+          <span className="training-page__mono">SEM {row.weekNumber}</span>
+          {row.microcycleType && (
+            <small className="training-page__muted">
+              {MICROCYCLE_LABELS[row.microcycleType]}
+            </small>
+          )}
+        </div>
+      ),
+    },
+    ...[1, 2, 3, 4, 5, 6, 7].map((dayOfWeek) => ({
+      key: `day-${dayOfWeek}`,
+      header: SHORT_DAY_LABELS[dayOfWeek],
+      render: (row: MatrixRow) => {
+        const daySessions = row.byDay.get(dayOfWeek) ?? [];
+        if (daySessions.length === 0) {
+          return (
+            <button
+              type="button"
+              className="training-page__matrix-empty"
+              onClick={() => {
+                setPrefillSlot({ weekNumber: row.weekNumber, dayOfWeek });
+                setShowNewSessionForm(true);
+              }}
+              aria-label={`Criar sessão Semana ${row.weekNumber} ${DAY_LABELS[String(dayOfWeek)]}`}
+            >
+              + Criar
+            </button>
+          );
+        }
+        return (
+          <div className="training-page__matrix-cell">
+            {daySessions.map((session) => (
+              <button
+                key={session.id}
+                type="button"
+                aria-current={session.id === sessionId ? "true" : undefined}
+                className={`training-page__matrix-session ${
+                  session.id === sessionId ? "training-page__matrix-session--selected" : ""
+                }`}
+                onClick={() => onSelectSession(session.id)}
+              >
+                <strong>{session.name}</strong>
+                <small>{session.exercises.length} ex.</small>
+              </button>
+            ))}
+          </div>
+        );
+      },
+    })),
+  ];
 
   return (
     <>
@@ -147,19 +294,84 @@ export function PlanOverviewView({
       )}
 
       {selectedPlan && selectedPeriodization && (
-        <section className="training-page__section" aria-labelledby="training-sessions-title">
-          <div className="training-page__section-heading">
-            <div>
-              <p className="training-page__eyebrow">02 / Cronograma</p>
-              <h2 id="training-sessions-title">Sessões da periodização</h2>
-              <p className="training-page__muted">
-                {formatDate(selectedPeriodization.startDate)} — {formatDate(selectedPeriodization.endDate)}
-              </p>
-            </div>
-          </div>
+        <>
+          {onSaveSchedule && onGenerateWeeks && (
+            <PeriodizationSchedulePanel
+              key={selectedPeriodization.id}
+              periodization={selectedPeriodization}
+              selectedPlan={selectedPlan}
+              sessions={sessions}
+              saveSchedulePending={saveSchedulePending}
+              saveScheduleError={saveScheduleError}
+              generateWeeksPending={generateWeeksPending}
+              generateWeeksError={generateWeeksError}
+              onSaveSchedule={onSaveSchedule}
+              onGenerateWeeks={onGenerateWeeks}
+            />
+          )}
 
-          {sessions.length > 0 && (
-            <ol className="training-page__schedule">
+          <section className="training-page__section" aria-labelledby="training-sessions-title">
+            <div className="training-page__section-heading training-page__section-heading--split">
+              <div>
+                <p className="training-page__eyebrow">02 / Cronograma</p>
+                <h2 id="training-sessions-title">Sessões da periodização</h2>
+                <p className="training-page__muted">
+                  {formatDate(selectedPeriodization.startDate)} — {formatDate(selectedPeriodization.endDate)}
+                </p>
+              </div>
+              <div className="training-page__plan-actions">
+                <Button
+                  type="button"
+                  variant={viewMode === "matrix" ? "primary" : "ghost"}
+                  fullWidth={false}
+                  onClick={() => setViewMode("matrix")}
+                >
+                  Matriz semana × dia
+                </Button>
+                <Button
+                  type="button"
+                  variant={viewMode === "list" ? "primary" : "ghost"}
+                  fullWidth={false}
+                  onClick={() => setViewMode("list")}
+                >
+                  Lista
+                </Button>
+                {onReplicateWeek && sessionWeeks.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    fullWidth={false}
+                    onClick={() => setReplicateOpen(true)}
+                  >
+                    Replicar semana
+                  </Button>
+                )}
+                {onBulkUpdateWeek && sessionWeeks.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    fullWidth={false}
+                    onClick={() => setBulkEditOpen(true)}
+                  >
+                    Editar em lote
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {sessions.length > 0 && viewMode === "matrix" && (
+              <div className="training-page__matrix-wrap">
+                <DataTable
+                  columns={matrixColumns}
+                  rows={matrixRows}
+                  rowKey={(row) => row.id}
+                  caption="Matriz semana por dia da periodização"
+                />
+              </div>
+            )}
+
+            {sessions.length > 0 && viewMode === "list" && (
+              <ol className="training-page__schedule">
               {sessions.map((session) => (
                 <li
                   key={session.id}
@@ -227,13 +439,32 @@ export function PlanOverviewView({
           </div>
 
           {showNewSessionForm && (
-            <form className="training-page__form training-page__form--inline" onSubmit={onCreateSession}>
+            <form
+              key={`new-session-${prefillSlot?.weekNumber ?? "x"}-${prefillSlot?.dayOfWeek ?? "x"}`}
+              className="training-page__form training-page__form--inline"
+              onSubmit={onCreateSession}
+            >
               <h3>Adicionar sessão ao cronograma</h3>
               <div className="training-page__form-grid training-page__form-grid--session">
                 <Field name="name" label="Nome da sessão" required placeholder="Ex.: Treino A — superiores" />
                 <Field name="description" label="Descrição" placeholder="Foco da sessão" />
-                <Field name="weekNumber" label="Semana" type="number" min="1" step="1" required />
-                <SelectField name="dayOfWeek" label="Dia" options={DAY_OPTIONS} placeholder="Selecione o dia" required />
+                <Field
+                  name="weekNumber"
+                  label="Semana"
+                  type="number"
+                  min="1"
+                  step="1"
+                  defaultValue={prefillSlot?.weekNumber ?? ""}
+                  required
+                />
+                <SelectField
+                  name="dayOfWeek"
+                  label="Dia"
+                  options={DAY_OPTIONS}
+                  placeholder="Selecione o dia"
+                  defaultValue={prefillSlot ? String(prefillSlot.dayOfWeek) : ""}
+                  required
+                />
               </div>
               {Boolean(createSessionError) && (
                 <p className="training-page__alert" role="alert">
@@ -244,6 +475,117 @@ export function PlanOverviewView({
             </form>
           )}
         </section>
+
+          <WeeklyVolumePanel sessions={sessions} exercises={exercises} />
+        </>
+      )}
+
+      {/* Modal Replicar semana (T-121) */}
+      {onReplicateWeek && (
+        <Modal
+          open={replicateOpen}
+          title="Replicar semana"
+          onClose={() => setReplicateOpen(false)}
+        >
+          <form
+            className="training-page__form"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const sourceWeek = Number(form.get("sourceWeek"));
+              const targetWeek = Number(form.get("targetWeek"));
+              if (!sourceWeek || !targetWeek || sourceWeek === targetWeek) return;
+              await onReplicateWeek(sourceWeek, targetWeek);
+              setReplicateOpen(false);
+            }}
+          >
+            <div className="training-page__form-grid">
+              <SelectField
+                name="sourceWeek"
+                label="Semana de origem"
+                options={sessionWeeks.map((w) => ({ value: String(w), label: `Semana ${w}` }))}
+                defaultValue={String(sessionWeeks[0] ?? 1)}
+                required
+              />
+              <Field
+                name="targetWeek"
+                label="Semana de destino"
+                type="number"
+                min="1"
+                step="1"
+                defaultValue={(sessionWeeks[sessionWeeks.length - 1] ?? 1) + 1}
+                required
+              />
+            </div>
+            {Boolean(replicateWeekError) && (
+              <p className="training-page__alert" role="alert">
+                {errorMessage(replicateWeekError, "Não foi possível replicar a semana.")}
+              </p>
+            )}
+            <div className="training-page__plan-actions">
+              <Button type="button" variant="ghost" onClick={() => setReplicateOpen(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" loading={replicateWeekPending}>
+                Replicar sessões
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Modal Edição em lote de séries/reps (T-121) */}
+      {onBulkUpdateWeek && (
+        <Modal
+          open={bulkEditOpen}
+          title="Editar séries e repetições em lote"
+          onClose={() => setBulkEditOpen(false)}
+        >
+          <form
+            className="training-page__form"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const weekNumber = Number(form.get("weekNumber"));
+              const rawSets = String(form.get("sets") ?? "").trim();
+              const rawRepsMin = String(form.get("repsMin") ?? "").trim();
+              const rawRepsMax = String(form.get("repsMax") ?? "").trim();
+              await onBulkUpdateWeek({
+                weekNumber,
+                sets: rawSets !== "" ? Number(rawSets) : null,
+                repsMin: rawRepsMin !== "" ? Number(rawRepsMin) : undefined,
+                repsMax: rawRepsMax !== "" ? Number(rawRepsMax) : undefined,
+              });
+              setBulkEditOpen(false);
+            }}
+          >
+            <SelectField
+              name="weekNumber"
+              label="Semana alvo"
+              options={sessionWeeks.map((w) => ({ value: String(w), label: `Semana ${w}` }))}
+              defaultValue={String(sessionWeeks[0] ?? 1)}
+              required
+            />
+            <div className="training-page__form-grid">
+              <Field name="sets" label="Novas séries (opcional)" type="number" min="1" step="1" />
+              <Field name="repsMin" label="Reps mín. (opcional)" type="number" min="1" step="1" />
+              <Field name="repsMax" label="Reps máx. (opcional)" type="number" min="1" step="1" />
+            </div>
+            {Boolean(bulkUpdateError) && (
+              <p className="training-page__alert" role="alert">
+                {errorMessage(bulkUpdateError, "Não foi possível atualizar em lote.")}
+              </p>
+            )}
+            <div className="training-page__plan-actions">
+              <Button type="button" variant="ghost" onClick={() => setBulkEditOpen(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" loading={bulkUpdatePending}>
+                Aplicar na semana
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {selectedPlan && (
