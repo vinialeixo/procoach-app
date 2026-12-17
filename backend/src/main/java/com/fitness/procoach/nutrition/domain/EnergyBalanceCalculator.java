@@ -30,6 +30,33 @@ public final class EnergyBalanceCalculator {
 		return calculate(diet.calculateTotalsFromMeals().calories(), getKcal);
 	}
 
+	/**
+	 * Calcula o balanço energético integrado (T-117 / #259, Modelo Completo #251):
+	 * {@code GET = baseGetKcal (TMB × NEAT) + tefKcal + trainingKcal}.
+	 */
+	public static EnergyBalance calculate(Diet diet, BigDecimal tmbKcal, BigDecimal baseGetKcal,
+			BigDecimal tefKcal, BigDecimal trainingKcal) {
+		Objects.requireNonNull(diet, "diet");
+		return calculate(diet.calculateTotalsFromMeals().calories(), tmbKcal, baseGetKcal, tefKcal, trainingKcal);
+	}
+
+	public static EnergyBalance calculate(double dietCalories, BigDecimal tmbKcal, BigDecimal baseGetKcal,
+			BigDecimal tefKcal, BigDecimal trainingKcal) {
+		if (baseGetKcal == null || baseGetKcal.signum() <= 0) {
+			throw new IllegalArgumentException("baseGetKcal must be greater than zero");
+		}
+		BigDecimal tmb = tmbKcal != null ? tmbKcal.setScale(0, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+		BigDecimal neat = baseGetKcal.subtract(tmb).max(BigDecimal.ZERO).setScale(0, RoundingMode.HALF_UP);
+		BigDecimal tef = tefKcal != null ? tefKcal.max(BigDecimal.ZERO).setScale(0, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+		BigDecimal training = trainingKcal != null ? trainingKcal.max(BigDecimal.ZERO).setScale(0, RoundingMode.HALF_UP)
+				: BigDecimal.ZERO;
+		BigDecimal totalGet = baseGetKcal.add(tef).add(training).setScale(0, RoundingMode.HALF_UP);
+
+		EnergyBalance base = calculate(dietCalories, totalGet);
+		return new EnergyBalance(base.getKcal(), base.balanceKcal(), base.balancePercent(), base.classification(),
+				tmb, neat, tef, training);
+	}
+
 	public static EnergyBalance calculate(double dietCalories, BigDecimal getKcal) {
 		if (getKcal == null || getKcal.signum() <= 0) {
 			throw new IllegalArgumentException("getKcal must be greater than zero");

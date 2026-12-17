@@ -6,6 +6,7 @@ import com.fitness.procoach.coach.domain.CoachId;
 import com.fitness.procoach.assessment.application.AssessmentApplicationService;
 import com.fitness.procoach.audit.application.AuditData;
 import com.fitness.procoach.notification.application.NotificationService;
+import com.fitness.procoach.training.application.TrainingEnergyQuery;
 import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.nutrition.domain.AiPlanProposal;
 import com.fitness.procoach.nutrition.domain.AthleteId;
@@ -46,15 +47,25 @@ public class DietApplicationService {
 	private final CoachApplicationService coachService;
 	private final AthleteAccessService athleteAccessService;
 	private final AssessmentApplicationService assessmentService;
+	private final TrainingEnergyQuery trainingEnergyQuery;
 	private final AuditService auditService;
 	private final NotificationService notificationService;
 
 	public DietApplicationService(DietRepository repository, CoachApplicationService coachService,
 			AthleteAccessService athleteAccessService, AssessmentApplicationService assessmentService,
 			AuditService auditService, NotificationService notificationService) {
+		this(repository, coachService, athleteAccessService, assessmentService, null, auditService,
+				notificationService);
+	}
+
+	public DietApplicationService(DietRepository repository, CoachApplicationService coachService,
+			AthleteAccessService athleteAccessService, AssessmentApplicationService assessmentService,
+			TrainingEnergyQuery trainingEnergyQuery, AuditService auditService,
+			NotificationService notificationService) {
 		this.notificationService = notificationService;
 		this.auditService = auditService;
 		this.assessmentService = assessmentService;
+		this.trainingEnergyQuery = trainingEnergyQuery;
 		this.repository = repository;
 		this.coachService = coachService;
 		this.athleteAccessService = athleteAccessService;
@@ -257,7 +268,7 @@ public class DietApplicationService {
 		AssessmentApplicationService.EnergyProfile profile = assessmentService
 				.latestEnergyProfile(diet.athleteId().value())
 				.orElseThrow(() -> new NoAssessmentException(diet.athleteId().value()));
-		EnergyBalance balance = EnergyBalanceCalculator.calculate(diet, profile.getKcal());
+		EnergyBalance balance = calculateIntegratedBalance(diet, profile);
 		return new DietWithEnergyBalance(diet, profile, balance);
 	}
 
@@ -269,7 +280,7 @@ public class DietApplicationService {
 		AssessmentApplicationService.EnergyProfile profile = assessmentService
 				.latestEnergyProfile(diet.athleteId().value())
 				.orElseThrow(() -> new NoAssessmentException(diet.athleteId().value()));
-		EnergyBalance balance = EnergyBalanceCalculator.calculate(diet, profile.getKcal());
+		EnergyBalance balance = calculateIntegratedBalance(diet, profile);
 		return new DietWithEnergyBalance(diet, profile, balance);
 	}
 
@@ -285,8 +296,17 @@ public class DietApplicationService {
 				.latestEnergyProfile(diet.athleteId().value())
 				.orElseThrow(() -> new IllegalStateException(
 						"Athlete has no assessment; register one to calculate the energy balance"));
-		return new DietEnergyBalance(diet, profile,
-				EnergyBalanceCalculator.calculate(diet, profile.getKcal()));
+		return new DietEnergyBalance(diet, profile, calculateIntegratedBalance(diet, profile));
+	}
+
+	private EnergyBalance calculateIntegratedBalance(Diet diet,
+			AssessmentApplicationService.EnergyProfile profile) {
+		java.math.BigDecimal trainingKcal = trainingEnergyQuery != null
+				? trainingEnergyQuery.estimateForAthlete(diet.athleteId().value(), profile.weightKg())
+						.dailyAverageNetKcal()
+				: java.math.BigDecimal.ZERO;
+		return EnergyBalanceCalculator.calculate(diet, profile.tmbKcal(), profile.getKcal(),
+				java.math.BigDecimal.ZERO, trainingKcal);
 	}
 
 	/**

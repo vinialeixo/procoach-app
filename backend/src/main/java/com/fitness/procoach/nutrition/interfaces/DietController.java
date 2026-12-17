@@ -22,6 +22,7 @@ import com.fitness.procoach.nutrition.interfaces.AddSupplementRequest;
 import com.fitness.procoach.nutrition.interfaces.AiPlanProposalRequest;
 import com.fitness.procoach.nutrition.interfaces.AiPlanProposalResponse;
 import com.fitness.procoach.security.application.CoachAthleteAccessGuard;
+import com.fitness.procoach.training.application.TrainingEnergyQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -66,15 +67,17 @@ public class DietController {
 	private final CoachApplicationService coachService;
 	private final AthleteAccessService athleteAccessService;
 	private final AssessmentApplicationService assessmentService;
+	private final TrainingEnergyQuery trainingEnergyQuery;
 	private final CoachAthleteAccessGuard coachAthleteGuard;
 
 	public DietController(DietApplicationService service, CoachApplicationService coachService,
 			AthleteAccessService athleteAccessService, AssessmentApplicationService assessmentService,
-			CoachAthleteAccessGuard coachAthleteGuard) {
+			TrainingEnergyQuery trainingEnergyQuery, CoachAthleteAccessGuard coachAthleteGuard) {
 		this.service = service;
 		this.coachService = coachService;
 		this.athleteAccessService = athleteAccessService;
 		this.assessmentService = assessmentService;
+		this.trainingEnergyQuery = trainingEnergyQuery;
 		this.coachAthleteGuard = coachAthleteGuard;
 	}
 
@@ -93,10 +96,15 @@ public class DietController {
 	private DietResponse toDietResponse(Diet diet, AssessmentApplicationService.EnergyProfile profile) {
 		double weightKg = profile != null ? profile.weightKg().doubleValue() : 0.0;
 		Double tmbKcal = profile != null ? profile.tmbKcal().doubleValue() : null;
-		Double getKcal = profile != null ? profile.getKcal().doubleValue() : null;
+		BigDecimal trainingKcal = profile != null
+				? trainingEnergyQuery.estimateForAthlete(diet.athleteId().value(), profile.weightKg())
+						.dailyAverageNetKcal()
+				: BigDecimal.ZERO;
 		EnergyBalance balance = profile != null
-				? EnergyBalanceCalculator.calculate(diet, profile.getKcal())
+				? EnergyBalanceCalculator.calculate(diet, profile.tmbKcal(), profile.getKcal(),
+						BigDecimal.ZERO, trainingKcal)
 				: null;
+		Double getKcal = balance != null ? balance.getKcal().doubleValue() : null;
 		diet.evaluateWarnings(profile != null ? weightKg : null, tmbKcal, getKcal);
 		return DietResponse.from(diet, weightKg, balance);
 	}
