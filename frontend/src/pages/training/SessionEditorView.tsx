@@ -640,7 +640,7 @@ export function SessionEditorView({
               <div className="training-page__form-grid training-page__form-grid--prescription">
                 <Field name="sets" label="Séries" type="number" min="1" step="1" required />
                 <Field name="repetitions" label="Repetições" type="number" min="1" step="1" required />
-                <Field name="load" label="Carga (kg — 0 = peso corporal)" type="number" min="0" step="0.1" required />
+                <Field name="load" label="Carga (kg)" hint="0 = peso corporal" type="number" min="0" step="0.1" required />
                 <SelectField
                   name="intensityType"
                   label="Intensidade"
@@ -764,7 +764,8 @@ export function SessionEditorView({
               />
               <Field
                 name="load"
-                label="Carga (kg — 0 = peso corporal)"
+                label="Carga (kg)"
+                hint="0 = peso corporal"
                 type="number"
                 min="0"
                 step="0.1"
