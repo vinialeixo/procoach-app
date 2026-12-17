@@ -101,6 +101,7 @@ public record DietResponse(
         EnergyBalanceResponse energyBalanceResponse = null;
         if (balance != null) {
             energyBalanceResponse = new EnergyBalanceResponse(
+                    balance.tmbKcal(), balance.neatKcal(), balance.tefKcal(), balance.trainingKcal(),
                     balance.getKcal(), balance.balanceKcal(), balance.balancePercent(), balance.classification().name());
         }
 
@@ -132,13 +133,17 @@ public record DietResponse(
     }
 
     /**
-     * Balanço energético simplificado para inclusão na DietResponse (T-089).
+     * Balanço energético integrado para inclusão na DietResponse (T-089 / T-117).
      */
-    @Schema(description = "Balanço energético da dieta vs GET da avaliação mais recente.")
+    @Schema(description = "Balanço energético da dieta vs GET integrado (TMB + NEAT + TEF + treino).")
     public record EnergyBalanceResponse(
-            @Schema(description = "Gasto energético total (kcal/dia)", example = "1602") BigDecimal getKcal,
-            @Schema(description = "Calorias da dieta menos o GET (kcal/dia); negativo = déficit", example = "-202") BigDecimal balanceKcal,
-            @Schema(description = "Balanço em % do GET", example = "-12.61") BigDecimal balancePercent,
+            @Schema(description = "Taxa metabólica basal (kcal/dia)", example = "1335") BigDecimal tmbKcal,
+            @Schema(description = "Parcela de atividade não-exercício / NEAT (kcal/dia)", example = "267") BigDecimal neatKcal,
+            @Schema(description = "Efeito térmico dos alimentos / TEF (kcal/dia)", example = "0") BigDecimal tefKcal,
+            @Schema(description = "Gasto médio diário líquido de treino via METs (kcal/dia)", example = "291") BigDecimal trainingKcal,
+            @Schema(description = "Gasto energético total integrado (kcal/dia)", example = "1893") BigDecimal getKcal,
+            @Schema(description = "Calorias da dieta menos o GET (kcal/dia); negativo = déficit", example = "-493") BigDecimal balanceKcal,
+            @Schema(description = "Balanço em % do GET", example = "-26.04") BigDecimal balancePercent,
             @Schema(description = "DEFICIT, MAINTENANCE (±5% do GET) ou SURPLUS", example = "DEFICIT") String classification) {
     }
 }

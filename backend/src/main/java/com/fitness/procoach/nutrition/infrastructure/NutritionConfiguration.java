@@ -4,6 +4,7 @@ import com.fitness.procoach.athlete.application.AthleteAccessService;
 import com.fitness.procoach.assessment.application.AssessmentApplicationService;
 import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.notification.application.NotificationService;
+import com.fitness.procoach.training.application.TrainingEnergyQuery;
 import com.fitness.procoach.coach.application.CoachApplicationService;
 import com.fitness.procoach.nutrition.application.DietApplicationService;
 import com.fitness.procoach.nutrition.application.FoodApplicationService;
@@ -21,10 +22,10 @@ public class NutritionConfiguration {
 	@Bean
 	public DietApplicationService dietApplicationService(DietRepository repository,
 			CoachApplicationService coachService, AthleteAccessService athleteAccessService,
-			AssessmentApplicationService assessmentService, AuditService auditService,
-			NotificationService notificationService) {
+			AssessmentApplicationService assessmentService, TrainingEnergyQuery trainingEnergyQuery,
+			AuditService auditService, NotificationService notificationService) {
 		return new DietApplicationService(repository, coachService, athleteAccessService, assessmentService,
-				auditService, notificationService);
+				trainingEnergyQuery, auditService, notificationService);
 	}
 
 	@Bean
