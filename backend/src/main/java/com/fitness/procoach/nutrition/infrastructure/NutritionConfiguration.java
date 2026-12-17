@@ -21,11 +21,12 @@ public class NutritionConfiguration {
 
 	@Bean
 	public DietApplicationService dietApplicationService(DietRepository repository,
+			FoodRepository foodRepository,
 			CoachApplicationService coachService, AthleteAccessService athleteAccessService,
 			AssessmentApplicationService assessmentService, TrainingEnergyQuery trainingEnergyQuery,
 			AuditService auditService, NotificationService notificationService) {
-		return new DietApplicationService(repository, coachService, athleteAccessService, assessmentService,
-				trainingEnergyQuery, auditService, notificationService);
+		return new DietApplicationService(repository, foodRepository, coachService, athleteAccessService,
+				assessmentService, trainingEnergyQuery, auditService, notificationService);
 	}
 
 	@Bean

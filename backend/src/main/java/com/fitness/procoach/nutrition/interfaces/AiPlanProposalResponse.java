@@ -124,7 +124,8 @@ public record AiPlanProposalResponse(
 
     private static MealItemResponse mapItem(MealItem item) {
         return new MealItemResponse(item.id().value(), item.foodId(), item.name(), item.source(),
-                item.kind(), item.state(), item.quantityG(), item.householdMeasure(),
+                item.kind(), item.state(), item.quantityG(), item.quantityUnit(), item.quantityValue(),
+                item.foodGroup(), item.estimatedCookedWeightG(), item.householdMeasure(),
                 item.preparation(), item.macrosSnapshot().calories(), item.macrosSnapshot().protein(),
                 item.macrosSnapshot().carbohydrates(), item.macrosSnapshot().fat());
     }

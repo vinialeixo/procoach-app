@@ -24,12 +24,18 @@ public class MealItem {
     private final FoodKind kind;
     private final FoodState state;
     private final double quantityG;
+    private final QuantityUnit quantityUnit;
+    private final double quantityValue;
+    private final String foodGroup;
+    private final Double estimatedCookedWeightG;
     private final String householdMeasure;
     private final String preparation;
     private final Macronutrients macrosSnapshot;
 
     private MealItem(MealItemId id, String foodId, String name, FoodSource source,
                      FoodKind kind, FoodState state, double quantityG,
+                     QuantityUnit quantityUnit, double quantityValue,
+                     String foodGroup, Double estimatedCookedWeightG,
                      String householdMeasure, String preparation,
                      Macronutrients macrosSnapshot) {
         this.id = Objects.requireNonNull(id, "id");
@@ -42,20 +48,58 @@ public class MealItem {
             throw new IllegalArgumentException("quantityG must be positive");
         }
         this.quantityG = quantityG;
+        this.quantityUnit = quantityUnit != null ? quantityUnit : QuantityUnit.GRAM;
+        if (quantityValue <= 0) {
+            throw new IllegalArgumentException("quantityValue must be positive");
+        }
+        this.quantityValue = quantityValue;
+        this.foodGroup = foodGroup == null || foodGroup.isBlank() ? null : foodGroup.trim();
+        if (estimatedCookedWeightG != null && estimatedCookedWeightG <= 0) {
+            throw new IllegalArgumentException("estimatedCookedWeightG must be positive when informed");
+        }
+        this.estimatedCookedWeightG = estimatedCookedWeightG;
         this.householdMeasure = householdMeasure; // opcional
         this.preparation = preparation; // opcional
         this.macrosSnapshot = Objects.requireNonNull(macrosSnapshot, "macrosSnapshot");
     }
 
     /**
-     * Cria um novo item de refeição.
+     * Cria um novo item de refeição (retrocompatível: assume {@link QuantityUnit#GRAM}).
      */
     public static MealItem create(String foodId, String name, FoodSource source,
                                   FoodKind kind, FoodState state, double quantityG,
                                   String householdMeasure, String preparation,
                                   Macronutrients macrosSnapshot) {
+        return create(foodId, name, source, kind, state, quantityG,
+                QuantityUnit.GRAM, quantityG, null, null,
+                householdMeasure, preparation, macrosSnapshot);
+    }
+
+    /**
+     * Cria um novo item de refeição com unidade de medida, snapshot de grupo alimentar
+     * e peso cozido estimado opcional (T-122 / #264 / decisão #252 Opção 2).
+     */
+    public static MealItem create(String foodId, String name, FoodSource source,
+                                  FoodKind kind, FoodState state, double quantityG,
+                                  QuantityUnit quantityUnit, double quantityValue,
+                                  String foodGroup, Double estimatedCookedWeightG,
+                                  String householdMeasure, String preparation,
+                                  Macronutrients macrosSnapshot) {
         return new MealItem(MealItemId.random(), foodId, name, source, kind, state,
-                quantityG, householdMeasure, preparation, macrosSnapshot);
+                quantityG, quantityUnit, quantityValue, foodGroup, estimatedCookedWeightG,
+                householdMeasure, preparation, macrosSnapshot);
+    }
+
+    /**
+     * Reconstrói a partir do estado persistido (retrocompatível).
+     */
+    public static MealItem reconstitute(MealItemId id, String foodId, String name,
+                                        FoodSource source, FoodKind kind, FoodState state,
+                                        double quantityG, String householdMeasure,
+                                        String preparation, Macronutrients macrosSnapshot) {
+        return reconstitute(id, foodId, name, source, kind, state, quantityG,
+                QuantityUnit.GRAM, quantityG, null, null,
+                householdMeasure, preparation, macrosSnapshot);
     }
 
     /**
@@ -63,9 +107,12 @@ public class MealItem {
      */
     public static MealItem reconstitute(MealItemId id, String foodId, String name,
                                         FoodSource source, FoodKind kind, FoodState state,
-                                        double quantityG, String householdMeasure,
+                                        double quantityG, QuantityUnit quantityUnit,
+                                        double quantityValue, String foodGroup,
+                                        Double estimatedCookedWeightG, String householdMeasure,
                                         String preparation, Macronutrients macrosSnapshot) {
         return new MealItem(id, foodId, name, source, kind, state, quantityG,
+                quantityUnit, quantityValue, foodGroup, estimatedCookedWeightG,
                 householdMeasure, preparation, macrosSnapshot);
     }
 
@@ -76,8 +123,29 @@ public class MealItem {
      */
     public MealItem update(double quantityG, String householdMeasure, String preparation,
                            Macronutrients macrosSnapshot) {
+        return update(quantityG, QuantityUnit.GRAM, quantityG, this.estimatedCookedWeightG,
+                householdMeasure, preparation, macrosSnapshot);
+    }
+
+    /**
+     * Atualiza quantidade (em gramas e unidade), peso cozido estimado, medida caseira,
+     * modo de preparo e snapshot de macros preservando identidade e snapshot de grupo alimentar (T-122).
+     */
+    public MealItem update(double quantityG, QuantityUnit quantityUnit, double quantityValue,
+                           Double estimatedCookedWeightG, String householdMeasure,
+                           String preparation, Macronutrients macrosSnapshot) {
         return new MealItem(this.id, this.foodId, this.name, this.source, this.kind, this.state,
-                quantityG, householdMeasure, preparation, macrosSnapshot);
+                quantityG, quantityUnit, quantityValue, this.foodGroup, estimatedCookedWeightG,
+                householdMeasure, preparation, macrosSnapshot);
+    }
+
+    /**
+     * Cria uma cópia deste item com novo {@link MealItemId} (usado ao duplicar refeição ou versionar dieta).
+     */
+    public MealItem copyWithNewId() {
+        return new MealItem(MealItemId.random(), this.foodId, this.name, this.source, this.kind,
+                this.state, this.quantityG, this.quantityUnit, this.quantityValue, this.foodGroup,
+                this.estimatedCookedWeightG, this.householdMeasure, this.preparation, this.macrosSnapshot);
     }
 
     public MealItemId id() {
@@ -106,6 +174,22 @@ public class MealItem {
 
     public double quantityG() {
         return quantityG;
+    }
+
+    public QuantityUnit quantityUnit() {
+        return quantityUnit;
+    }
+
+    public double quantityValue() {
+        return quantityValue;
+    }
+
+    public String foodGroup() {
+        return foodGroup;
+    }
+
+    public Double estimatedCookedWeightG() {
+        return estimatedCookedWeightG;
     }
 
     public String householdMeasure() {

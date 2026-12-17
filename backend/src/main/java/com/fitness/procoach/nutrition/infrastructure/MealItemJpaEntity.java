@@ -3,6 +3,7 @@ package com.fitness.procoach.nutrition.infrastructure;
 import com.fitness.procoach.nutrition.domain.FoodKind;
 import com.fitness.procoach.nutrition.domain.FoodSource;
 import com.fitness.procoach.nutrition.domain.FoodState;
+import com.fitness.procoach.nutrition.domain.QuantityUnit;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -48,6 +49,19 @@ public class MealItemJpaEntity {
 
     @Column(name = "quantity_g", nullable = false)
     private double quantityG;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "quantity_unit", nullable = false, length = 32)
+    private QuantityUnit quantityUnit = QuantityUnit.GRAM;
+
+    @Column(name = "quantity_value", nullable = false)
+    private double quantityValue;
+
+    @Column(name = "food_group", length = 120)
+    private String foodGroup;
+
+    @Column(name = "estimated_cooked_weight_g")
+    private Double estimatedCookedWeightG;
 
     @Column(name = "household_measure")
     private String householdMeasure;
@@ -132,6 +146,38 @@ public class MealItemJpaEntity {
 
     public void setQuantityG(double quantityG) {
         this.quantityG = quantityG;
+    }
+
+    public QuantityUnit getQuantityUnit() {
+        return quantityUnit;
+    }
+
+    public void setQuantityUnit(QuantityUnit quantityUnit) {
+        this.quantityUnit = quantityUnit;
+    }
+
+    public double getQuantityValue() {
+        return quantityValue;
+    }
+
+    public void setQuantityValue(double quantityValue) {
+        this.quantityValue = quantityValue;
+    }
+
+    public String getFoodGroup() {
+        return foodGroup;
+    }
+
+    public void setFoodGroup(String foodGroup) {
+        this.foodGroup = foodGroup;
+    }
+
+    public Double getEstimatedCookedWeightG() {
+        return estimatedCookedWeightG;
+    }
+
+    public void setEstimatedCookedWeightG(Double estimatedCookedWeightG) {
+        this.estimatedCookedWeightG = estimatedCookedWeightG;
     }
 
     public String getHouseholdMeasure() {
