@@ -300,6 +300,61 @@ describe("TrainingPage (Issues #39, #40, #41)", () => {
     });
   });
 
+  it("permite criar nova versão do plano em branco com copySessions: false (T-115 / #257)", async () => {
+    const user = userEvent.setup();
+    setupMocks();
+
+    vi.mocked(apiClient.post).mockResolvedValue({
+      data: {
+        id: "plan-2",
+        athleteId: "ath-1",
+        periodizationId: "per-1",
+        version: 2,
+        name: "Hipertrofia Fase 1 (v2)",
+        description: "Novo ciclo em branco",
+        status: "DRAFT",
+        previousVersionId: "plan-1",
+        deleted: false,
+      },
+    });
+
+    render(
+      <QueryClientProvider client={createClient()}>
+        <MemoryRouter
+          initialEntries={[
+            "/coach/training?athlete=ath-1&periodization=per-1&plan=plan-1",
+          ]}
+        >
+          <Routes>
+            <Route path="/coach/training" element={<TrainingPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Criar nova versão" })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Criar nova versão" }));
+
+    const blankRadio = screen.getByLabelText(/Começar em branco/i) as HTMLInputElement;
+    await user.click(blankRadio);
+    expect(blankRadio.checked).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Criar versão" }));
+
+    await waitFor(() => {
+      expect(apiClient.post).toHaveBeenCalledWith(
+        "/api/training/plans/plan-1/versions",
+        expect.objectContaining({
+          copySessions: false,
+        }),
+        expect.any(Object)
+      );
+    });
+  });
+
   it("busca sessões filtrando por planId diretamente no backend (Issue #45)", async () => {
     setupMocks();
 

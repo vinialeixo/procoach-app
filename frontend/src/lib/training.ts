@@ -148,7 +148,7 @@ export type ExercisePrescription = {
   orderIndex: number;
   sets: number;
   repetitions: number;
-  load: number;
+  load: number | null;
   intensityType: IntensityType;
   intensityValue: number | null;
   restSeconds: number;
@@ -203,7 +203,7 @@ export type AddExercisePayload = {
   orderIndex: number;
   sets: number;
   repetitions: number;
-  load: number;
+  load: number | null;
   intensityType: IntensityType;
   intensityValue: number | null;
   restSeconds: number;
@@ -215,7 +215,7 @@ export type UpdateExercisePrescriptionPayload = {
   exerciseName: string;
   sets: number;
   repetitions: number;
-  load: number;
+  load: number | null;
   intensityType: IntensityType;
   /** Contrato T-113 (#255): opcional (null permitido) e aceita 0 para RIR. */
   intensityValue: number | null;

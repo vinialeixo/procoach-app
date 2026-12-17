@@ -324,8 +324,10 @@ export function SessionEditorView({
                 </div>
                 <span>
                   {exercise.sets} séries × {exercise.repetitions} reps ·{" "}
-                  {exercise.load === 0 ? "Peso corporal" : `${exercise.load} kg`} ·{" "}
-                  {exercise.intensityType}
+                  {exercise.load == null || exercise.load === 0
+                    ? "Peso corporal"
+                    : `${exercise.load} kg`}{" "}
+                  · {exercise.intensityType}
                   {exercise.intensityValue !== null ? ` ${exercise.intensityValue}` : ""} · descanso{" "}
                   {exercise.restSeconds}s
                 </span>
@@ -766,7 +768,7 @@ export function SessionEditorView({
                 type="number"
                 min="0"
                 step="0.1"
-                defaultValue={editingPrescription.load}
+                defaultValue={editingPrescription.load ?? 0}
                 required
               />
               <SelectField

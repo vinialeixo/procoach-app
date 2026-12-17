@@ -135,7 +135,7 @@ export function AthleteTrainingPage() {
                                 <li key={exercise.id}>
                                   <strong>{exercise.exerciseName}</strong>
                                   <span>{exercise.sets} séries × {exercise.repetitions} repetições</span>
-                                  {exercise.load > 0 ? (
+                                  {(exercise.load ?? 0) > 0 ? (
                                     <span>Carga: {exercise.load} kg</span>
                                   ) : (
                                     <span>Peso corporal</span>
@@ -233,7 +233,7 @@ function AthletePlanHistoryItem({
                         <li key={exercise.id}>
                           {exercise.exerciseName} · {exercise.sets}×
                           {exercise.repetitions}
-                          {exercise.load > 0 ? ` · ${exercise.load} kg` : ""}
+                          {(exercise.load ?? 0) > 0 ? ` · ${exercise.load} kg` : " · Peso corporal"}
                           {intensityLabel ? (
                             <>
                               {" · "}
