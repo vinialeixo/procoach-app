@@ -4,15 +4,6 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
-@media (max-width: 860px) {
-  .auth-layout {
-    grid-template-columns: 1fr;
-  }
-  .auth-layout__brand {
-    display: none;
-  }
-}
-
 .auth-layout__brand {
   background: var(--color-surface-dark);
   color: var(--color-ink-on-dark);
@@ -98,4 +89,13 @@
 .auth-layout__panel-inner {
   width: 100%;
   max-width: 380px;
+}
+
+@media (max-width: 860px) {
+  .auth-layout {
+    grid-template-columns: 1fr;
+  }
+  .auth-layout__brand {
+    display: none;
+  }
 }
