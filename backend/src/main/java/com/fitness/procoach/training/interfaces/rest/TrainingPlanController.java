@@ -9,9 +9,11 @@ import com.fitness.procoach.coach.application.CoachApplicationService;
 import com.fitness.procoach.security.application.CoachAthleteAccessGuard;
 import com.fitness.procoach.training.application.CreateTrainingPlanUseCase;
 import com.fitness.procoach.training.application.CreateTrainingPlanVersionUseCase;
+import com.fitness.procoach.training.application.GenerateWeeklyTrainingsUseCase;
 import com.fitness.procoach.training.application.SoftDeleteTrainingPlanUseCase;
 import com.fitness.procoach.training.application.TrainingQueryService;
 import com.fitness.procoach.training.application.TransitionTrainingPlanStatusUseCase;
+import com.fitness.procoach.training.domain.model.Training;
 import com.fitness.procoach.training.domain.model.TrainingPlan;
 
 import org.springframework.http.HttpStatus;
@@ -49,6 +51,8 @@ public class TrainingPlanController {
 
 	private final SoftDeleteTrainingPlanUseCase softDeleteUseCase;
 
+	private final GenerateWeeklyTrainingsUseCase generateWeeklyTrainingsUseCase;
+
 	private final TrainingQueryService queryService;
 
 	private final CoachApplicationService coachService;
@@ -60,13 +64,16 @@ public class TrainingPlanController {
 	public TrainingPlanController(CreateTrainingPlanUseCase createTrainingPlanUseCase,
 			CreateTrainingPlanVersionUseCase createVersionUseCase,
 			TransitionTrainingPlanStatusUseCase transitionStatusUseCase,
-			SoftDeleteTrainingPlanUseCase softDeleteUseCase, TrainingQueryService queryService,
+			SoftDeleteTrainingPlanUseCase softDeleteUseCase,
+			GenerateWeeklyTrainingsUseCase generateWeeklyTrainingsUseCase,
+			TrainingQueryService queryService,
 			CoachApplicationService coachService, AthleteAccessService athleteAccessService,
 			CoachAthleteAccessGuard coachAthleteGuard) {
 		this.createTrainingPlanUseCase = createTrainingPlanUseCase;
 		this.createVersionUseCase = createVersionUseCase;
 		this.transitionStatusUseCase = transitionStatusUseCase;
 		this.softDeleteUseCase = softDeleteUseCase;
+		this.generateWeeklyTrainingsUseCase = generateWeeklyTrainingsUseCase;
 		this.queryService = queryService;
 		this.coachService = coachService;
 		this.athleteAccessService = athleteAccessService;
@@ -205,5 +212,30 @@ public class TrainingPlanController {
 			@Parameter(description = "Identificador do plano") @PathVariable UUID id) {
 		this.softDeleteUseCase.execute(id, UUID.fromString(jwt.getSubject()));
 		return ResponseEntity.noContent().build();
+	}
+
+	@Operation(summary = "Gerar semanas de treino a partir das sessões-template",
+			description = "Instancia automaticamente as sessões-template do plano para o intervalo de semanas "
+					+ "solicitado (ou para todas as semanas da periodização). Idempotente: não sobrescreve sessões "
+					+ "já existentes (T-119).")
+	@ApiResponses({
+			@ApiResponse(responseCode = "201", description = "Semanas geradas com sucesso"),
+			@ApiResponse(responseCode = "400", description = "Intervalo de semanas inválido"),
+			@ApiResponse(responseCode = "404", description = "Plano não encontrado"),
+			@ApiResponse(responseCode = "409", description = "Plano finalizado ou sem sessões-template") })
+	@PreAuthorize("hasRole('COACH')")
+	@PostMapping("/{id}/generate-weeks")
+	public ResponseEntity<List<TrainingResponse>> generateWeeks(@AuthenticationPrincipal Jwt jwt,
+			@Parameter(description = "Identificador da versão do plano") @PathVariable UUID id,
+			@Valid @RequestBody(required = false) GenerateWeeklyTrainingsRequest request) {
+		Integer fromWeek = request != null ? request.fromWeek() : null;
+		Integer toWeek = request != null ? request.toWeek() : null;
+		List<Training> generated = this.generateWeeklyTrainingsUseCase.execute(id, UUID.fromString(jwt.getSubject()),
+				fromWeek, toWeek);
+		var statuses = this.queryService.exerciseVersionStatuses(generated);
+		List<TrainingResponse> responses = generated.stream()
+			.map(t -> TrainingResponse.from(t, statuses))
+			.toList();
+		return ResponseEntity.status(HttpStatus.CREATED).body(responses);
 	}
 }

@@ -29,6 +29,10 @@ public class Training {
 
 	private TrainingStatus status;
 
+	private final boolean template;
+
+	private final UUID templateTrainingId;
+
 	private final List<ExercisePrescription> exercises;
 
 	private final Instant createdAt;
@@ -43,6 +47,14 @@ public class Training {
 			String description,
 			int weekNumber, int dayOfWeek, TrainingStatus status, List<ExercisePrescription> exercises,
 			Instant createdAt, Instant updatedAt, boolean deleted, Instant deletedAt) {
+		this(id, periodizationId, planId, athleteId, coachId, name, description, weekNumber, dayOfWeek, status, false,
+				null, exercises, createdAt, updatedAt, deleted, deletedAt);
+	}
+
+	public Training(UUID id, UUID periodizationId, UUID planId, UUID athleteId, UUID coachId, String name,
+			String description, int weekNumber, int dayOfWeek, TrainingStatus status, boolean template,
+			UUID templateTrainingId, List<ExercisePrescription> exercises, Instant createdAt, Instant updatedAt,
+			boolean deleted, Instant deletedAt) {
 		this.id = Objects.requireNonNull(id, "id must not be null");
 		this.periodizationId = Objects.requireNonNull(periodizationId,
 				"periodizationId must not be null — training must be linked to a periodization");
@@ -55,6 +67,8 @@ public class Training {
 		this.weekNumber = weekNumber;
 		this.dayOfWeek = dayOfWeek;
 		this.status = Objects.requireNonNull(status, "status must not be null");
+		this.template = template;
+		this.templateTrainingId = templateTrainingId;
 		this.exercises = new ArrayList<>(exercises != null ? exercises : List.of());
 		this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
 		this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
@@ -67,7 +81,22 @@ public class Training {
 		Objects.requireNonNull(planId, "planId must not be null — training must belong to a plan version");
 		Instant now = Instant.now();
 		return new Training(UUID.randomUUID(), periodizationId, planId, athleteId, coachId, name, description, weekNumber,
-				dayOfWeek, TrainingStatus.DRAFT, List.of(), now, now, false, null);
+				dayOfWeek, TrainingStatus.DRAFT, false, null, List.of(), now, now, false, null);
+	}
+
+	/**
+	 * Cria uma sessao-template (T-119) vinculada a uma versao do plano, usada como molde para
+	 * geracao automatica de semanas.
+	 */
+	public static Training createTemplate(UUID periodizationId, UUID planId, UUID athleteId, UUID coachId, String name,
+			String description, int dayOfWeek) {
+		Objects.requireNonNull(planId, "planId must not be null — training template must belong to a plan version");
+		if (dayOfWeek < 1 || dayOfWeek > 7) {
+			throw new IllegalArgumentException("dayOfWeek must be between 1 and 7, got: " + dayOfWeek);
+		}
+		Instant now = Instant.now();
+		return new Training(UUID.randomUUID(), periodizationId, planId, athleteId, coachId, name, description, 0,
+				dayOfWeek, TrainingStatus.DRAFT, true, null, List.of(), now, now, false, null);
 	}
 
 	private static String requireText(String value, String field) {
@@ -156,8 +185,31 @@ public class Training {
 					e.getIntensityType(), e.getIntensityValue(), e.getRestSeconds(), e.getNotes()))
 			.toList();
 		return new Training(UUID.randomUUID(), this.periodizationId, newPlanId, this.athleteId, this.coachId,
-				this.name, this.description, this.weekNumber, this.dayOfWeek, TrainingStatus.DRAFT, copies, now, now,
-				false, null);
+				this.name, this.description, this.weekNumber, this.dayOfWeek, TrainingStatus.DRAFT, this.template,
+				this.templateTrainingId, copies, now, now, false, null);
+	}
+
+	/**
+	 * Instancia esta sessao-template para uma semana alvo (T-119), copiando todas as prescricoes
+	 * com novos ids em status {@link TrainingStatus#DRAFT}.
+	 */
+	public Training instantiateForWeek(int targetWeekNumber) {
+		ensureNotDeleted();
+		if (!this.template) {
+			throw new IllegalStateException("Only template trainings can be instantiated for a week: " + this.id);
+		}
+		if (targetWeekNumber < 1) {
+			throw new IllegalArgumentException("targetWeekNumber must be >= 1, got: " + targetWeekNumber);
+		}
+		Instant now = Instant.now();
+		List<ExercisePrescription> copies = this.exercises.stream()
+			.map(e -> new ExercisePrescription(UUID.randomUUID(), e.getExerciseId(), e.getExerciseName(),
+					e.isCustomExercise(), e.getOrderIndex(), e.getSets(), e.getRepetitions(), e.getLoad(),
+					e.getIntensityType(), e.getIntensityValue(), e.getRestSeconds(), e.getNotes()))
+			.toList();
+		return new Training(UUID.randomUUID(), this.periodizationId, this.planId, this.athleteId, this.coachId,
+				this.name, this.description, targetWeekNumber, this.dayOfWeek, TrainingStatus.DRAFT, false, this.id,
+				copies, now, now, false, null);
 	}
 
 	/**
@@ -276,6 +328,14 @@ public class Training {
 
 	public TrainingStatus getStatus() {
 		return this.status;
+	}
+
+	public boolean isTemplate() {
+		return this.template;
+	}
+
+	public UUID getTemplateTrainingId() {
+		return this.templateTrainingId;
 	}
 
 	public List<ExercisePrescription> getExercises() {

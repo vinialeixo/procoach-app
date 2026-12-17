@@ -2,15 +2,21 @@ package com.fitness.procoach.training.infrastructure.persistence;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import com.fitness.procoach.training.domain.model.PeriodizationStatus;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 @Entity
@@ -41,6 +47,14 @@ public class PeriodizationJpaEntity {
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private PeriodizationStatus status;
+
+	@OneToMany(mappedBy = "periodizationId", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+	@OrderBy("weekNumber ASC")
+	private List<MicrocycleJpaEntity> microcycles = new ArrayList<>();
+
+	@OneToMany(mappedBy = "periodizationId", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+	@OrderBy("dayOfWeek ASC")
+	private List<WeeklySplitJpaEntity> weeklySplits = new ArrayList<>();
 
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
@@ -151,6 +165,22 @@ public class PeriodizationJpaEntity {
 
 	public void setDeletedAt(Instant deletedAt) {
 		this.deletedAt = deletedAt;
+	}
+
+	public List<MicrocycleJpaEntity> getMicrocycles() {
+		return this.microcycles;
+	}
+
+	public void setMicrocycles(List<MicrocycleJpaEntity> microcycles) {
+		this.microcycles = microcycles;
+	}
+
+	public List<WeeklySplitJpaEntity> getWeeklySplits() {
+		return this.weeklySplits;
+	}
+
+	public void setWeeklySplits(List<WeeklySplitJpaEntity> weeklySplits) {
+		this.weeklySplits = weeklySplits;
 	}
 
 }

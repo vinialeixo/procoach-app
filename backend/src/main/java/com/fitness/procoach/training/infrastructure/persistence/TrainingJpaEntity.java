@@ -53,6 +53,12 @@ public class TrainingJpaEntity {
 	@Column(nullable = false)
 	private TrainingStatus status;
 
+	@Column(name = "is_template", nullable = false)
+	private boolean template;
+
+	@Column(name = "template_training_id")
+	private UUID templateTrainingId;
+
 	@OneToMany(mappedBy = "trainingId", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
 	@OrderBy("orderIndex ASC")
 	private List<ExercisePrescriptionJpaEntity> exercises = new ArrayList<>();
@@ -150,6 +156,22 @@ public class TrainingJpaEntity {
 
 	public void setStatus(TrainingStatus status) {
 		this.status = status;
+	}
+
+	public boolean isTemplate() {
+		return this.template;
+	}
+
+	public void setTemplate(boolean template) {
+		this.template = template;
+	}
+
+	public UUID getTemplateTrainingId() {
+		return this.templateTrainingId;
+	}
+
+	public void setTemplateTrainingId(UUID templateTrainingId) {
+		this.templateTrainingId = templateTrainingId;
 	}
 
 	public List<ExercisePrescriptionJpaEntity> getExercises() {

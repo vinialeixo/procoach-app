@@ -28,6 +28,8 @@ public record TrainingResponse(
 		@Schema(description = "Semana da periodização em que o treino ocorre", example = "1") int weekNumber,
 		@Schema(description = "Dia da semana do treino (1 = segunda-feira, 7 = domingo)", example = "1") int dayOfWeek,
 		@Schema(description = "Status do treino (DRAFT, IN_REVIEW, ACTIVE, FINISHED)", example = "DRAFT") TrainingStatus status,
+		@Schema(description = "true quando a sessão é um template semanal (T-119)", example = "false") boolean template,
+		@Schema(description = "Identificador da sessão-template de origem quando gerado automaticamente (T-119)") UUID templateTrainingId,
 		@Schema(description = "Prescrições de exercícios na ordem de execução") List<ExercisePrescriptionResponse> exercises,
 		@Schema(description = "Data/hora de criação do registro", example = "2026-09-01T10:15:30Z") Instant createdAt,
 		@Schema(description = "Data/hora da última atualização", example = "2026-09-01T10:15:30Z") Instant updatedAt,
@@ -47,8 +49,8 @@ public record TrainingResponse(
 				e.getExerciseId() == null ? null : versionStatuses.get(e.getExerciseId())))
 			.toList();
 		return new TrainingResponse(t.getId(), t.getPeriodizationId(), t.getPlanId(), t.getAthleteId(), t.getCoachId(), t.getName(),
-				t.getDescription(), t.getWeekNumber(), t.getDayOfWeek(), t.getStatus(), exerciseResponses,
-				t.getCreatedAt(), t.getUpdatedAt(), t.isDeleted());
+				t.getDescription(), t.getWeekNumber(), t.getDayOfWeek(), t.getStatus(), t.isTemplate(),
+				t.getTemplateTrainingId(), exerciseResponses, t.getCreatedAt(), t.getUpdatedAt(), t.isDeleted());
 	}
 
 }

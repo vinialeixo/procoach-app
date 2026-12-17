@@ -77,6 +77,8 @@ public class TrainingPersistenceAdapter implements TrainingRepository {
 		entity.setWeekNumber(domain.getWeekNumber());
 		entity.setDayOfWeek(domain.getDayOfWeek());
 		entity.setStatus(domain.getStatus());
+		entity.setTemplate(domain.isTemplate());
+		entity.setTemplateTrainingId(domain.getTemplateTrainingId());
 		entity.setCreatedAt(domain.getCreatedAt());
 		entity.setUpdatedAt(domain.getUpdatedAt());
 		entity.setDeleted(domain.isDeleted());
@@ -111,10 +113,9 @@ public class TrainingPersistenceAdapter implements TrainingRepository {
 				ee.getRestSeconds(), ee.getNotes())).toList();
 
 		return new Training(entity.getId(), entity.getPeriodizationId(), entity.getPlanId(), entity.getAthleteId(),
-				entity.getCoachId(),
-				entity.getName(), entity.getDescription(), entity.getWeekNumber(), entity.getDayOfWeek(),
-				entity.getStatus(), exercises, entity.getCreatedAt(), entity.getUpdatedAt(), entity.isDeleted(),
-				entity.getDeletedAt());
+				entity.getCoachId(), entity.getName(), entity.getDescription(), entity.getWeekNumber(),
+				entity.getDayOfWeek(), entity.getStatus(), entity.isTemplate(), entity.getTemplateTrainingId(),
+				exercises, entity.getCreatedAt(), entity.getUpdatedAt(), entity.isDeleted(), entity.getDeletedAt());
 	}
 
 }

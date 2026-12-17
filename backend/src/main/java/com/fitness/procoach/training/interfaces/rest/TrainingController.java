@@ -106,7 +106,7 @@ public class TrainingController {
 		// do usuário autenticado (subject do JWT) na camada de aplicação.
 		Training training = this.createTrainingUseCase.execute(request.periodizationId(), request.planId(), request.athleteId(),
 				UUID.fromString(jwt.getSubject()), request.name(), request.description(), request.weekNumber(),
-				request.dayOfWeek());
+				request.dayOfWeek(), request.isTemplate());
 		return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(training));
 	}
 
