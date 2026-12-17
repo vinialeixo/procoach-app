@@ -30,7 +30,7 @@ export function WeeklyVolumePanel({ sessions, exercises }: WeeklyVolumePanelProp
       <div className="training-page__section-heading training-page__section-heading--split">
         <div>
           <p className="training-page__eyebrow">Volume semanal</p>
-          <h3 id="weekly-volume-title">Séries efetivas por agrupamento</h3>
+          <h3 id="weekly-volume-title">Volume efetivo na semana</h3>
         </div>
         <label className="training-page__volume-week">
           <span>Semana</span>
