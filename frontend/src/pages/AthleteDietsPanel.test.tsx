@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -171,5 +172,27 @@ describe("AthleteDietsPanel", () => {
 
     const cta = await screen.findByRole("link", { name: "Registrar avaliação" });
     expect(cta).toHaveAttribute("href", "/coach/athletes/ath-1/assessments/new");
+  });
+
+  it("displays 'Arquivar dieta' label and modal copy for APPROVED diet (#282)", async () => {
+    const user = userEvent.setup();
+    const approvedDiet = { ...baseDiet, status: "APPROVED" };
+
+    vi.mocked(apiClient.get).mockImplementation((url) => {
+      if (url === "/diets/history") return Promise.resolve({ data: [approvedDiet] });
+      if (url === "/assessments") return Promise.resolve({ data: [] });
+      if (url === "/diets/diet-2/energy-balance") {
+        return Promise.reject({ response: { status: 409 } });
+      }
+      return Promise.reject(new Error(`Unexpected URL: ${url}`));
+    });
+
+    renderPanel();
+
+    const archiveBtn = await screen.findByRole("button", { name: "Arquivar dieta" });
+    expect(archiveBtn).toBeInTheDocument();
+
+    await user.click(archiveBtn);
+    expect(screen.getByRole("heading", { name: "Arquivar dieta" })).toBeInTheDocument();
   });
 });

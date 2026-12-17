@@ -513,7 +513,7 @@ export function AthleteDietsPanel({ athleteId }: { athleteId: string }) {
                   to={`/coach/athletes/${athleteId}/diets/${current.id}/new-version`} variant="ghost">Nova versão (não sobrescreve)</ButtonLink>
                 {nextTransition ? (
                   <Button onClick={() => setPendingTransition(nextTransition)}>
-                    {TRANSITION_ACTION[nextTransition]}
+                    {TRANSITION_ACTION[current.status]}
                   </Button>
                 ) : (
                   <p className="diets__flow-end">
@@ -580,7 +580,7 @@ export function AthleteDietsPanel({ athleteId }: { athleteId: string }) {
 
       <Modal
         open={pendingTransition !== null}
-        title={pendingTransition ? TRANSITION_COPY[pendingTransition].title : ""}
+        title={pendingTransition && current ? TRANSITION_COPY[current.status].title : ""}
         onClose={closeTransitionModal}
       >
         {pendingTransition && current && (
@@ -589,7 +589,7 @@ export function AthleteDietsPanel({ athleteId }: { athleteId: string }) {
               <StatusBadge status={current.status} /> →{" "}
               <StatusBadge status={pendingTransition} />
             </p>
-            <p>{TRANSITION_COPY[pendingTransition].body(current.version)}</p>
+            <p>{TRANSITION_COPY[current.status].body(current.version)}</p>
             {transitionError && (
               <p className="diets__error" role="alert">
                 Não foi possível concluir a transição. Verifique o estado atual da

@@ -1,4 +1,4 @@
-.athlete-content { display: grid; gap: var(--space-4); }
+.athlete-content { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--space-4); }
 .athlete-content h1, .athlete-content h2, .athlete-content p { margin: 0; }
 .athlete-content__card {
   display: grid; gap: var(--space-3); padding: var(--space-5);
