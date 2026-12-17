@@ -32,8 +32,10 @@
 .athlete-notifications__panel {
   position: absolute;
   z-index: 10;
-  top: calc(100% + 0.5rem);
-  right: 0;
+  top: auto;
+  bottom: calc(100% + 0.5rem);
+  left: 0;
+  right: auto;
   width: min(24rem, calc(100vw - 2rem));
   max-height: min(32rem, calc(100vh - 7rem));
   overflow: auto;
@@ -41,6 +43,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md, 0.5rem);
   background: var(--color-surface);
+  color: var(--color-ink);
   box-shadow: 0 0.75rem 2rem rgb(20 30 50 / 16%);
 }
 

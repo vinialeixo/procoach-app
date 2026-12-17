@@ -37,6 +37,8 @@
 
 .athlete-detail__id {
   display: inline-block;
+  max-width: 100%;
+  word-break: break-all;
   margin-top: var(--space-1);
   font-family: var(--font-mono);
   font-size: var(--text-xs);

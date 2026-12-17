@@ -1,3 +1,7 @@
+.assessments {
+  min-width: 0;
+}
+
 .assessments__header {
   display: flex;
   align-items: center;
