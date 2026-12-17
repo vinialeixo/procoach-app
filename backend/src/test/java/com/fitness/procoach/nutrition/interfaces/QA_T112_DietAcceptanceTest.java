@@ -154,9 +154,9 @@ class QA_T112_DietAcceptanceTest {
 				.andExpect(jsonPath("$.targets.protein").value(180.0))
 				.andExpect(jsonPath("$.totals.calories").value(473.0))
 				.andExpect(jsonPath("$.totals.protein").value(75.0))
-				.andExpect(jsonPath("$.energyBalance.balanceKcal").value(-1105));
+				.andExpect(jsonPath("$.energyBalance.balanceKcal").value(-1182));
 
-		// Remove todos os itens: totals e energyBalance voltam para targetMacros (2400 vs 1578 = +822 SURPLUS)
+		// Remove todos os itens: totals e energyBalance voltam para targetMacros (2400 vs 1655 = +745 SURPLUS)
 		mockMvc.perform(delete("/api/v1/diets/{id}/meals/{mealId}/items/{itemId}", dietId, meal1, item1)
 						.header("Authorization", bearer(coach)))
 				.andExpect(status().isOk())
@@ -167,7 +167,7 @@ class QA_T112_DietAcceptanceTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.targets.calories").value(2400.0))
 				.andExpect(jsonPath("$.totals.calories").value(2400.0))
-				.andExpect(jsonPath("$.energyBalance.balanceKcal").value(822))
+				.andExpect(jsonPath("$.energyBalance.balanceKcal").value(745))
 				.andExpect(jsonPath("$.energyBalance.classification").value("SURPLUS"));
 	}
 

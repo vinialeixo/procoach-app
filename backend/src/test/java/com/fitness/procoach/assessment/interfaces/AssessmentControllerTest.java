@@ -224,4 +224,67 @@ class AssessmentControllerTest {
 						.header("Authorization", bearer(coachB)))
 				.andExpect(status().isNotFound());
 	}
+
+	// ---- T-116 (#258): equações de TMB e activityFactor ----
+
+	@Test
+	void registraAvaliacaoComEquacaoPadraoECustomizada() throws Exception {
+		String coach = registerCoach(mockMvc, uniqueEmail("coach-t116"));
+		String athlete = registerAthlete(mockMvc, coach);
+
+		// Omitindo bmrEquation e activityFactor -> defaults HARRIS_BENEDICT e 1.2
+		mockMvc.perform(post("/api/v1/assessments")
+						.header("Authorization", bearer(coach))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(validRequestJson(athlete, "2026-09-01")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.bmrEquation").value("HARRIS_BENEDICT"))
+				.andExpect(jsonPath("$.activityFactor").value(1.2));
+
+		// Informando KATCH_MCARDLE com bodyFatPercentage e activityFactor=1.55
+		String katchJson = """
+				{
+					"athleteId": "%s",
+					"assessmentDate": "2026-10-01",
+					"weightKg": 80.0,
+					"heightCm": 180.0,
+					"bodyFatPercentage": 15.0,
+					"bmrEquation": "KATCH_MCARDLE",
+					"activityFactor": 1.55
+				}
+				""".formatted(athlete);
+
+		mockMvc.perform(post("/api/v1/assessments")
+						.header("Authorization", bearer(coach))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(katchJson))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.bmrEquation").value("KATCH_MCARDLE"))
+				.andExpect(jsonPath("$.activityFactor").value(1.55))
+				.andExpect(jsonPath("$.metrics.tmbKcal").value(1839))
+				.andExpect(jsonPath("$.metrics.getKcal").value(2850));
+	}
+
+	@Test
+	void katchMcArdleSemBodyFatRetorna400() throws Exception {
+		String coach = registerCoach(mockMvc, uniqueEmail("coach-t116-err"));
+		String athlete = registerAthlete(mockMvc, coach);
+
+		String invalidJson = """
+				{
+					"athleteId": "%s",
+					"assessmentDate": "2026-10-01",
+					"weightKg": 80.0,
+					"heightCm": 180.0,
+					"bmrEquation": "KATCH_MCARDLE",
+					"activityFactor": 1.4
+				}
+				""".formatted(athlete);
+
+		mockMvc.perform(post("/api/v1/assessments")
+						.header("Authorization", bearer(coach))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(invalidJson))
+				.andExpect(status().isBadRequest());
+	}
 }

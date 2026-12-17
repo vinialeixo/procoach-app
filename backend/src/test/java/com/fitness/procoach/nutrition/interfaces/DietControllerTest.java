@@ -281,14 +281,14 @@ class DietControllerTest {
 								""".formatted(athleteId)))
 				.andExpect(status().isCreated());
 
-		// Dieta de 2500 kcal contra GET 1578: superávit de 922 kcal.
+		// Dieta de 2500 kcal contra GET 1655 (Harris-Benedict padrão, T-116): superávit de 845 kcal.
 		mockMvc.perform(get("/api/v1/diets/{id}/energy-balance", dietId)
 						.header("Authorization", bearer(coach)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.dietId").value(dietId))
-				.andExpect(jsonPath("$.tmbKcal").value(1315))
-				.andExpect(jsonPath("$.getKcal").value(1578))
-				.andExpect(jsonPath("$.balanceKcal").value(922))
+				.andExpect(jsonPath("$.tmbKcal").value(1379))
+				.andExpect(jsonPath("$.getKcal").value(1655))
+				.andExpect(jsonPath("$.balanceKcal").value(845))
 				.andExpect(jsonPath("$.classification").value("SURPLUS"))
 				.andExpect(jsonPath("$.basedOnAssessmentDate").value("2026-09-01"));
 	}
@@ -340,8 +340,8 @@ class DietControllerTest {
 		mockMvc.perform(get("/api/v1/diets/energy-balance").param("athleteId", athleteId)
 						.header("Authorization", bearer(athleteToken(athleteId))))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.getKcal").value(1578))
-				.andExpect(jsonPath("$.balanceKcal").value(922))
+				.andExpect(jsonPath("$.getKcal").value(1655))
+				.andExpect(jsonPath("$.balanceKcal").value(845))
 				.andExpect(jsonPath("$.classification").value("SURPLUS"));
 	}
 
@@ -613,12 +613,12 @@ class DietControllerTest {
 				.andReturn();
 		String itemId = JsonPath.read(addedItem.getResponse().getContentAsString(), "$.meals[0].items[0].id");
 
-		// Energy balance usa calculateTotalsFromMeals() (143 kcal contra GET 1578 -> DEFICIT -1435)
+		// Energy balance usa calculateTotalsFromMeals() (143 kcal contra GET 1655 -> DEFICIT -1512)
 		mockMvc.perform(get("/api/v1/diets/{id}/energy-balance", dietId)
 						.header("Authorization", bearer(coach)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.calories").value(143.0))
-				.andExpect(jsonPath("$.balanceKcal").value(-1435))
+				.andExpect(jsonPath("$.balanceKcal").value(-1512))
 				.andExpect(jsonPath("$.classification").value("DEFICIT"));
 
 		// Edita MealItem via PUT: atualiza snapshot, recalcula totals, preserva targets e registra AuditLog

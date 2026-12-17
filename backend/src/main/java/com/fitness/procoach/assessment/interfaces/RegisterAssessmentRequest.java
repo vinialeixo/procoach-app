@@ -1,6 +1,8 @@
 package com.fitness.procoach.assessment.interfaces;
 
+import com.fitness.procoach.assessment.domain.BmrEquation;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
@@ -30,5 +32,9 @@ public record RegisterAssessmentRequest(
 		@Schema(description = "CircunferÃªncia da cintura em centÃ­metros", example = "84.0")
 		@Positive(message = "waistCm deve ser positivo") BigDecimal waistCm,
 		@Schema(description = "CircunferÃªncia do quadril em centÃ­metros", example = "98.0")
-		@Positive(message = "hipCm deve ser positivo") BigDecimal hipCm) {
+		@Positive(message = "hipCm deve ser positivo") BigDecimal hipCm,
+		@Schema(description = "Equação de TMB (padrão HARRIS_BENEDICT)", example = "HARRIS_BENEDICT")
+		BmrEquation bmrEquation,
+		@Schema(description = "Fator de atividade / NEAT (padrão 1.2)", example = "1.55")
+		@DecimalMin(value = "1.0", message = "activityFactor deve ser >= 1.0") BigDecimal activityFactor) {
 }

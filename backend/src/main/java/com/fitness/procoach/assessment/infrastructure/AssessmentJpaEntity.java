@@ -1,7 +1,10 @@
 package com.fitness.procoach.assessment.infrastructure;
 
+import com.fitness.procoach.assessment.domain.BmrEquation;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
@@ -46,6 +49,13 @@ public class AssessmentJpaEntity {
 
 	@Column(name = "hip_cm", precision = 5, scale = 2)
 	private BigDecimal hipCm;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "bmr_equation", nullable = false, length = 32)
+	private BmrEquation bmrEquation = BmrEquation.DEFAULT;
+
+	@Column(name = "activity_factor", nullable = false, precision = 4, scale = 2)
+	private BigDecimal activityFactor = new BigDecimal("1.20");
 
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
@@ -137,6 +147,22 @@ public class AssessmentJpaEntity {
 
 	public void setHipCm(BigDecimal hipCm) {
 		this.hipCm = hipCm;
+	}
+
+	public BmrEquation getBmrEquation() {
+		return bmrEquation;
+	}
+
+	public void setBmrEquation(BmrEquation bmrEquation) {
+		this.bmrEquation = bmrEquation;
+	}
+
+	public BigDecimal getActivityFactor() {
+		return activityFactor;
+	}
+
+	public void setActivityFactor(BigDecimal activityFactor) {
+		this.activityFactor = activityFactor;
 	}
 
 	public Instant getCreatedAt() {

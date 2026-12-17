@@ -25,6 +25,8 @@ final class AssessmentMapper {
 		entity.setMuscleMassKg(m.muscleMassKg());
 		entity.setWaistCm(m.waistCm());
 		entity.setHipCm(m.hipCm());
+		entity.setBmrEquation(assessment.bmrEquation());
+		entity.setActivityFactor(assessment.activityFactor());
 		entity.setCreatedAt(assessment.createdAt());
 		entity.setUpdatedAt(assessment.updatedAt());
 		entity.setVersion(assessment.version());
@@ -40,6 +42,8 @@ final class AssessmentMapper {
 				new BodyMeasurements(entity.getWeightKg(), entity.getHeightCm(),
 						entity.getBodyFatPercentage(), entity.getMuscleMassKg(),
 						entity.getWaistCm(), entity.getHipCm()),
+				entity.getBmrEquation(),
+				entity.getActivityFactor(),
 				entity.getCreatedAt(),
 				entity.getUpdatedAt(),
 				entity.getVersion());
