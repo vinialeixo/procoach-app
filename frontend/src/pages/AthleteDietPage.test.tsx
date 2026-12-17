@@ -201,6 +201,9 @@ describe("AthleteDietPage (T-095)", () => {
                 kind: "FOOD",
                 state: "RAW",
                 quantityG: 40,
+                quantityUnit: "TABLESPOON",
+                quantityValue: 3,
+                foodGroup: "Cereais e derivados",
                 householdMeasure: "3 colheres de sopa",
                 preparation: null,
                 calories: 157,
@@ -237,6 +240,15 @@ describe("AthleteDietPage (T-095)", () => {
 
     expect(within(mealsSection).getByText("Cru")).toBeInTheDocument();
     expect(within(mealsSection).getByText("Como servido")).toBeInTheDocument();
+    expect(within(mealsSection).getByText("157 kcal")).toBeInTheDocument();
+    expect(within(mealsSection).getByText("Cereais e derivados")).toBeInTheDocument();
+    expect(within(mealsSection).getByText("3 colher(es) de sopa (40 g)")).toBeInTheDocument();
+
+    const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Imprimir / Exportar PDF" }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    printSpy.mockRestore();
   });
 
   it("renders dedicated Suplementos section for SUPPLEMENT_CALORIC items and aggregates Lista de compras", async () => {

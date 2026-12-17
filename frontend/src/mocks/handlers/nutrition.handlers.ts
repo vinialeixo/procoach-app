@@ -2,8 +2,10 @@ import { http, HttpResponse } from "msw";
 import {
   DIET_STATUS_FLOW,
   computeDietWarnings,
+  convertQuantityToGrams,
   type AddMealItemPayload,
   type AddMealPayload,
+  type DuplicateMealPayload,
   type UpdateMealItemPayload,
   type ApiDiet,
   type DietObjective,
@@ -392,6 +394,48 @@ export const nutritionHandlers = [
     return HttpResponse.json(diet, { status: 201 });
   }),
 
+  http.post("/api/v1/diets/:id/meals/:mealId/duplicate", async ({ params, request }) => {
+    const diet = mockDb.diets.find((item) => item.id === params.id && !item.deleted);
+    if (!diet) {
+      return HttpResponse.json({ message: "Dieta não encontrada." }, { status: 404 });
+    }
+    if (diet.readOnly || diet.status !== "DRAFT") {
+      return HttpResponse.json(
+        { message: "Apenas dietas em rascunho permitem duplicar refeições." },
+        { status: 409 }
+      );
+    }
+
+    const meals = diet.meals ?? [];
+    const sourceMeal = meals.find((meal) => meal.id === params.mealId);
+    if (!sourceMeal) {
+      return HttpResponse.json({ message: "Refeição não encontrada." }, { status: 404 });
+    }
+
+    const body = (await request.json().catch(() => ({}))) as DuplicateMealPayload;
+    const nextOrder =
+      body.order ?? meals.reduce((max, meal) => Math.max(max, meal.order), 0) + 1;
+    const duplicatedMeal: Meal = {
+      ...sourceMeal,
+      id: nextMockId("meal"),
+      name: body.name?.trim() || `${sourceMeal.name} (cópia)`,
+      order: nextOrder,
+      time: body.time !== undefined ? body.time?.trim() || null : sourceMeal.time,
+      items: sourceMeal.items.map((item) => ({
+        ...item,
+        id: nextMockId("item"),
+      })),
+      totals: sourceMeal.totals ? { ...sourceMeal.totals } : null,
+    };
+
+    diet.meals = [...meals, duplicatedMeal].sort((a, b) => a.order - b.order);
+    recalculateDietTotals(diet);
+    diet.updatedAt = new Date().toISOString();
+    diet.updatedBy = resolveMockCoachId(request);
+
+    return HttpResponse.json(diet, { status: 201 });
+  }),
+
   http.delete("/api/v1/diets/:id/meals/:mealId", ({ params, request }) => {
     const diet = mockDb.diets.find((item) => item.id === params.id && !item.deleted);
     if (!diet) {
@@ -435,6 +479,29 @@ export const nutritionHandlers = [
     }
 
     const body = (await request.json()) as AddMealItemPayload;
+    const catalogFood = body.foodId
+      ? mockDb.foods.find((food) => food.id === body.foodId)
+      : undefined;
+
+    const unit = body.quantityUnit ?? "GRAM";
+    const resolvedQuantityG =
+      body.quantityG != null && body.quantityG > 0
+        ? body.quantityG
+        : body.quantityValue != null && body.quantityValue > 0
+          ? convertQuantityToGrams(
+              unit,
+              body.quantityValue,
+              catalogFood?.householdMeasureGrams ?? null
+            )
+          : null;
+
+    if (resolvedQuantityG == null || resolvedQuantityG <= 0) {
+      return HttpResponse.json(
+        { message: "Informe uma quantidade válida ou unidade conversível para gramas." },
+        { status: 400 }
+      );
+    }
+
     const createdItem: MealItem = {
       id: nextMockId("item"),
       foodId: body.foodId ?? null,
@@ -442,9 +509,13 @@ export const nutritionHandlers = [
       source: body.source,
       kind: body.kind,
       state: body.state,
-      quantityG: body.quantityG,
+      quantityG: resolvedQuantityG,
+      quantityUnit: unit,
+      quantityValue: body.quantityValue ?? resolvedQuantityG,
       householdMeasure: body.householdMeasure ?? null,
       preparation: body.preparation ?? null,
+      foodGroup: body.foodGroup ?? catalogFood?.category ?? null,
+      estimatedCookedWeightG: body.estimatedCookedWeightG ?? null,
       calories: body.calories,
       protein: body.protein,
       carbohydrates: body.carbohydrates,

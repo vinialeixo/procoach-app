@@ -50,6 +50,60 @@ export type FoodSource = "TACO" | "CUSTOM" | "USDA";
 export type FoodKind = "FOOD" | "SUPPLEMENT_CALORIC";
 export type FoodState = "RAW" | "AS_SERVED";
 
+export const QUANTITY_UNITS = [
+  "GRAM",
+  "ML",
+  "UNIT",
+  "TABLESPOON",
+  "TEASPOON",
+  "CUP",
+  "SLICE",
+  "SCOOP",
+] as const;
+
+export type QuantityUnit = (typeof QUANTITY_UNITS)[number];
+
+export const QUANTITY_UNIT_LABEL: Record<QuantityUnit, string> = {
+  GRAM: "g",
+  ML: "ml",
+  UNIT: "unidade(s)",
+  TABLESPOON: "colher(es) de sopa",
+  TEASPOON: "colher(es) de chá",
+  CUP: "xícara(s)",
+  SLICE: "fatia(s)",
+  SCOOP: "scoop(s)",
+};
+
+export const DEFAULT_UNIT_GRAMS: Partial<Record<QuantityUnit, number>> = {
+  GRAM: 1,
+  ML: 1,
+  TABLESPOON: 15,
+  TEASPOON: 5,
+  CUP: 240,
+};
+
+export function resolveUnitGrams(
+  unit: QuantityUnit,
+  householdMeasureGrams?: number | null
+): number | null {
+  const defaultFactor = DEFAULT_UNIT_GRAMS[unit];
+  if (defaultFactor != null) return defaultFactor;
+  if (householdMeasureGrams != null && householdMeasureGrams > 0) {
+    return householdMeasureGrams;
+  }
+  return null;
+}
+
+export function convertQuantityToGrams(
+  unit: QuantityUnit,
+  value: number,
+  householdMeasureGrams?: number | null
+): number | null {
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const factor = resolveUnitGrams(unit, householdMeasureGrams);
+  return factor != null ? Number((value * factor).toFixed(1)) : null;
+}
+
 export type MealTarget = {
   calories: number;
   protein: number;
@@ -65,8 +119,12 @@ export type MealItem = {
   kind: FoodKind;
   state: FoodState;
   quantityG: number;
+  quantityUnit?: QuantityUnit;
+  quantityValue?: number;
   householdMeasure: string | null;
   preparation: string | null;
+  foodGroup?: string | null;
+  estimatedCookedWeightG?: number | null;
   calories: number;
   protein: number;
   carbohydrates: number;
@@ -157,13 +215,23 @@ export type AddMealItemPayload = {
   source: FoodSource;
   kind: FoodKind;
   state: FoodState;
-  quantityG: number;
+  quantityG?: number;
+  quantityUnit?: QuantityUnit;
+  quantityValue?: number;
   householdMeasure?: string | null;
   preparation?: string | null;
+  foodGroup?: string | null;
+  estimatedCookedWeightG?: number | null;
   calories: number;
   protein: number;
   carbohydrates: number;
   fat: number;
+};
+
+export type DuplicateMealPayload = {
+  name?: string | null;
+  time?: string | null;
+  order?: number | null;
 };
 
 /**
@@ -415,6 +483,18 @@ async function removeMeal(dietId: string, mealId: string): Promise<DietVersion> 
   return toDietVersion(data);
 }
 
+async function duplicateMeal(
+  dietId: string,
+  mealId: string,
+  payload: DuplicateMealPayload = {}
+): Promise<DietVersion> {
+  const { data } = await apiClient.post<ApiDiet>(
+    `/diets/${dietId}/meals/${mealId}/duplicate`,
+    payload
+  );
+  return toDietVersion(data);
+}
+
 // Versão corrente da cadeia: a única que o domínio permite mutar (não está
 // readOnly nem deleted). Na prática é sempre a de maior número — v(n) vira
 // readOnly assim que v(n+1) é criada a partir dela.
@@ -574,6 +654,21 @@ export function useRemoveMeal(athleteId: string, dietId: string) {
   return useMutation({
     mutationFn: (mealId: string) => removeMeal(dietId, mealId),
     onSuccess: () => invalidateDietQueries(queryClient, athleteId, dietId),
+  });
+}
+
+export function useDuplicateMeal(dietId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      mealId,
+      payload,
+    }: {
+      mealId: string;
+      payload?: DuplicateMealPayload;
+    }) => duplicateMeal(dietId, mealId, payload),
+    onSuccess: (updatedDiet) =>
+      invalidateDietQueries(queryClient, updatedDiet.athleteId, dietId),
   });
 }
 
