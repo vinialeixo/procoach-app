@@ -20,6 +20,24 @@ import { apiClient } from "./api-client";
  *   verdade é o núcleo.
  */
 
+export type BmrEquation =
+  | "HARRIS_BENEDICT"
+  | "MIFFLIN_ST_JEOR"
+  | "KATCH_MCARDLE";
+
+export const BMR_EQUATION_LABEL: Record<BmrEquation, string> = {
+  HARRIS_BENEDICT: "Harris-Benedict (padrão)",
+  MIFFLIN_ST_JEOR: "Mifflin-St Jeor",
+  KATCH_MCARDLE: "Katch-McArdle (massa magra)",
+};
+
+export const ACTIVITY_FACTOR_PRESETS = [
+  { value: 1.2, label: "Sedentário (1,2)" },
+  { value: 1.375, label: "Leve (1,375)" },
+  { value: 1.55, label: "Moderado (1,55)" },
+  { value: 1.725, label: "Intenso (1,725)" },
+] as const;
+
 export type BodyMeasurementsPayload = {
   weightKg: number;
   heightCm: number;
@@ -51,6 +69,8 @@ export type Assessment = {
     waistCm: number | null;
     hipCm: number | null;
   };
+  bmrEquation: BmrEquation;
+  activityFactor: number;
   metrics: AssessmentMetrics;
   createdAt: string;
 };
@@ -58,6 +78,8 @@ export type Assessment = {
 export type CreateAssessmentPayload = {
   assessmentDate: string;
   measurements: BodyMeasurementsPayload;
+  bmrEquation?: BmrEquation;
+  activityFactor?: number;
 };
 
 // Formato do backend (AssessmentResponse).
@@ -71,6 +93,8 @@ type ApiAssessment = {
   muscleMassKg: number | null;
   waistCm: number | null;
   hipCm: number | null;
+  bmrEquation?: BmrEquation;
+  activityFactor?: number;
   createdAt: string;
   metrics: AssessmentMetrics; // T-025: calculado pelo núcleo
 };
@@ -88,9 +112,47 @@ function toAssessment(a: ApiAssessment): Assessment {
       waistCm: a.waistCm,
       hipCm: a.hipCm,
     },
+    bmrEquation: a.bmrEquation ?? "HARRIS_BENEDICT",
+    activityFactor: a.activityFactor ?? 1.2,
     metrics: a.metrics,
     createdAt: a.createdAt,
   };
+}
+
+/** Prévia client-side de TMB para feedback imediato no formulário (o núcleo calcula o oficial). */
+export function estimateBmrPreview(params: {
+  weightKg: number;
+  heightCm: number;
+  ageYears: number;
+  sex: "MALE" | "FEMALE";
+  bodyFatPercentage?: number | null;
+  bmrEquation: BmrEquation;
+}): number | null {
+  const { weightKg, heightCm, ageYears, sex, bodyFatPercentage, bmrEquation } = params;
+  if (!Number.isFinite(weightKg) || weightKg <= 0) return null;
+  if (bmrEquation === "KATCH_MCARDLE") {
+    if (
+      bodyFatPercentage === undefined ||
+      bodyFatPercentage === null ||
+      !Number.isFinite(bodyFatPercentage) ||
+      bodyFatPercentage <= 0 ||
+      bodyFatPercentage >= 100
+    ) {
+      return null;
+    }
+    const leanMassKg = weightKg * (1 - bodyFatPercentage / 100);
+    return Math.round(370 + 21.6 * leanMassKg);
+  }
+  if (!Number.isFinite(heightCm) || heightCm <= 0) return null;
+  if (bmrEquation === "MIFFLIN_ST_JEOR") {
+    const offset = sex === "MALE" ? 5 : -161;
+    return Math.round(10 * weightKg + 6.25 * heightCm - 5 * ageYears + offset);
+  }
+  // Harris-Benedict revisada (Roza & Shizgal, 1984)
+  if (sex === "MALE") {
+    return Math.round(88.362 + 13.397 * weightKg + 4.799 * heightCm - 5.677 * ageYears);
+  }
+  return Math.round(447.593 + 9.247 * weightKg + 3.098 * heightCm - 4.33 * ageYears);
 }
 
 // --- Chamadas ----------------------------------------------------------------
@@ -110,6 +172,10 @@ async function createAssessment(
     athleteId,
     assessmentDate: payload.assessmentDate,
     ...payload.measurements,
+    ...(payload.bmrEquation ? { bmrEquation: payload.bmrEquation } : {}),
+    ...(payload.activityFactor !== undefined
+      ? { activityFactor: payload.activityFactor }
+      : {}),
   });
   return toAssessment(data);
 }
@@ -131,6 +197,7 @@ export function useCreateAssessment(athleteId: string) {
       createAssessment(athleteId, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["assessments", athleteId] });
+      queryClient.invalidateQueries({ queryKey: ["diets", "energy-balance", athleteId] });
       // A nova avaliação pode atualizar peso/altura exibidos na ficha.
       queryClient.invalidateQueries({ queryKey: ["athletes"] });
     },

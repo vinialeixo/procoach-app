@@ -79,6 +79,8 @@ export type MockApiAssessment = {
   muscleMassKg: number | null;
   waistCm: number | null;
   hipCm: number | null;
+  bmrEquation?: "HARRIS_BENEDICT" | "MIFFLIN_ST_JEOR" | "KATCH_MCARDLE";
+  activityFactor?: number;
   createdAt: string;
   metrics: AssessmentMetrics;
 };

@@ -1,4 +1,5 @@
 import { http, HttpResponse } from "msw";
+import { estimateBmrPreview, type BmrEquation } from "@/lib/assessments";
 import { mockDb, nextMockId, type MockApiAssessment, type MockApiAthlete } from "../db";
 
 type CreateAssessmentBody = {
@@ -10,6 +11,8 @@ type CreateAssessmentBody = {
   muscleMassKg?: number | null;
   waistCm?: number | null;
   hipCm?: number | null;
+  bmrEquation?: BmrEquation;
+  activityFactor?: number;
 };
 
 function calculateAge(birthDate: string, referenceDate: string): number {
@@ -28,14 +31,32 @@ function computeMetrics(
   weightKg: number,
   heightCm: number,
   assessmentDate: string,
-  previousWeight: number | null
+  previousWeight: number | null,
+  bodyFatPercentage: number | null,
+  bmrEquation: BmrEquation,
+  activityFactor: number
 ) {
   const heightM = heightCm / 100;
   const imc = Number((weightKg / (heightM * heightM)).toFixed(2));
   const age = calculateAge(athlete.birthDate, assessmentDate);
-  const sexOffset = athlete.sex === "MALE" ? 5 : -161;
-  const tmbKcal = Math.round(10 * weightKg + 6.25 * heightCm - 5 * age + sexOffset);
-  const getKcal = Math.round(tmbKcal * 1.2);
+  const tmbKcal =
+    estimateBmrPreview({
+      weightKg,
+      heightCm,
+      ageYears: age,
+      sex: athlete.sex,
+      bodyFatPercentage,
+      bmrEquation,
+    }) ??
+    estimateBmrPreview({
+      weightKg,
+      heightCm,
+      ageYears: age,
+      sex: athlete.sex,
+      bmrEquation: "HARRIS_BENEDICT",
+    }) ??
+    0;
+  const getKcal = Math.round(tmbKcal * activityFactor);
 
   if (previousWeight === null || previousWeight === 0) {
     return {
@@ -117,6 +138,9 @@ export const assessmentsHandlers = [
       .sort((a, b) => b.assessmentDate.localeCompare(a.assessmentDate));
     const previousWeight = existing[0]?.weightKg ?? null;
 
+    const bmrEquation = body.bmrEquation ?? "HARRIS_BENEDICT";
+    const activityFactor = body.activityFactor ?? 1.2;
+
     const created: MockApiAssessment = {
       id: nextMockId("assess"),
       athleteId: body.athleteId,
@@ -127,13 +151,18 @@ export const assessmentsHandlers = [
       muscleMassKg: body.muscleMassKg ?? null,
       waistCm: body.waistCm ?? null,
       hipCm: body.hipCm ?? null,
+      bmrEquation,
+      activityFactor,
       createdAt: new Date().toISOString(),
       metrics: computeMetrics(
         athlete,
         body.weightKg,
         body.heightCm,
         body.assessmentDate,
-        previousWeight
+        previousWeight,
+        body.bodyFatPercentage ?? null,
+        bmrEquation,
+        activityFactor
       ),
     };
 

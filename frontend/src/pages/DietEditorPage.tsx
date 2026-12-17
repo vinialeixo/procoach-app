@@ -10,6 +10,7 @@ import { SelectField } from "@/components/ui/SelectField";
 import { TextareaField } from "@/components/ui/TextareaField";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
 import { ProtocolLineageBar } from "@/components/ui/ProtocolLineageBar";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { DietWarningsPanel } from "@/components/ui/DietWarningsPanel";
@@ -24,6 +25,7 @@ import {
   useCreateDiet,
   useCreateDietVersion,
   useDiets,
+  useEnergyBalance,
 } from "@/lib/diets";
 import "./AthleteForm.css";
 import "./AthleteDiets.css";
@@ -85,6 +87,7 @@ export function DietEditorPage() {
   const { data: versions, isLoading: dietsLoading, isError: dietsFailed } =
     useDiets(athleteId);
   const { data: assessments } = useAssessments(athleteId);
+  const energyBalanceQuery = useEnergyBalance(athleteId);
   const createDiet = useCreateDiet(athleteId);
   const createVersion = useCreateDietVersion(athleteId);
   const [warningsAcknowledged, setWarningsAcknowledged] = useState(false);
@@ -93,8 +96,8 @@ export function DietEditorPage() {
     b.assessmentDate.localeCompare(a.assessmentDate)
   )[0];
   const latestWeightKg = latestAssessment?.measurements.weightKg ?? null;
-  const latestTmbKcal = latestAssessment?.metrics.tmbKcal ?? null;
-  const latestGetKcal = latestAssessment?.metrics.getKcal ?? null;
+  const latestTmbKcal = energyBalanceQuery.data?.tmbKcal ?? latestAssessment?.metrics.tmbKcal ?? null;
+  const latestGetKcal = energyBalanceQuery.data?.getKcal ?? latestAssessment?.metrics.getKcal ?? null;
 
   const loading = athleteLoading || dietsLoading;
   const loadFailed = athleteFailed || dietsFailed;
@@ -248,13 +251,30 @@ export function DietEditorPage() {
         </h1>
 
         {!loading && !loadFailed && (
-          <ProtocolLineageBar
-            lineageTag={
-              isNewVersion && previous ? `v${previous.version} → v${nextVersion}` : "v1"
-            }
-            title={athlete ? `Referência clínica — ${athlete.name}` : "Referência clínica"}
-            metrics={lineageMetrics}
-          />
+          <>
+            <ProtocolLineageBar
+              lineageTag={
+                isNewVersion && previous ? `v${previous.version} → v${nextVersion}` : "v1"
+              }
+              title={athlete ? `Referência clínica — ${athlete.name}` : "Referência clínica"}
+              metrics={lineageMetrics}
+            />
+            {latestAssessment && (
+              <MetabolicPanel
+                weightKg={latestAssessment.measurements.weightKg}
+                heightCm={latestAssessment.measurements.heightCm}
+                imc={latestAssessment.metrics.imc}
+                tmbKcal={latestTmbKcal}
+                bmrEquation={latestAssessment.bmrEquation}
+                activityFactor={latestAssessment.activityFactor}
+                neatKcal={energyBalanceQuery.data?.neatKcal}
+                tefKcal={energyBalanceQuery.data?.tefKcal}
+                trainingKcal={energyBalanceQuery.data?.trainingKcal}
+                getKcal={latestGetKcal}
+                assessmentDate={latestAssessment.assessmentDate}
+              />
+            )}
+          </>
         )}
 
         {loading ? (

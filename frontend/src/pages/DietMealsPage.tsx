@@ -13,6 +13,7 @@ import { Modal } from "@/components/ui/Modal";
 import { ProtocolLineageBar } from "@/components/ui/ProtocolLineageBar";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { DietWarningsPanel } from "@/components/ui/DietWarningsPanel";
+import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
 import { useAthlete } from "@/lib/athletes";
 import { useAssessments } from "@/lib/assessments";
 import {
@@ -35,6 +36,7 @@ import {
   useAddMeal,
   useAddMealItem,
   useDiet,
+  useDietEnergyBalance,
   useFoodSearch,
   useRemoveMeal,
   useRemoveMealItem,
@@ -953,6 +955,7 @@ export function DietMealsPage() {
     useAthlete(athleteId);
   const { data: diet, isLoading: dietLoading, isError: dietFailed } = useDiet(versionId);
   const { data: assessments } = useAssessments(athleteId);
+  const energyBalanceQuery = useDietEnergyBalance(versionId);
   const [warningsAcknowledged, setWarningsAcknowledged] = useState(false);
 
   const addMeal = useAddMeal(athleteId, versionId);
@@ -974,8 +977,10 @@ export function DietMealsPage() {
     b.assessmentDate.localeCompare(a.assessmentDate)
   )[0];
   const latestWeightKg = latestAssessment?.measurements.weightKg ?? null;
-  const latestTmbKcal = latestAssessment?.metrics.tmbKcal ?? null;
-  const latestGetKcal = latestAssessment?.metrics.getKcal ?? null;
+  const latestTmbKcal =
+    energyBalanceQuery.data?.tmbKcal ?? latestAssessment?.metrics.tmbKcal ?? null;
+  const latestGetKcal =
+    energyBalanceQuery.data?.getKcal ?? latestAssessment?.metrics.getKcal ?? null;
 
   // T-114 (#256): consumir warnings estruturados retornados pelo backend sem
   // duplicar regras no frontend.
@@ -1046,6 +1051,26 @@ export function DietMealsPage() {
                   : `A versão v${diet.version} está com status "${STATUS_LABEL[diet.status]}".`}{" "}
                 Apenas versões em <strong>Rascunho</strong> e não congeladas podem ser modificadas.
               </div>
+            )}
+
+            {latestAssessment && (
+              <MetabolicPanel
+                weightKg={energyBalanceQuery.data?.weightKg ?? latestAssessment.measurements.weightKg}
+                heightCm={latestAssessment.measurements.heightCm}
+                imc={latestAssessment.metrics.imc}
+                tmbKcal={latestTmbKcal}
+                bmrEquation={latestAssessment.bmrEquation}
+                activityFactor={latestAssessment.activityFactor}
+                neatKcal={energyBalanceQuery.data?.neatKcal}
+                tefKcal={energyBalanceQuery.data?.tefKcal}
+                trainingKcal={energyBalanceQuery.data?.trainingKcal}
+                getKcal={latestGetKcal}
+                assessmentDate={
+                  energyBalanceQuery.data?.basedOnAssessmentDate ?? latestAssessment.assessmentDate
+                }
+                classification={energyBalanceQuery.data?.classification}
+                balanceKcal={energyBalanceQuery.data?.balanceKcal}
+              />
             )}
 
             <section
