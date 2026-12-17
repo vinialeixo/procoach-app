@@ -311,3 +311,68 @@ describe("SessionEditorView (Issue #42)", () => {
     expect(secondSearch).not.toHaveBeenCalled();
   });
 });
+
+describe("SessionEditorView — intensidade opcional na edição (#209)", () => {
+  it("permite editar e salvar prescrição com intensityValue null sem erro de campo obrigatório (#209)", async () => {
+    const user = userEvent.setup();
+    const onUpdatePrescription = vi.fn().mockResolvedValue(undefined);
+    const sessionWithNullIntensity: TrainingSession = {
+      ...mockSessionWithOutdatedExercise,
+      exercises: [
+        {
+          ...mockSessionWithOutdatedExercise.exercises[1],
+          id: "presc-null",
+          exerciseName: "Prancha isométrica",
+          load: 10,
+          intensityType: "RPE",
+          intensityValue: null,
+        },
+      ],
+    };
+
+    render(
+      <SessionEditorView
+        selectedSession={sessionWithNullIntensity}
+        exercises={mockLibraryExercises}
+        exercisesLoading={false}
+        exercisesError={false}
+        transitionSessionPending={false}
+        transitionSessionError={null}
+        reorderExercisesPending={false}
+        reorderExercisesError={null}
+        applyCurrentVersionPending={false}
+        applyCurrentVersionError={null}
+        addExercisePending={false}
+        addExerciseError={null}
+        updatePrescriptionPending={false}
+        updatePrescriptionError={null}
+        removePrescriptionPending={false}
+        removePrescriptionError={null}
+        onSearchExercises={vi.fn()}
+        onTransitionSession={vi.fn()}
+        onReorderExercises={vi.fn()}
+        onApplyCurrentVersion={vi.fn()}
+        onAddExercise={vi.fn()}
+        onUpdatePrescription={onUpdatePrescription}
+        onRemovePrescription={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Editar" }));
+    const setsInput = screen.getByLabelText("Séries");
+    await user.clear(setsInput);
+    await user.type(setsInput, "4");
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => {
+      expect(onUpdatePrescription).toHaveBeenCalledWith(
+        "presc-null",
+        expect.objectContaining({
+          sets: 4,
+          load: 10,
+          intensityValue: null,
+        })
+      );
+    });
+  });
+});

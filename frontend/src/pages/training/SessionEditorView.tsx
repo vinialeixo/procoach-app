@@ -230,6 +230,7 @@ export function SessionEditorView({
     event.preventDefault();
     if (!editingPrescription) return;
     const form = new FormData(event.currentTarget);
+    const rawIntensityValue = String(form.get("intensityValue") ?? "").trim();
     const payload: UpdateExercisePrescriptionPayload = {
       exerciseId: editingPrescription.exerciseId,
       exerciseName: String(form.get("exerciseName")),
@@ -237,7 +238,7 @@ export function SessionEditorView({
       repetitions: Number(form.get("repetitions")),
       load: Number(form.get("load")),
       intensityType: String(form.get("intensityType")) as IntensityType,
-      intensityValue: Number(form.get("intensityValue")),
+      intensityValue: rawIntensityValue !== "" ? Number(rawIntensityValue) : null,
       restSeconds: Number(form.get("restSeconds")),
       notes: String(form.get("notes") ?? "").trim() || null,
     };
@@ -777,7 +778,6 @@ export function SessionEditorView({
                 min="0.1"
                 step="0.1"
                 defaultValue={editingPrescription.intensityValue ?? ""}
-                required
               />
               <Field
                 name="restSeconds"

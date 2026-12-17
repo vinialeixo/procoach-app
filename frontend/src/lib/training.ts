@@ -217,7 +217,7 @@ export type UpdateExercisePrescriptionPayload = {
   repetitions: number;
   load: number;
   intensityType: IntensityType;
-  intensityValue: number;
+  intensityValue: number | null;
   restSeconds: number;
   notes: string | null;
 };
