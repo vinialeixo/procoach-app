@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "./api-client";
+import { getCurrentUserId } from "./auth";
 
 /**
  * E3 — Dietas versionadas (US-011, US-014, US-015, US-016, US-017).
@@ -181,7 +182,9 @@ export type DietVersion = {
   previousVersionId: string | null; // null na v1
   changeReason: string | null; // motivo da alteração (auditoria, US-016); null na v1
   createdBy: string; // UUID de quem criou ESTA versão
+  createdByName?: string | null; // Nome amigável quando exposto pelo backend
   updatedBy: string; // UUID do último usuário que tocou o registro
+  updatedByName?: string | null; // Nome amigável quando exposto pelo backend
   createdAt: string; // ISO-8601 (Instant do domínio)
   updatedAt: string; // ISO-8601 (Instant do domínio)
   readOnly: boolean; // versão anterior já congelada — imutável
@@ -265,6 +268,15 @@ export const OBJECTIVE_LABEL: Record<DietObjective, string> = {
   BULKING: "Bulking",
   WEIGHT_LOSS: "Perda de peso",
 };
+
+export function formatAuditAuthor(userId: string, displayName?: string | null): string {
+  if (displayName?.trim()) return displayName.trim();
+  const currentUserId = getCurrentUserId();
+  if (currentUserId && currentUserId === userId) {
+    return "Você (coach)";
+  }
+  return "Coach";
+}
 
 export const STATUS_LABEL: Record<DietStatus, string> = {
   DRAFT: "Rascunho",

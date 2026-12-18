@@ -203,7 +203,7 @@ describe("PlanOverviewView (Issue #42)", () => {
       />
     );
 
-    await user.click(screen.getByRole("button", { name: "Finalizar versão" }));
+    await user.click(screen.getByRole("button", { name: "Publicar versão" }));
     expect(handleTransition).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 

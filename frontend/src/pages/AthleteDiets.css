@@ -410,6 +410,14 @@
   font-size: var(--text-sm);
 }
 
+.diet-detail__author {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: 2px;
+}
+
 .diet-detail__header-actions {
   display: flex;
   flex-wrap: wrap;

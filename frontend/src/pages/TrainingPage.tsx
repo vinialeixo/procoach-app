@@ -45,7 +45,7 @@ import { PlanComparisonModal } from "./training/PlanComparisonModal";
 import { PlanOverviewView } from "./training/PlanOverviewView";
 import { PlanVersionModal } from "./training/PlanVersionModal";
 import { SessionEditorView } from "./training/SessionEditorView";
-import { errorMessage, formatDate } from "./training/training-constants";
+import { PLAN_STATUS_LABEL, errorMessage, formatDate } from "./training/training-constants";
 import "./TrainingPage.css";
 
 export function TrainingPage() {
@@ -75,22 +75,43 @@ export function TrainingPage() {
   const athleteId = isAthleteInvalid ? "" : rawAthleteId;
 
   const periodizationsQuery = usePeriodizations(athleteId);
-  const periodizations = periodizationsQuery.data ?? [];
+  const periodizations = useMemo(() => periodizationsQuery.data ?? [], [periodizationsQuery.data]);
+  const plansQuery = useTrainingPlans(athleteId);
 
   const isPeriodizationInvalid = Boolean(
     rawPeriodizationId &&
       periodizationsQuery.isSuccess &&
       !periodizations.some((p) => p.id === rawPeriodizationId)
   );
-  const periodizationId = isPeriodizationInvalid ? "" : rawPeriodizationId;
+  const autoPeriodizationId = useMemo(() => {
+    if (!athleteId || rawPeriodizationId || !periodizationsQuery.isSuccess || periodizations.length === 0) {
+      return "";
+    }
+    const activePlan = (plansQuery.data ?? []).find((p) => p.status === "ACTIVE");
+    if (activePlan && periodizations.some((p) => p.id === activePlan.periodizationId)) {
+      return activePlan.periodizationId;
+    }
+    return periodizations[0].id;
+  }, [athleteId, rawPeriodizationId, periodizationsQuery.isSuccess, periodizations, plansQuery.data]);
+  const periodizationId = isPeriodizationInvalid ? "" : (rawPeriodizationId || autoPeriodizationId);
 
-  const plansQuery = useTrainingPlans(athleteId);
-  const plans = (plansQuery.data ?? []).filter((plan) => plan.periodizationId === periodizationId);
+  const plans = useMemo(
+    () => (plansQuery.data ?? []).filter((plan) => plan.periodizationId === periodizationId),
+    [plansQuery.data, periodizationId]
+  );
 
   const isPlanInvalid = Boolean(
     rawPlanId && plansQuery.isSuccess && !plans.some((p) => p.id === rawPlanId)
   );
-  const planId = isPlanInvalid ? "" : rawPlanId;
+  const autoPlanId = useMemo(() => {
+    if (!periodizationId || rawPlanId || !plansQuery.isSuccess || plans.length === 0) {
+      return "";
+    }
+    const activePlan = plans.find((p) => p.status === "ACTIVE");
+    if (activePlan) return activePlan.id;
+    return [...plans].sort((a, b) => b.version - a.version)[0].id;
+  }, [periodizationId, rawPlanId, plansQuery.isSuccess, plans]);
+  const planId = isPlanInvalid ? "" : (rawPlanId || autoPlanId);
 
   const sessionsQuery = useAthleteTrainingSessions(athleteId, planId);
   const sessions = useMemo(
@@ -280,7 +301,11 @@ export function TrainingPage() {
         {athleteId && (
           <ProtocolLineageBar
             title={(athletesQuery.data ?? []).find((a) => a.id === athleteId)?.name ?? "Atleta"}
-            lineageTag={selectedPlan ? `Plano v${selectedPlan.version} · ${selectedPlan.status}` : "Sem plano ativo"}
+            lineageTag={
+              selectedPlan
+                ? `Plano v${selectedPlan.version} · ${PLAN_STATUS_LABEL[selectedPlan.status]}`
+                : "Sem plano ativo"
+            }
             metrics={[
               `Periodização: ${selectedPeriodization?.name ?? "—"}`,
               `Sessões: ${sessions.length}`,
@@ -369,15 +394,7 @@ export function TrainingPage() {
                 placeholder="Selecione uma versão"
                 options={plans.map((item) => ({
                   value: item.id,
-                  label: `${item.name} · v${item.version} · ${
-                    item.status === "ACTIVE"
-                      ? "Ativo"
-                      : item.status === "FINISHED"
-                      ? "Finalizado"
-                      : item.status === "IN_REVIEW"
-                      ? "Em revisão"
-                      : "Rascunho"
-                  }`,
+                  label: `${item.name} · v${item.version} · ${PLAN_STATUS_LABEL[item.status]}`,
                 }))}
                 disabled={plansQuery.isLoading}
               />

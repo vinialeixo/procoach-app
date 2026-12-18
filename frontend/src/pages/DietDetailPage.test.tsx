@@ -20,6 +20,7 @@ vi.mock("@/lib/auth", () => ({
     user: { id: "coach-1", email: "coach@procoach.com", role: "COACH" },
     logout: vi.fn(),
   }),
+  getCurrentUserId: () => null,
 }));
 
 function renderPage(path = "/coach/athletes/ath-1/diets/diet-2") {
@@ -261,9 +262,11 @@ describe("DietDetailPage", () => {
     expect(screen.getAllByText("Adicionado").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Alterado").length).toBeGreaterThanOrEqual(1);
 
-    // Audit info
+    // Audit info (Issue #286: sem UUID cru em destaque; exibe nome amigável + badge copiável)
     expect(screen.getByText("Redução de carboidratos")).toBeInTheDocument();
-    expect(screen.getAllByText("11111111-1111-1111-1111-111111111111").length).toBe(2);
+    expect(screen.getAllByText("Coach").length).toBe(2);
+    expect(screen.getAllByText("11111111…").length).toBe(2);
+    expect(screen.queryByText("11111111-1111-1111-1111-111111111111")).not.toBeInTheDocument();
 
     // FoodGroup, shopping list & print button (T-123)
     expect(screen.getByText("· Cereais e derivados")).toBeInTheDocument();
