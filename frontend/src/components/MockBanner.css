@@ -53,3 +53,9 @@
     justify-content: space-between;
   }
 }
+
+@media print {
+  .mock-banner {
+    display: none !important;
+  }
+}

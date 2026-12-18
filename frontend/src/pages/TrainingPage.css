@@ -771,3 +771,137 @@
     flex-wrap: wrap;
   }
 }
+
+/* T-121 — Matriz semana x dia, split semanal, volume e blocos */
+.training-page__matrix-wrap {
+  overflow-x: auto;
+}
+
+.training-page__matrix-week {
+  display: grid;
+  gap: 2px;
+}
+
+.training-page__matrix-cell {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.training-page__matrix-session,
+.training-page__matrix-empty {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+  font-size: var(--text-xs);
+  display: grid;
+  gap: 2px;
+}
+
+.training-page__matrix-session--selected {
+  border-color: var(--color-primary);
+  background: var(--color-bg);
+}
+
+.training-page__matrix-empty {
+  border-style: dashed;
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+.training-page__schedule-editor,
+.training-page__volume-panel,
+.training-page__blocks-section {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.training-page__split-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+
+.training-page__split-day {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.training-page__split-day-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.training-page__split-rest {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+
+.training-page__split-muscles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.training-page__chip {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.training-page__chip--active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.training-page__volume-week {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.training-page__volume-list,
+.training-page__blocks-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.training-page__volume-item,
+.training-page__block-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.training-page__volume-item--target {
+  border-left: 3px solid var(--color-primary);
+}
+
+.training-page__volume-item--high {
+  border-left: 3px solid var(--color-accent-ink);
+}

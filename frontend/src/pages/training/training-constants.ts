@@ -1,4 +1,12 @@
-import { MuscleGroup, PlanContentChange, TrainingStatus } from "@/lib/training";
+import {
+  MicrocycleType,
+  MuscleGroup,
+  NonResistanceBlockType,
+  PlanContentChange,
+  SplitMuscleGroup,
+  TrainingStatus,
+  TrainingTechnique,
+} from "@/lib/training";
 
 export const MUSCLE_LABELS: Record<MuscleGroup, string> = {
   PEITO: "Peito",
@@ -86,6 +94,55 @@ export const CHANGE_LABEL: Record<PlanContentChange, string> = {
 };
 
 export const DAY_LABELS = Object.fromEntries(DAY_OPTIONS.map((day) => [day.value, day.label]));
+
+export const MICROCYCLE_OPTIONS: { value: MicrocycleType; label: string }[] = [
+  { value: "BASE", label: "Base" },
+  { value: "SHOCK", label: "Choque" },
+  { value: "DELOAD", label: "Deload" },
+  { value: "REGENERATIVE", label: "Regenerativo" },
+];
+
+export const MICROCYCLE_LABELS: Record<MicrocycleType, string> = {
+  BASE: "Base",
+  SHOCK: "Choque",
+  DELOAD: "Deload",
+  REGENERATIVE: "Regenerativo",
+};
+
+export const SPLIT_MUSCLE_LABELS: Record<SplitMuscleGroup, string> = {
+  ...MUSCLE_LABELS,
+  GLUTEO_MAXIMO: "Glúteo máximo",
+  GLUTEO_MEDIO: "Glúteo médio",
+  CARDIO: "Cardio",
+  ALONGAMENTO: "Alongamento",
+};
+
+export const TECHNIQUE_OPTIONS: { value: TrainingTechnique; label: string }[] = [
+  { value: "STRAIGHT_SET", label: "Série tradicional" },
+  { value: "DROP_SET", label: "Drop-set" },
+  { value: "BI_SET", label: "Bi-set" },
+  { value: "TRI_SET", label: "Tri-set" },
+  { value: "SUPER_SET", label: "Super-set" },
+  { value: "REST_PAUSE", label: "Rest-pause" },
+  { value: "MYO_REPS", label: "Myo-reps" },
+  { value: "CLUSTER_SET", label: "Cluster-set" },
+  { value: "FST7", label: "FST-7" },
+  { value: "PYRAMID", label: "Pirâmide" },
+];
+
+export const TECHNIQUE_LABELS: Record<TrainingTechnique, string> = Object.fromEntries(
+  TECHNIQUE_OPTIONS.map((opt) => [opt.value, opt.label])
+) as Record<TrainingTechnique, string>;
+
+export const BLOCK_TYPE_OPTIONS: { value: NonResistanceBlockType; label: string }[] = [
+  { value: "CARDIO", label: "Cardio" },
+  { value: "STRETCHING", label: "Alongamento" },
+];
+
+export const BLOCK_TYPE_LABELS: Record<NonResistanceBlockType, string> = {
+  CARDIO: "Cardio",
+  STRETCHING: "Alongamento",
+};
 
 export function formatDate(date: string | null) {
   if (!date) return "Data não informada";
