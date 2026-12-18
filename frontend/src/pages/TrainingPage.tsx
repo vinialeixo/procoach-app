@@ -8,6 +8,7 @@ import { ProtocolLineageBar } from "@/components/ui/ProtocolLineageBar";
 import { SelectField } from "@/components/ui/SelectField";
 import { useAthletes } from "@/lib/athletes";
 import {
+  AddActivityBlockPayload,
   AddExercisePayload,
   ExercisePrescription,
   MuscleGroup,
@@ -16,29 +17,35 @@ import {
   TrainingStatus,
   UpdateExercisePrescriptionPayload,
   comparePlanVersions,
+  useAddActivityBlock,
   useAddExerciseToSession,
   useApplyCurrentExerciseVersion,
   useAthleteTrainingSessions,
+  useBulkUpdateSessionPrescriptions,
   useCreateExercise,
   useCreatePeriodization,
   useCreateTrainingPlan,
   useCreateTrainingPlanVersion,
   useCreateTrainingSession,
   useExercises,
+  useGenerateWeeklyTrainings,
   usePeriodizations,
+  useRemoveActivityBlock,
   useRemoveExercisePrescription,
   useReorderSessionExercises,
+  useReplicateWeekSessions,
   useTrainingPlans,
   useTransitionTrainingPlan,
   useTransitionTrainingSession,
   useUpdateExercise,
   useUpdateExercisePrescription,
+  useUpdatePeriodizationSchedule,
 } from "@/lib/training";
 import { PlanComparisonModal } from "./training/PlanComparisonModal";
 import { PlanOverviewView } from "./training/PlanOverviewView";
 import { PlanVersionModal } from "./training/PlanVersionModal";
 import { SessionEditorView } from "./training/SessionEditorView";
-import { errorMessage, formatDate } from "./training/training-constants";
+import { PLAN_STATUS_LABEL, errorMessage, formatDate } from "./training/training-constants";
 import "./TrainingPage.css";
 
 export function TrainingPage() {
@@ -68,22 +75,43 @@ export function TrainingPage() {
   const athleteId = isAthleteInvalid ? "" : rawAthleteId;
 
   const periodizationsQuery = usePeriodizations(athleteId);
-  const periodizations = periodizationsQuery.data ?? [];
+  const periodizations = useMemo(() => periodizationsQuery.data ?? [], [periodizationsQuery.data]);
+  const plansQuery = useTrainingPlans(athleteId);
 
   const isPeriodizationInvalid = Boolean(
     rawPeriodizationId &&
       periodizationsQuery.isSuccess &&
       !periodizations.some((p) => p.id === rawPeriodizationId)
   );
-  const periodizationId = isPeriodizationInvalid ? "" : rawPeriodizationId;
+  const autoPeriodizationId = useMemo(() => {
+    if (!athleteId || rawPeriodizationId || !periodizationsQuery.isSuccess || periodizations.length === 0) {
+      return "";
+    }
+    const activePlan = (plansQuery.data ?? []).find((p) => p.status === "ACTIVE");
+    if (activePlan && periodizations.some((p) => p.id === activePlan.periodizationId)) {
+      return activePlan.periodizationId;
+    }
+    return periodizations[0].id;
+  }, [athleteId, rawPeriodizationId, periodizationsQuery.isSuccess, periodizations, plansQuery.data]);
+  const periodizationId = isPeriodizationInvalid ? "" : (rawPeriodizationId || autoPeriodizationId);
 
-  const plansQuery = useTrainingPlans(athleteId);
-  const plans = (plansQuery.data ?? []).filter((plan) => plan.periodizationId === periodizationId);
+  const plans = useMemo(
+    () => (plansQuery.data ?? []).filter((plan) => plan.periodizationId === periodizationId),
+    [plansQuery.data, periodizationId]
+  );
 
   const isPlanInvalid = Boolean(
     rawPlanId && plansQuery.isSuccess && !plans.some((p) => p.id === rawPlanId)
   );
-  const planId = isPlanInvalid ? "" : rawPlanId;
+  const autoPlanId = useMemo(() => {
+    if (!periodizationId || rawPlanId || !plansQuery.isSuccess || plans.length === 0) {
+      return "";
+    }
+    const activePlan = plans.find((p) => p.status === "ACTIVE");
+    if (activePlan) return activePlan.id;
+    return [...plans].sort((a, b) => b.version - a.version)[0].id;
+  }, [periodizationId, rawPlanId, plansQuery.isSuccess, plans]);
+  const planId = isPlanInvalid ? "" : (rawPlanId || autoPlanId);
 
   const sessionsQuery = useAthleteTrainingSessions(athleteId, planId);
   const sessions = useMemo(
@@ -126,18 +154,24 @@ export function TrainingPage() {
   const exercisesQuery = useExercises(
     searchQuery.name,
     searchQuery.muscle,
-    Boolean(sessionId)
+    Boolean(sessionId || planId)
   );
 
   const createPeriodization = useCreatePeriodization(athleteId);
+  const updateSchedule = useUpdatePeriodizationSchedule(athleteId, periodizationId);
   const createPlan = useCreateTrainingPlan(athleteId);
   const createPlanVersion = useCreateTrainingPlanVersion(athleteId, periodizationId);
+  const generateWeeks = useGenerateWeeklyTrainings(athleteId, periodizationId, planId);
+  const replicateWeek = useReplicateWeekSessions(athleteId, periodizationId, planId);
+  const bulkUpdateWeek = useBulkUpdateSessionPrescriptions(periodizationId);
   const createSession = useCreateTrainingSession(athleteId, periodizationId);
   const addExercise = useAddExerciseToSession(periodizationId, sessionId);
   const reorderExercises = useReorderSessionExercises(periodizationId, sessionId);
   const updatePrescription = useUpdateExercisePrescription(periodizationId, sessionId);
   const removePrescription = useRemoveExercisePrescription(periodizationId, sessionId);
   const applyCurrentVersion = useApplyCurrentExerciseVersion(periodizationId, sessionId);
+  const addActivityBlock = useAddActivityBlock(periodizationId, sessionId);
+  const removeActivityBlock = useRemoveActivityBlock(periodizationId, sessionId);
   const transitionPlan = useTransitionTrainingPlan(athleteId, periodizationId);
   const transitionSession = useTransitionTrainingSession(periodizationId, sessionId);
   const createExercise = useCreateExercise();
@@ -267,7 +301,11 @@ export function TrainingPage() {
         {athleteId && (
           <ProtocolLineageBar
             title={(athletesQuery.data ?? []).find((a) => a.id === athleteId)?.name ?? "Atleta"}
-            lineageTag={selectedPlan ? `Plano v${selectedPlan.version} · ${selectedPlan.status}` : "Sem plano ativo"}
+            lineageTag={
+              selectedPlan
+                ? `Plano v${selectedPlan.version} · ${PLAN_STATUS_LABEL[selectedPlan.status]}`
+                : "Sem plano ativo"
+            }
             metrics={[
               `Periodização: ${selectedPeriodization?.name ?? "—"}`,
               `Sessões: ${sessions.length}`,
@@ -356,15 +394,7 @@ export function TrainingPage() {
                 placeholder="Selecione uma versão"
                 options={plans.map((item) => ({
                   value: item.id,
-                  label: `${item.name} · v${item.version} · ${
-                    item.status === "ACTIVE"
-                      ? "Ativo"
-                      : item.status === "FINISHED"
-                      ? "Finalizado"
-                      : item.status === "IN_REVIEW"
-                      ? "Em revisão"
-                      : "Rascunho"
-                  }`,
+                  label: `${item.name} · v${item.version} · ${PLAN_STATUS_LABEL[item.status]}`,
                 }))}
                 disabled={plansQuery.isLoading}
               />
@@ -432,6 +462,35 @@ export function TrainingPage() {
                 transitionPlan.mutate({ planId: selectedPlan.id, targetStatus });
               }
             }}
+            exercises={exercisesQuery.data ?? []}
+            saveSchedulePending={updateSchedule.isPending}
+            saveScheduleError={updateSchedule.error}
+            generateWeeksPending={generateWeeks.isPending}
+            generateWeeksError={generateWeeks.error}
+            replicateWeekPending={replicateWeek.isPending}
+            replicateWeekError={replicateWeek.error}
+            bulkUpdatePending={bulkUpdateWeek.isPending}
+            bulkUpdateError={bulkUpdateWeek.error}
+            onSaveSchedule={async (payload) => {
+              await updateSchedule.mutateAsync(payload);
+            }}
+            onGenerateWeeks={async (payload) => {
+              await generateWeeks.mutateAsync(payload);
+            }}
+            onReplicateWeek={async (sourceWeek, targetWeek) => {
+              await replicateWeek.mutateAsync({
+                sourceSessions: sessions.filter((s) => s.weekNumber === sourceWeek),
+                targetWeek,
+              });
+            }}
+            onBulkUpdateWeek={async ({ weekNumber, sets, repsMin, repsMax }) => {
+              await bulkUpdateWeek.mutateAsync({
+                sessions: sessions.filter((s) => s.weekNumber === weekNumber),
+                sets,
+                repsMin,
+                repsMax,
+              });
+            }}
           />
         </section>
 
@@ -484,6 +543,14 @@ export function TrainingPage() {
             }
             saveExercisePending={createExercise.isPending || updateExercise.isPending}
             saveExerciseError={createExercise.error ?? updateExercise.error}
+            activityBlockPending={addActivityBlock.isPending || removeActivityBlock.isPending}
+            activityBlockError={addActivityBlock.error ?? removeActivityBlock.error}
+            onAddActivityBlock={async (payload: AddActivityBlockPayload) => {
+              await addActivityBlock.mutateAsync(payload);
+            }}
+            onRemoveActivityBlock={async (blockId: string) => {
+              await removeActivityBlock.mutateAsync(blockId);
+            }}
           />
         )}
         </div>

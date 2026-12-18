@@ -187,4 +187,58 @@ describe("DietEditorPage (T-094)", () => {
     await user.type(screen.getByLabelText("Calorias (kcal)"), "2100");
     expect(screen.getByLabelText("Calorias (kcal)")).toHaveValue(2100);
   });
+
+  it("diferencia avaliação ausente de macros não preenchidos (#287)", async () => {
+    renderEditor();
+
+    // Avaliação carregada (weightKg = 80) mas macros inicialmente vazios/0
+    await waitFor(() => {
+      expect(screen.getAllByText("Preencha os macros para calcular g/kg").length).toBe(2);
+    });
+  });
+
+  it("exibe versão atual na barra de linhagem quando já existe dieta em /diets/new (#287)", async () => {
+    vi.mocked(apiClient.get).mockImplementation((url: string) => {
+      if (url.includes("/diets/history")) {
+        return Promise.resolve({
+          data: [
+            {
+              id: "diet-2",
+              coachId: "coach-1",
+              athleteId: "ath-1",
+              objective: "HYPERTROPHY",
+              calories: 2800,
+              protein: 180,
+              carbohydrates: 350,
+              fat: 75,
+              status: "APPROVED",
+              version: 2,
+              previousVersionId: "diet-1",
+              changeReason: "Ajuste",
+              createdBy: "coach-1",
+              updatedBy: "coach-1",
+              createdAt: "2026-04-01T10:00:00Z",
+              updatedAt: "2026-04-01T10:00:00Z",
+              readOnly: false,
+              deleted: false,
+            },
+          ],
+        });
+      }
+      if (url.startsWith("/athletes/")) {
+        return Promise.resolve({ data: { id: "ath-1", name: "Lucas Silva" } });
+      }
+      if (url.includes("/assessments")) {
+        return Promise.resolve({ data: [] });
+      }
+      return Promise.resolve({ data: null });
+    });
+
+    renderEditor("ath-1");
+
+    await waitFor(() => {
+      expect(screen.getByText(/Este atleta já tem dieta/)).toBeInTheDocument();
+      expect(screen.getByText("v2")).toBeInTheDocument();
+    });
+  });
 });

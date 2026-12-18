@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/Modal";
 import { SelectField } from "@/components/ui/SelectField";
 import { TextareaField } from "@/components/ui/TextareaField";
 import { Button } from "@/components/ui/Button";
+import { CopyableIdBadge } from "@/components/ui/CopyableIdBadge";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { StateMessage } from "@/components/ui/StateMessage";
 import { GOAL_LABEL, SEX_LABEL, useAthlete, useChangeAthleteStatus } from "@/lib/athletes";
@@ -174,8 +175,11 @@ export function AthleteDetailPage() {
         <div className="athlete-detail__head">
           <div>
             <h1 className="athlete-detail__name">{athlete.name}</h1>
-            {/* ID único e imutável (US-002) — sempre visível, em mono */}
-            <span className="athlete-detail__id">ID {athlete.id}</span>
+            <CopyableIdBadge
+              value={athlete.id}
+              prefix="ID"
+              className="athlete-detail__id"
+            />
           </div>
           <div className="athlete-detail__status">
             <StatusBadge status={athlete.status} />

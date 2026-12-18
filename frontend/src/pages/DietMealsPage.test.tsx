@@ -373,10 +373,130 @@ describe("DietMealsPage (T-093)", () => {
         quantityG: 200,
         householdMeasure: "1 filé médio",
         preparation: null,
+        foodGroup: "Carnes e derivados",
         calories: 238,
         protein: 43,
         carbohydrates: 0,
         fat: 6,
+      });
+    });
+  });
+
+  it("permite selecionar unidade caseira com prévia em gramas, colapsa campos avançados no catálogo e duplica refeição (T-123)", async () => {
+    const user = userEvent.setup();
+    const diet = makeDiet({
+      meals: [
+        {
+          id: "meal-1",
+          name: "Café da manhã",
+          order: 1,
+          time: "07:30",
+          notes: null,
+          target: null,
+          items: [
+            {
+              id: "item-1",
+              foodId: "food-aveia",
+              name: "Aveia",
+              source: "TACO",
+              kind: "FOOD",
+              state: "RAW",
+              quantityG: 30,
+              quantityUnit: "TABLESPOON",
+              quantityValue: 2,
+              householdMeasure: "2 colheres de sopa",
+              preparation: null,
+              foodGroup: "Cereais e derivados",
+              calories: 118,
+              protein: 4.2,
+              carbohydrates: 20,
+              fat: 2.5,
+            },
+          ],
+          totals: { calories: 118, protein: 4.2, carbohydrates: 20, fat: 2.5 },
+        },
+      ],
+    });
+
+    vi.mocked(apiClient.get).mockImplementation((url: string) => {
+      if (url === "/athletes/ath-1") return Promise.resolve({ data: mockAthlete });
+      if (url === "/diets/diet-1") return Promise.resolve({ data: diet });
+      if (url === "/foods") {
+        return Promise.resolve({
+          data: {
+            content: [
+              {
+                id: "food-aveia",
+                tacoId: "taco:aveia",
+                name: "Aveia, flocos, crua",
+                category: "Cereais e derivados",
+                macrosPer100g: { calories: 400, protein: 14, carbohydrates: 66, fat: 8 },
+                ediblePortionPercent: 100,
+                householdMeasure: "2 colheres de sopa",
+                householdMeasureGrams: 30,
+                source: "TACO",
+                stateDefault: "RAW",
+                coachId: null,
+                coachApproved: false,
+              },
+            ],
+            page: 0,
+            size: 20,
+            totalElements: 1,
+            totalPages: 1,
+          },
+        });
+      }
+      return Promise.resolve({ data: null });
+    });
+    vi.mocked(apiClient.post).mockResolvedValue({ data: diet });
+
+    renderPage();
+
+    const mealCard = (await screen.findAllByRole("article"))[0];
+    expect(within(mealCard).getByText("Cereais e derivados")).toBeInTheDocument();
+    expect(within(mealCard).getByText(/2 colher\(es\) de sopa \(30 g\)/)).toBeInTheDocument();
+
+    // Duplicar refeição em 1 clique
+    await user.click(within(mealCard).getByRole("button", { name: "Duplicar refeição Café da manhã" }));
+    await waitFor(() => {
+      expect(apiClient.post).toHaveBeenCalledWith("/diets/diet-1/meals/meal-1/duplicate", {});
+    });
+
+    // Abrir formulário de item e selecionar do catálogo -> campos avançados colapsados em <details>
+    await user.click(within(mealCard).getByRole("button", { name: "+ Adicionar alimento" }));
+    await user.type(within(mealCard).getByLabelText("Buscar no catálogo TACO"), "aveia");
+    const option = await within(mealCard).findByRole("button", { name: /Aveia, flocos, crua/ });
+    await user.click(option);
+
+    expect(within(mealCard).getByText("Ajustar macros e preparo manualmente")).toBeInTheDocument();
+
+    // Selecionar unidade TABLESPOON e quantidade 2 -> prévia 30 g
+    await user.selectOptions(within(mealCard).getByLabelText("Unidade"), "TABLESPOON");
+    const qtyInput = within(mealCard).getByLabelText("Quantidade (colher(es) de sopa)");
+    await user.clear(qtyInput);
+    await user.type(qtyInput, "2");
+
+    expect(await within(mealCard).findByText("Equivalente estimado: 30 g")).toBeInTheDocument();
+
+    await user.click(within(mealCard).getByRole("button", { name: "Adicionar item" }));
+    await waitFor(() => {
+      expect(apiClient.post).toHaveBeenCalledWith("/diets/diet-1/meals/meal-1/items", {
+        foodId: "food-aveia",
+        name: "Aveia, flocos, crua",
+        source: "TACO",
+        kind: "FOOD",
+        state: "RAW",
+        quantityUnit: "TABLESPOON",
+        quantityValue: 2,
+        quantityG: 30,
+        householdMeasure: "2 colheres de sopa",
+        preparation: null,
+        foodGroup: "Cereais e derivados",
+        calories: 120,
+        protein: 4.2,
+        carbohydrates: 19.8,
+        fat: 2.4,
       });
     });
   });

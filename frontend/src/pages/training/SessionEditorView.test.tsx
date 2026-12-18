@@ -373,4 +373,69 @@ describe("SessionEditorView (Issue #42)", () => {
       );
     });
   });
+
+  it("exibe faixa de reps, cadência, técnica e permite adicionar bloco de cardio (#263)", async () => {
+    const user = userEvent.setup();
+    const onAddActivityBlock = vi.fn().mockResolvedValue(undefined);
+    const enrichedSession: TrainingSession = {
+      ...mockSessionWithOutdatedExercise,
+      exercises: [
+        {
+          ...mockSessionWithOutdatedExercise.exercises[1],
+          repsMin: 12,
+          repsMax: 15,
+          tempo: "3-0-1-0",
+          technique: "DROP_SET",
+        },
+      ],
+      activityBlocks: [],
+    };
+
+    render(
+      <SessionEditorView
+        selectedSession={enrichedSession}
+        exercises={mockLibraryExercises}
+        exercisesLoading={false}
+        exercisesError={false}
+        transitionSessionPending={false}
+        transitionSessionError={null}
+        reorderExercisesPending={false}
+        reorderExercisesError={null}
+        applyCurrentVersionPending={false}
+        applyCurrentVersionError={null}
+        addExercisePending={false}
+        addExerciseError={null}
+        updatePrescriptionPending={false}
+        updatePrescriptionError={null}
+        removePrescriptionPending={false}
+        removePrescriptionError={null}
+        onSearchExercises={vi.fn()}
+        onTransitionSession={vi.fn()}
+        onReorderExercises={vi.fn()}
+        onApplyCurrentVersion={vi.fn()}
+        onAddExercise={vi.fn()}
+        onUpdatePrescription={vi.fn()}
+        onRemovePrescription={vi.fn()}
+        onAddActivityBlock={onAddActivityBlock}
+      />
+    );
+
+    expect(screen.getByText(/12–15 reps/)).toBeInTheDocument();
+    expect(screen.getByText(/cadência 3-0-1-0/)).toBeInTheDocument();
+    expect(screen.getByText(/Drop-set/)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Descrição do bloco"), "Esteira leve");
+    await user.type(screen.getByLabelText("Duração (min)"), "20");
+    await user.click(screen.getByRole("button", { name: "Adicionar bloco" }));
+
+    await waitFor(() => {
+      expect(onAddActivityBlock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "CARDIO",
+          description: "Esteira leve",
+          durationMinutes: 20,
+        })
+      );
+    });
+  });
 });

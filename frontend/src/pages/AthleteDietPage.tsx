@@ -5,10 +5,12 @@ import {
   FOOD_STATE_LABEL,
   Meal,
   OBJECTIVE_LABEL,
+  QUANTITY_UNIT_LABEL,
   ShoppingListItem,
   useCurrentAthleteDiet,
 } from "@/lib/diets";
 import { AthleteShell } from "@/layouts/AthleteShell";
+import { Button } from "@/components/ui/Button";
 import { StateMessage } from "@/components/ui/StateMessage";
 import "./AthleteContent.css";
 
@@ -77,11 +79,21 @@ function MealCard({ meal }: { meal: Meal }) {
               <div className="athlete-content__meal-item-main">
                 <strong>{item.name}</strong>
                 <span className="athlete-content__meal-qty">
-                  {item.quantityG} g
+                  {item.quantityUnit &&
+                  item.quantityUnit !== "GRAM" &&
+                  item.quantityValue != null
+                    ? `${item.quantityValue} ${QUANTITY_UNIT_LABEL[item.quantityUnit]} (${item.quantityG} g)`
+                    : `${item.quantityG} g`}
+                </span>
+                <span className="athlete-content__meal-kcal">
+                  {item.calories.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} kcal
                 </span>
                 <span className="athlete-content__badge">
                   {FOOD_STATE_LABEL[item.state]}
                 </span>
+                {item.foodGroup && (
+                  <span className="athlete-content__badge">{item.foodGroup}</span>
+                )}
                 {item.kind === "SUPPLEMENT_CALORIC" && (
                   <span className="athlete-content__badge athlete-content__badge--supplement">
                     Suplemento
@@ -160,7 +172,20 @@ export function AthleteDietPage() {
   return (
     <AthleteShell>
       <section className="athlete-content">
-        <h1>Minha dieta</h1>
+        <div className="athlete-content__page-header">
+          <h1>Minha dieta</h1>
+          {diet && derived && (
+            <Button
+              type="button"
+              variant="ghost"
+              fullWidth={false}
+              className="no-print"
+              onClick={() => window.print()}
+            >
+              Imprimir / Exportar PDF
+            </Button>
+          )}
+        </div>
         {!athleteId ? (
           <StateMessage
             kind="error"

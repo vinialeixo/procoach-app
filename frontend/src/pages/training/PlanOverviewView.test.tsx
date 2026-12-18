@@ -203,11 +203,59 @@ describe("PlanOverviewView (Issue #42)", () => {
       />
     );
 
-    await user.click(screen.getByRole("button", { name: "Finalizar versão" }));
+    await user.click(screen.getByRole("button", { name: "Publicar versão" }));
     expect(handleTransition).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
     expect(handleTransition).toHaveBeenCalledWith("ACTIVE");
+  });
+
+  it("alterna para matriz semana × dia, configura split/microciclos e dispara Gerar treinos (#263)", async () => {
+    const user = userEvent.setup();
+    const onSaveSchedule = vi.fn().mockResolvedValue(undefined);
+    const onGenerateWeeks = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <PlanOverviewView
+        athleteId="ath-1"
+        periodizationId="per-1"
+        planId="plan-1"
+        sessionId=""
+        selectedPeriodization={{ ...mockPeriodization, totalWeeks: 2 }}
+        plans={[mockPlan]}
+        selectedPlan={mockPlan}
+        previousPlan={undefined}
+        sessions={mockSessions}
+        planComparison={null}
+        plansLoading={false}
+        plansError={false}
+        createPlanPending={false}
+        createPlanError={null}
+        transitionPlanPending={false}
+        transitionPlanError={null}
+        createSessionPending={false}
+        createSessionError={null}
+        onCreatePlan={vi.fn()}
+        onCreateSession={vi.fn()}
+        onSelectSession={vi.fn()}
+        onOpenVersioning={vi.fn()}
+        onOpenComparing={vi.fn()}
+        onTransitionPlan={vi.fn()}
+        onSaveSchedule={onSaveSchedule}
+        onGenerateWeeks={onGenerateWeeks}
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Matriz semana × dia" }));
+    expect(screen.getByText("SEM 1")).toBeInTheDocument();
+    expect(screen.getByText("SEM 2")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Configurar split e microciclos" }));
+    await user.click(screen.getByRole("button", { name: "Salvar esquema" }));
+    expect(onSaveSchedule).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: "Gerar treinos" }));
+    expect(onGenerateWeeks).toHaveBeenCalledTimes(1);
   });
 });

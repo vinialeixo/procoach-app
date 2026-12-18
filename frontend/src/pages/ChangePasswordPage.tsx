@@ -71,7 +71,7 @@ export function ChangePasswordPage() {
   }
 
   const content = (
-    <div style={{ maxWidth: 440, display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+    <div style={{ width: "100%", maxWidth: 440, display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
       <div>
         <h1>{forced ? "Defina sua nova senha" : "Alterar minha senha"}</h1>
         <p style={{ marginTop: "var(--space-1)", color: "var(--color-ink-muted)" }}>

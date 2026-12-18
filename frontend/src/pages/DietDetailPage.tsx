@@ -2,7 +2,9 @@ import { Link, useParams } from "react-router-dom";
 import { AppShell } from "@/layouts/AppShell";
 import { COACH_NAV } from "@/lib/coach-nav";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { CopyableIdBadge } from "@/components/ui/CopyableIdBadge";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
 import { useAthlete } from "@/lib/athletes";
 import { useAssessments } from "@/lib/assessments";
@@ -13,8 +15,12 @@ import {
   FOOD_STATE_LABEL,
   MacroKey,
   OBJECTIVE_LABEL,
+  QUANTITY_UNIT_LABEL,
+  buildShoppingList,
   computeDerivedMacros,
   diffDietVersions,
+  findCurrentDietVersion,
+  formatAuditAuthor,
   useDiet,
   useDietEnergyBalance,
   useDiets,
@@ -106,11 +112,68 @@ export function DietDetailPage() {
     energyBalanceQuery.isError && isHttpStatus(energyBalanceQuery.error, 409);
 
   const sortedMeals = [...(diet.meals ?? [])].sort((a, b) => a.order - b.order);
+  const shoppingList = sortedMeals.length > 0 ? buildShoppingList(sortedMeals) : null;
 
+  const currentVersion = findCurrentDietVersion(dietsQuery.data ?? []);
   const previousVersion = diet.previousVersionId
     ? (dietsQuery.data ?? []).find((v) => v.id === diet.previousVersionId)
     : undefined;
   const versionDiff = previousVersion ? diffDietVersions(previousVersion, diet) : null;
+
+  const mealsTotals = sortedMeals.reduce(
+    (acc, meal) => {
+      if (meal.totals) {
+        acc.calories += meal.totals.calories;
+        acc.protein += meal.totals.protein;
+        acc.carbohydrates += meal.totals.carbohydrates;
+        acc.fat += meal.totals.fat;
+      } else {
+        for (const item of meal.items) {
+          acc.calories += item.calories;
+          acc.protein += item.protein;
+          acc.carbohydrates += item.carbohydrates;
+          acc.fat += item.fat;
+        }
+      }
+      return acc;
+    },
+    { calories: 0, protein: 0, carbohydrates: 0, fat: 0 }
+  );
+
+  const mealsComparison = [
+    {
+      label: "Calorias",
+      actual: mealsTotals.calories,
+      target: diet.macros.calories,
+      delta: mealsTotals.calories - diet.macros.calories,
+      unit: " kcal",
+      hasGap: Math.abs(mealsTotals.calories - diet.macros.calories) > 50,
+    },
+    {
+      label: "Proteínas",
+      actual: mealsTotals.protein,
+      target: diet.macros.protein,
+      delta: mealsTotals.protein - diet.macros.protein,
+      unit: " g",
+      hasGap: Math.abs(mealsTotals.protein - diet.macros.protein) > 10,
+    },
+    {
+      label: "Carboidratos",
+      actual: mealsTotals.carbohydrates,
+      target: diet.macros.carbohydrates,
+      delta: mealsTotals.carbohydrates - diet.macros.carbohydrates,
+      unit: " g",
+      hasGap: Math.abs(mealsTotals.carbohydrates - diet.macros.carbohydrates) > 15,
+    },
+    {
+      label: "Gorduras",
+      actual: mealsTotals.fat,
+      target: diet.macros.fat,
+      delta: mealsTotals.fat - diet.macros.fat,
+      unit: " g",
+      hasGap: Math.abs(mealsTotals.fat - diet.macros.fat) > 5,
+    },
+  ];
 
   return (
     <AppShell navItems={COACH_NAV}>
@@ -128,11 +191,36 @@ export function DietDetailPage() {
             <span className="diets__ver">{OBJECTIVE_LABEL[diet.objective]}</span>
             {diet.readOnly && <span className="diets__ver diets__ver--frozen">Somente leitura</span>}
           </div>
-          {diet.status === "DRAFT" && !diet.readOnly && (
-            <ButtonLink to={`/coach/athletes/${athleteId}/diets/${versionId}/meals`}>
-              Gerenciar refeições
-            </ButtonLink>
-          )}
+          <div className="diet-detail__header-actions no-print">
+            <Button
+              type="button"
+              variant="ghost"
+              fullWidth={false}
+              onClick={() => window.print()}
+            >
+              Imprimir / Exportar PDF
+            </Button>
+            {diet.status === "DRAFT" && !diet.readOnly ? (
+              <ButtonLink to={`/coach/athletes/${athleteId}/diets/${versionId}/meals`}>
+                Gerenciar refeições
+              </ButtonLink>
+            ) : (
+              <ButtonLink
+                to={`/coach/athletes/${athleteId}/diets/${versionId}/meals`}
+                variant="ghost"
+              >
+                Ver refeições
+              </ButtonLink>
+            )}
+            {currentVersion && (
+              <ButtonLink
+                to={`/coach/athletes/${athleteId}/diets/${currentVersion.id}/new-version`}
+                variant="ghost"
+              >
+                Nova versão
+              </ButtonLink>
+            )}
+          </div>
         </header>
 
         <section className="diet-detail__card" aria-label="Macronutrientes e métricas derivadas">
@@ -220,7 +308,35 @@ export function DietDetailPage() {
         </section>
 
         <section className="diet-detail__card" aria-label="Refeições">
-          <h2 className="diets__section-title">Refeições ({sortedMeals.length})</h2>
+          <div className="diet-detail__section-head">
+            <h2 className="diets__section-title">Refeições ({sortedMeals.length})</h2>
+          </div>
+          {sortedMeals.length > 0 && (
+            <div className="diet-detail__comparison" aria-label="Prescrito vs. Soma das refeições">
+              <div className="diet-detail__comparison-title">
+                Prescrito vs. Soma das refeições
+              </div>
+              <div className="diets__macros-grid">
+                {mealsComparison.map((row) => (
+                  <div
+                    key={row.label}
+                    className={`diets__macro-card ${row.hasGap ? "diet-detail__macro-card--gap" : ""}`}
+                  >
+                    <span className="diets__macro-label">{row.label}</span>
+                    <span className="diets__macro-value">
+                      {formatNumber(row.actual, row.unit)}
+                    </span>
+                    <span className="diets__macro-sub">
+                      Meta: {formatNumber(row.target, row.unit)} ·{" "}
+                      <strong className={row.hasGap ? "diet-detail__gap-text" : ""}>
+                        {formatSigned(row.delta, row.unit)}
+                      </strong>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {sortedMeals.length === 0 ? (
             <p className="diets__meta">Nenhuma refeição cadastrada nesta versão.</p>
           ) : (
@@ -251,13 +367,18 @@ export function DietDetailPage() {
                           <div>
                             <strong>{item.name}</strong> —{" "}
                             <span className="diets__mono">
-                              {formatNumber(item.quantityG, "g")}
+                              {item.quantityUnit &&
+                              item.quantityUnit !== "GRAM" &&
+                              item.quantityValue != null
+                                ? `${formatNumber(item.quantityValue)} ${QUANTITY_UNIT_LABEL[item.quantityUnit]} (${formatNumber(item.quantityG, "g")})`
+                                : formatNumber(item.quantityG, "g")}
                             </span>
                             {item.householdMeasure && ` (${item.householdMeasure})`}
                             <div className="diet-detail__item-meta">
                               <span>{FOOD_KIND_LABEL[item.kind]}</span>
                               <span>· {FOOD_STATE_LABEL[item.state]}</span>
                               <span>· {FOOD_SOURCE_LABEL[item.source]}</span>
+                              {item.foodGroup && <span>· {item.foodGroup}</span>}
                               {item.preparation && <span>· Preparo: {item.preparation}</span>}
                             </div>
                           </div>
@@ -276,6 +397,50 @@ export function DietDetailPage() {
             </div>
           )}
         </section>
+
+        {shoppingList &&
+          (shoppingList.foods.length > 0 || shoppingList.supplements.length > 0) && (
+            <section className="diet-detail__card" aria-label="Lista de compras">
+              <h2 className="diets__section-title">Lista de compras</h2>
+              {shoppingList.foods.length > 0 && (
+                <ul className="diet-detail__items">
+                  {shoppingList.foods.map((item) => (
+                    <li key={item.key} className="diet-detail__item">
+                      <span>
+                        <strong>{item.name}</strong> ({FOOD_STATE_LABEL[item.state]})
+                        {item.householdMeasures.length > 0
+                          ? ` · ${item.householdMeasures.join(" · ")}`
+                          : ""}
+                      </span>
+                      <span className="diets__mono">
+                        {formatNumber(item.totalQuantityG, " g")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {shoppingList.supplements.length > 0 && (
+                <>
+                  <h3 className="diet-detail__meal-title">Suplementos</h3>
+                  <ul className="diet-detail__items">
+                    {shoppingList.supplements.map((item) => (
+                      <li key={item.key} className="diet-detail__item">
+                        <span>
+                          <strong>{item.name}</strong> ({FOOD_STATE_LABEL[item.state]})
+                          {item.householdMeasures.length > 0
+                            ? ` · ${item.householdMeasures.join(" · ")}`
+                            : ""}
+                        </span>
+                        <span className="diets__mono">
+                          {formatNumber(item.totalQuantityG, " g")}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+          )}
 
         {versionDiff && (
           <section className="diet-detail__card" aria-label="Diferenças em relação à versão anterior">
@@ -349,7 +514,10 @@ export function DietDetailPage() {
           <div className="diet-detail__audit-grid">
             <div>
               <div className="diets__macro-label">Criada por</div>
-              <div className="diets__mono">{diet.createdBy}</div>
+              <div className="diet-detail__author">
+                <span>{formatAuditAuthor(diet.createdBy, diet.createdByName)}</span>
+                <CopyableIdBadge value={diet.createdBy} />
+              </div>
             </div>
             <div>
               <div className="diets__macro-label">Criada em</div>
@@ -357,7 +525,10 @@ export function DietDetailPage() {
             </div>
             <div>
               <div className="diets__macro-label">Atualizada por</div>
-              <div className="diets__mono">{diet.updatedBy}</div>
+              <div className="diet-detail__author">
+                <span>{formatAuditAuthor(diet.updatedBy, diet.updatedByName)}</span>
+                <CopyableIdBadge value={diet.updatedBy} />
+              </div>
             </div>
             <div>
               <div className="diets__macro-label">Atualizada em</div>

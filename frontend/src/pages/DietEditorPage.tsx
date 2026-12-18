@@ -254,7 +254,11 @@ export function DietEditorPage() {
           <>
             <ProtocolLineageBar
               lineageTag={
-                isNewVersion && previous ? `v${previous.version} → v${nextVersion}` : "v1"
+                isNewVersion && previous
+                  ? `v${previous.version} → v${nextVersion}`
+                  : blockedByExistingChain && current
+                    ? `v${current.version}`
+                    : "v1"
               }
               title={athlete ? `Referência clínica — ${athlete.name}` : "Referência clínica"}
               metrics={lineageMetrics}
