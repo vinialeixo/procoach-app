@@ -57,18 +57,25 @@ export const STATUS_NEXT: Partial<Record<TrainingStatus, TrainingStatus>> = {
   ACTIVE: "FINISHED",
 };
 
-export const STATUS_ACTION: Record<TrainingStatus, string> = {
-  DRAFT: "Enviar para revisão",
-  IN_REVIEW: "Ativar",
-  ACTIVE: "Finalizar",
+export const PLAN_STATUS_LABEL: Record<TrainingStatus, string> = {
+  DRAFT: "Rascunho",
+  IN_REVIEW: "Em revisão",
+  ACTIVE: "Ativo",
   FINISHED: "Finalizado",
 };
 
+export const STATUS_ACTION: Record<TrainingStatus, string> = {
+  DRAFT: "Voltar para rascunho",
+  IN_REVIEW: "Enviar para revisão",
+  ACTIVE: "Ativar",
+  FINISHED: "Finalizar",
+};
+
 export const PLAN_STATUS_ACTION: Record<TrainingStatus, string> = {
-  DRAFT: "Enviar para revisão",
-  IN_REVIEW: "Publicar versão",
-  ACTIVE: "Finalizar versão",
-  FINISHED: "Finalizada",
+  DRAFT: "Voltar para rascunho",
+  IN_REVIEW: "Enviar para revisão",
+  ACTIVE: "Publicar versão",
+  FINISHED: "Finalizar versão",
 };
 
 export const CHANGE_LABEL: Record<PlanContentChange, string> = {

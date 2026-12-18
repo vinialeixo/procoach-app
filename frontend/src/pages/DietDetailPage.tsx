@@ -3,6 +3,7 @@ import { AppShell } from "@/layouts/AppShell";
 import { COACH_NAV } from "@/lib/coach-nav";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { CopyableIdBadge } from "@/components/ui/CopyableIdBadge";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
 import { useAthlete } from "@/lib/athletes";
 import { useAssessments } from "@/lib/assessments";
@@ -15,6 +16,7 @@ import {
   OBJECTIVE_LABEL,
   computeDerivedMacros,
   diffDietVersions,
+  formatAuditAuthor,
   useDiet,
   useDietEnergyBalance,
   useDiets,
@@ -349,7 +351,10 @@ export function DietDetailPage() {
           <div className="diet-detail__audit-grid">
             <div>
               <div className="diets__macro-label">Criada por</div>
-              <div className="diets__mono">{diet.createdBy}</div>
+              <div className="diet-detail__author">
+                <span>{formatAuditAuthor(diet.createdBy, diet.createdByName)}</span>
+                <CopyableIdBadge value={diet.createdBy} />
+              </div>
             </div>
             <div>
               <div className="diets__macro-label">Criada em</div>
@@ -357,7 +362,10 @@ export function DietDetailPage() {
             </div>
             <div>
               <div className="diets__macro-label">Atualizada por</div>
-              <div className="diets__mono">{diet.updatedBy}</div>
+              <div className="diet-detail__author">
+                <span>{formatAuditAuthor(diet.updatedBy, diet.updatedByName)}</span>
+                <CopyableIdBadge value={diet.updatedBy} />
+              </div>
             </div>
             <div>
               <div className="diets__macro-label">Atualizada em</div>
