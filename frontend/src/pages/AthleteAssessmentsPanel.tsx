@@ -229,6 +229,13 @@ export function AthleteAssessmentsPanel({
     },
   ];
 
+  const orderedDeltaPair =
+    selected.length === 2
+      ? selected[0].assessmentDate >= selected[1].assessmentDate
+        ? ([1, 0] as const)
+        : ([0, 1] as const)
+      : null;
+
   const compareColumns: Column<MetricRow>[] = [
     {
       key: "metric",
@@ -248,6 +255,28 @@ export function AthleteAssessmentsPanel({
         </span>
       ),
     })),
+    ...(orderedDeltaPair
+      ? [
+          {
+            key: "delta",
+            header: "Δ (Diferença)",
+            render: (row: MetricRow) => {
+              const older = row.values[orderedDeltaPair[0]];
+              const newer = row.values[orderedDeltaPair[1]];
+              if (typeof older !== "number" || typeof newer !== "number") {
+                return "—";
+              }
+              const diff = newer - older;
+              const suffix = row.key === "weightChangePct" ? "%" : "";
+              return (
+                <span className={diff !== 0 ? "assessments__diff" : undefined}>
+                  {formatSigned(diff, suffix)}
+                </span>
+              );
+            },
+          } satisfies Column<MetricRow>,
+        ]
+      : []),
   ];
 
   return (
@@ -384,13 +413,14 @@ export function AthleteAssessmentsPanel({
 
           {selected.length >= 2 && (
             <>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-2)" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-2)", flexWrap: "wrap" }}>
                 <h3 className="assessments__section-title">
                   Comparação ({selected.length} avaliações)
                 </h3>
                 <Button
                   type="button"
                   variant="ghost"
+                  fullWidth={false}
                   onClick={() => setSelectedIds([])}
                 >
                   Limpar seleção

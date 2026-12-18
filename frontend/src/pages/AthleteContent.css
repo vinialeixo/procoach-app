@@ -43,6 +43,16 @@
 }
 .athlete-content__sessions { display: grid; gap: 1rem; }
 .athlete-content__exercise-list { display: grid; gap: 0.9rem; padding-left: 1.25rem; }
+.athlete-content__exercise-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.athlete-content__exercise-notes {
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
 .athlete-content__history { display: grid; gap: 0.75rem; margin-top: 0.5rem; }
 .athlete-content__history-item {
   border: 1px solid var(--color-border); border-radius: var(--radius-md);
