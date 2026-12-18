@@ -282,6 +282,29 @@ describe("MSW mock layer", () => {
     );
     expect(sessions.data).toHaveLength(2);
 
+    const scheduleUpdate = await jsonFetch<{ microcycles: Array<{ weekNumber: number }> }>(
+      "/api/training/periodizations/per-lucas-1/schedule",
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          microcycles: [{ weekNumber: 1, type: "SHOCK", notes: "Foco força" }],
+          weeklySplits: null,
+        }),
+      }
+    );
+    expect(scheduleUpdate.status).toBe(200);
+    expect(scheduleUpdate.data.microcycles).toHaveLength(1);
+
+    const generated = await jsonFetch<Array<{ id: string }>>(
+      `/api/training/plans/${clonedPlan.data.id}/generate-weeks`,
+      {
+        method: "POST",
+        body: JSON.stringify({ fromWeek: 1, toWeek: 3 }),
+      }
+    );
+    expect(generated.status).toBe(201);
+    expect(generated.data.length).toBeGreaterThan(0);
+
     const readAll = await jsonFetch<{ marked: number }>("/api/v1/notifications/read-all", {
       method: "POST",
       headers: {

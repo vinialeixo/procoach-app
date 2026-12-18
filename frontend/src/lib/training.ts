@@ -60,6 +60,84 @@ export type EquipmentType = (typeof EQUIPMENT_TYPES)[number];
 export type TrainingStatus = "DRAFT" | "IN_REVIEW" | "ACTIVE" | "FINISHED";
 export type IntensityType = "PERCENT_1RM" | "RPE" | "RIR" | "ABSOLUTE_LOAD";
 
+/** T-119 — tipos de microciclo semanal da periodização. */
+export type MicrocycleType = "BASE" | "SHOCK" | "DELOAD" | "REGENERATIVE";
+
+/** T-119 — grupos musculares e focos usados no split semanal (inclui GLUTEO_MAXIMO/MEDIO, CARDIO, ALONGAMENTO). */
+export const SPLIT_MUSCLE_GROUPS = [
+  "PEITO",
+  "COSTAS",
+  "OMBROS",
+  "BICEPS",
+  "TRICEPS",
+  "ANTEBRACO",
+  "QUADRICEPS",
+  "POSTERIOR_DE_COXA",
+  "GLUTEOS",
+  "GLUTEO_MAXIMO",
+  "GLUTEO_MEDIO",
+  "ADUTORES",
+  "ABDUTORES",
+  "PANTURRILHA",
+  "ABDOMEN",
+  "LOMBAR",
+  "TRAPECIO",
+  "CARDIO",
+  "ALONGAMENTO",
+] as const;
+
+export type SplitMuscleGroup = (typeof SPLIT_MUSCLE_GROUPS)[number];
+
+export type Microcycle = {
+  weekNumber: number;
+  type: MicrocycleType;
+  notes: string | null;
+};
+
+export type WeeklySplit = {
+  dayOfWeek: number;
+  label: string | null;
+  muscleGroups: SplitMuscleGroup[];
+  restDay: boolean;
+};
+
+/**
+ * T-120 (issue #262): Técnicas avançadas de prescrição e blocos não-resistidos (CARDIO / STRETCHING).
+ */
+export const TRAINING_TECHNIQUES = [
+  "STRAIGHT_SET",
+  "DROP_SET",
+  "BI_SET",
+  "TRI_SET",
+  "SUPER_SET",
+  "REST_PAUSE",
+  "MYO_REPS",
+  "CLUSTER_SET",
+  "FST7",
+  "PYRAMID",
+] as const;
+
+export type TrainingTechnique = (typeof TRAINING_TECHNIQUES)[number];
+
+export type NonResistanceBlockType = "CARDIO" | "STRETCHING";
+
+export type ActivityBlock = {
+  id: string;
+  type: NonResistanceBlockType;
+  description: string;
+  durationSeconds: number;
+  met: number | null;
+  orderIndex: number;
+};
+
+export type AddActivityBlockPayload = {
+  type: NonResistanceBlockType;
+  description: string;
+  durationMinutes: number;
+  met: number | null;
+  orderIndex?: number;
+};
+
 const INTENSITY_LABEL: Record<IntensityType, string> = {
   RPE: "RPE",
   RIR: "RIR",
@@ -123,6 +201,9 @@ export type Periodization = {
   startDate: string | null;
   endDate: string | null;
   status: string;
+  totalWeeks?: number;
+  microcycles?: Microcycle[];
+  weeklySplits?: WeeklySplit[];
   deleted: boolean;
 };
 
@@ -148,6 +229,10 @@ export type ExercisePrescription = {
   orderIndex: number;
   sets: number;
   repetitions: number;
+  repsMin?: number | null;
+  repsMax?: number | null;
+  tempo?: string | null;
+  technique?: TrainingTechnique | null;
   load: number | null;
   intensityType: IntensityType;
   intensityValue: number | null;
@@ -169,6 +254,7 @@ export type TrainingSession = {
   dayOfWeek: number;
   status: TrainingStatus;
   exercises: ExercisePrescription[];
+  activityBlocks?: ActivityBlock[];
   deleted: boolean;
 };
 
@@ -203,18 +289,26 @@ export type AddExercisePayload = {
   orderIndex: number;
   sets: number;
   repetitions: number;
+  repsMin?: number | null;
+  repsMax?: number | null;
+  tempo?: string | null;
+  technique?: TrainingTechnique | null;
   load: number | null;
   intensityType: IntensityType;
   intensityValue: number | null;
   restSeconds: number;
 };
 
-/** Corpo do PUT /trainings/{id}/exercises/{prescriptionId} (T-068/T-073). */
+/** Corpo do PUT /trainings/{id}/exercises/{prescriptionId} (T-068/T-073/T-120). */
 export type UpdateExercisePrescriptionPayload = {
   exerciseId: string | null;
   exerciseName: string;
   sets: number;
   repetitions: number;
+  repsMin?: number | null;
+  repsMax?: number | null;
+  tempo?: string | null;
+  technique?: TrainingTechnique | null;
   load: number | null;
   intensityType: IntensityType;
   /** Contrato T-113 (#255): opcional (null permitido) e aceita 0 para RIR. */
@@ -242,12 +336,78 @@ export function prescriptionUpdatePayload(
     exerciseName: currentExercise?.name ?? prescription.exerciseName,
     sets: prescription.sets,
     repetitions: prescription.repetitions,
+    repsMin: prescription.repsMin ?? null,
+    repsMax: prescription.repsMax ?? null,
+    tempo: prescription.tempo ?? null,
+    technique: prescription.technique ?? null,
     load: prescription.load,
     intensityType: prescription.intensityType,
     intensityValue: prescription.intensityValue,
     restSeconds: prescription.restSeconds,
     notes: prescription.notes,
   };
+}
+
+/** Formata repetições exibindo faixa (ex.: "12–15") quando repsMin/repsMax estão definidos. */
+export function formatRepsLabel(item: {
+  repetitions: number;
+  repsMin?: number | null;
+  repsMax?: number | null;
+}): string {
+  if (
+    item.repsMin != null &&
+    item.repsMax != null &&
+    item.repsMin > 0 &&
+    item.repsMax >= item.repsMin &&
+    item.repsMax !== item.repsMin
+  ) {
+    return `${item.repsMin}–${item.repsMax}`;
+  }
+  if (item.repsMin != null && item.repsMin > 0 && item.repsMax == null) {
+    return `${item.repsMin}+`;
+  }
+  return String(item.repetitions);
+}
+
+export type VolumeZone = "LOW" | "TARGET" | "HIGH";
+
+export type WeeklyMuscleVolumeItem = {
+  muscleGroup: MuscleGroup;
+  effectiveSets: number;
+  zone: VolumeZone;
+};
+
+/**
+ * T-121 — Calcula séries efetivas semanais por grupo muscular com faixas de referência
+ * (Baixo < 10, Alvo 10–20, Alto > 20 séries/semana).
+ */
+export function computeWeeklyMuscleVolume(
+  sessions: TrainingSession[],
+  exercises: Exercise[],
+  weekNumber: number
+): WeeklyMuscleVolumeItem[] {
+  const byId = new Map(exercises.map((exercise) => [exercise.id, exercise]));
+  const counts = new Map<MuscleGroup, number>();
+
+  for (const session of sessions) {
+    if (session.weekNumber !== weekNumber || session.deleted) continue;
+    for (const prescription of session.exercises) {
+      if (!prescription.exerciseId) continue;
+      const lib = byId.get(prescription.exerciseId);
+      if (!lib) continue;
+      for (const group of lib.muscleGroups) {
+        counts.set(group, (counts.get(group) ?? 0) + prescription.sets);
+      }
+    }
+  }
+
+  return Array.from(counts.entries())
+    .map(([muscleGroup, effectiveSets]) => ({
+      muscleGroup,
+      effectiveSets,
+      zone: (effectiveSets < 10 ? "LOW" : effectiveSets <= 20 ? "TARGET" : "HIGH") as VolumeZone,
+    }))
+    .sort((a, b) => b.effectiveSets - a.effectiveSets);
 }
 
 /** T-074 — versões visíveis do plano, da mais recente para a mais antiga. */
@@ -860,6 +1020,196 @@ export function useTransitionTrainingSession(
         rootRequestConfig()
       );
       return data;
+    },
+    onSuccess: () => invalidateSessionCaches(queryClient, periodizationId),
+  });
+}
+
+/** T-119 — Atualiza esquema semanal (microciclos + weeklySplits) da periodização. */
+export function useUpdatePeriodizationSchedule(athleteId: string, periodizationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      microcycles: Microcycle[] | null;
+      weeklySplits: WeeklySplit[] | null;
+    }) => {
+      const { data } = await apiClient.put<Periodization>(
+        `/api/training/periodizations/${periodizationId}/schedule`,
+        payload,
+        rootRequestConfig()
+      );
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: keys.periodizations(athleteId) });
+    },
+  });
+}
+
+/** T-119 — Gera semanas de treino a partir das sessões-template do plano (idempotente). */
+export function useGenerateWeeklyTrainings(
+  athleteId: string,
+  periodizationId: string,
+  planId: string
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload?: { fromWeek?: number; toWeek?: number }) => {
+      const { data } = await apiClient.post<TrainingSession[]>(
+        `/api/training/plans/${planId}/generate-weeks`,
+        payload ?? {},
+        rootRequestConfig()
+      );
+      return data;
+    },
+    onSuccess: () => {
+      invalidateSessionCaches(queryClient, periodizationId);
+      queryClient.invalidateQueries({ queryKey: keys.plans(athleteId) });
+    },
+  });
+}
+
+/** T-120 (#262) — Adiciona um bloco não-resistido (CARDIO / STRETCHING) à sessão. */
+export function useAddActivityBlock(periodizationId: string, sessionId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: AddActivityBlockPayload) => {
+      const { data } = await apiClient.post<TrainingSession>(
+        `/api/training/trainings/${sessionId}/activity-blocks`,
+        payload,
+        rootRequestConfig()
+      );
+      return data;
+    },
+    onSuccess: () => invalidateSessionCaches(queryClient, periodizationId),
+  });
+}
+
+/** T-120 (#262) — Remove um bloco não-resistido (CARDIO / STRETCHING) da sessão. */
+export function useRemoveActivityBlock(periodizationId: string, sessionId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (blockId: string) => {
+      const { data } = await apiClient.delete<TrainingSession>(
+        `/api/training/trainings/${sessionId}/activity-blocks/${blockId}`,
+        rootRequestConfig()
+      );
+      return data;
+    },
+    onSuccess: () => invalidateSessionCaches(queryClient, periodizationId),
+  });
+}
+
+/** T-121 — Replica todas as sessões de uma semana de origem para uma semana de destino. */
+export function useReplicateWeekSessions(
+  athleteId: string,
+  periodizationId: string,
+  planId: string
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      sourceSessions,
+      targetWeek,
+    }: {
+      sourceSessions: TrainingSession[];
+      targetWeek: number;
+    }) => {
+      const created: TrainingSession[] = [];
+      for (const source of sourceSessions) {
+        const { data: session } = await apiClient.post<TrainingSession>(
+          "/api/training/trainings",
+          {
+            athleteId,
+            periodizationId,
+            planId,
+            name: source.name,
+            description: source.description ?? "",
+            weekNumber: targetWeek,
+            dayOfWeek: source.dayOfWeek,
+          },
+          rootRequestConfig()
+        );
+        for (const ex of source.exercises) {
+          if (!ex.exerciseId) continue;
+          await apiClient.post<TrainingSession>(
+            `/api/training/trainings/${session.id}/exercises`,
+            {
+              exerciseId: ex.exerciseId,
+              exerciseName: ex.exerciseName,
+              orderIndex: ex.orderIndex,
+              sets: ex.sets,
+              repetitions: ex.repetitions,
+              repsMin: ex.repsMin ?? null,
+              repsMax: ex.repsMax ?? null,
+              tempo: ex.tempo ?? null,
+              technique: ex.technique ?? null,
+              load: ex.load,
+              intensityType: ex.intensityType,
+              intensityValue: ex.intensityValue,
+              restSeconds: ex.restSeconds,
+              customExercise: ex.customExercise,
+              notes: ex.notes ?? null,
+            },
+            rootRequestConfig()
+          );
+        }
+        for (const block of source.activityBlocks ?? []) {
+          await apiClient.post<TrainingSession>(
+            `/api/training/trainings/${session.id}/activity-blocks`,
+            {
+              type: block.type,
+              description: block.description,
+              durationSeconds: block.durationSeconds,
+              met: block.met,
+              orderIndex: block.orderIndex,
+            },
+            rootRequestConfig()
+          );
+        }
+        created.push(session);
+      }
+      return created;
+    },
+    onSuccess: () => invalidateSessionCaches(queryClient, periodizationId),
+  });
+}
+
+/** T-121 — Edição em lote de séries e faixa de repetições para sessões selecionadas. */
+export function useBulkUpdateSessionPrescriptions(periodizationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      sessions,
+      sets,
+      repsMin,
+      repsMax,
+    }: {
+      sessions: TrainingSession[];
+      sets?: number | null;
+      repsMin?: number | null;
+      repsMax?: number | null;
+    }) => {
+      for (const session of sessions) {
+        if (session.status === "FINISHED") continue;
+        for (const ex of session.exercises) {
+          await updatePrescription(session.id, ex.id, {
+            exerciseId: ex.exerciseId,
+            exerciseName: ex.exerciseName,
+            sets: sets != null && sets > 0 ? sets : ex.sets,
+            repetitions: repsMax != null && repsMax > 0 ? repsMax : ex.repetitions,
+            repsMin: repsMin !== undefined ? repsMin : (ex.repsMin ?? null),
+            repsMax: repsMax !== undefined ? repsMax : (ex.repsMax ?? null),
+            tempo: ex.tempo ?? null,
+            technique: ex.technique ?? null,
+            load: ex.load,
+            intensityType: ex.intensityType,
+            intensityValue: ex.intensityValue,
+            restSeconds: ex.restSeconds,
+            notes: ex.notes,
+          });
+        }
+      }
     },
     onSuccess: () => invalidateSessionCaches(queryClient, periodizationId),
   });

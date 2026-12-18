@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  Exercise,
   ExercisePrescription,
   TrainingPlan,
   TrainingSession,
   comparePlanVersions,
+  computeWeeklyMuscleVolume,
   currentPlanVersion,
+  formatRepsLabel,
   previousPlanVersions,
   prescriptionUpdatePayload,
   sortPlanVersions,
@@ -237,6 +240,10 @@ describe("prescriptionUpdatePayload", () => {
       exerciseName: "Supino reto com barra",
       sets: 4,
       repetitions: 10,
+      repsMin: null,
+      repsMax: null,
+      tempo: null,
+      technique: null,
       load: 60,
       intensityType: "RPE",
       intensityValue: 8,
@@ -277,5 +284,55 @@ describe("prescriptionUpdatePayload", () => {
     expect(() =>
       prescriptionUpdatePayload(prescription({ intensityValue: null }))
     ).toThrow(/intensidade/i);
+  });
+});
+
+describe("formatRepsLabel & computeWeeklyMuscleVolume (T-121)", () => {
+  it("formats rep ranges when repsMin and repsMax are provided", () => {
+    expect(formatRepsLabel({ repetitions: 12, repsMin: 10, repsMax: 12 })).toBe("10–12");
+    expect(formatRepsLabel({ repetitions: 10, repsMin: null, repsMax: null })).toBe("10");
+    expect(formatRepsLabel({ repetitions: 8, repsMin: 8, repsMax: 8 })).toBe("8");
+  });
+
+  it("calculates weekly effective sets per muscle group with reference zones", () => {
+    const library: Exercise[] = [
+      {
+        id: "ex-1",
+        name: "Supino",
+        muscleGroups: ["PEITO", "TRICEPS"],
+        equipment: "BARRA_LIVRE",
+        execution: "",
+        commonErrors: [],
+        progressions: [],
+        regressions: [],
+        contraindications: [],
+        references: [],
+        version: 1,
+        superseded: false,
+      },
+    ];
+    const sessions: TrainingSession[] = [
+      {
+        id: "s-1",
+        periodizationId: "p-1",
+        planId: "pl-1",
+        athleteId: "a-1",
+        name: "Treino A",
+        description: null,
+        weekNumber: 1,
+        dayOfWeek: 1,
+        status: "DRAFT",
+        deleted: false,
+        exercises: [
+          prescription({ exerciseId: "ex-1", sets: 12 }),
+        ],
+      },
+    ];
+
+    const volume = computeWeeklyMuscleVolume(sessions, library, 1);
+    expect(volume).toEqual([
+      { muscleGroup: "PEITO", effectiveSets: 12, zone: "TARGET" },
+      { muscleGroup: "TRICEPS", effectiveSets: 12, zone: "TARGET" },
+    ]);
   });
 });

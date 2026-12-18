@@ -268,4 +268,47 @@ describe("AthleteTrainingPage (Issue #210)", () => {
     expect(screen.getByText("Peso corporal")).toBeInTheDocument();
     expect(screen.getByText("Intensidade: RIR 0")).toBeInTheDocument();
   });
+
+  it("displays rep range, cadence, technique, and cardio/stretching blocks (#263)", async () => {
+    const richSessions: TrainingSession[] = [
+      {
+        ...ACTIVE_SESSIONS[0],
+        exercises: [
+          {
+            ...ACTIVE_SESSIONS[0].exercises[0],
+            repsMin: 12,
+            repsMax: 15,
+            tempo: "3-0-1-0",
+            technique: "DROP_SET",
+          },
+        ],
+        activityBlocks: [
+          {
+            id: "blk-1",
+            type: "CARDIO",
+            description: "Bicicleta ergométrica",
+            durationSeconds: 1500,
+            met: 6,
+            orderIndex: 0,
+          },
+        ],
+      },
+    ];
+
+    vi.mocked(apiClient.get).mockImplementation(async (url: string) => {
+      if (url.includes("/plans")) return { data: [ACTIVE_PLAN] };
+      return { data: richSessions };
+    });
+
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText(/12–15 repetições/)).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Cadência: 3-0-1-0")).toBeInTheDocument();
+    expect(screen.getByText("Técnica: Drop-set")).toBeInTheDocument();
+    expect(screen.getByText("Bicicleta ergométrica")).toBeInTheDocument();
+    expect(screen.getByText("25 min")).toBeInTheDocument();
+  });
 });

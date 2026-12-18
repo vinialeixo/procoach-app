@@ -7,10 +7,12 @@ import {
   TrainingSession,
   currentPlanVersion,
   formatIntensityLabel,
+  formatRepsLabel,
   previousPlanVersions,
   useAthleteTrainingSessions,
   useTrainingPlans,
 } from "@/lib/training";
+import { BLOCK_TYPE_LABELS, TECHNIQUE_LABELS } from "./training/training-constants";
 import "./AthleteContent.css";
 
 const DAY_LABELS: Record<number, string> = {
@@ -134,7 +136,7 @@ export function AthleteTrainingPage() {
                               return (
                                 <li key={exercise.id}>
                                   <strong>{exercise.exerciseName}</strong>
-                                  <span>{exercise.sets} séries × {exercise.repetitions} repetições</span>
+                                  <span>{exercise.sets} séries × {formatRepsLabel(exercise)} repetições</span>
                                   {(exercise.load ?? 0) > 0 ? (
                                     <span>Carga: {exercise.load} kg</span>
                                   ) : (
@@ -145,12 +147,28 @@ export function AthleteTrainingPage() {
                                       Intensidade: {intensityLabel}
                                     </span>
                                   )}
+                                  {exercise.tempo && <span>Cadência: {exercise.tempo}</span>}
+                                  {exercise.technique && (
+                                    <span>Técnica: {TECHNIQUE_LABELS[exercise.technique]}</span>
+                                  )}
                                   {exercise.restSeconds > 0 && <span>Descanso: {exercise.restSeconds} s</span>}
                                   {exercise.notes && <span>{exercise.notes}</span>}
                                 </li>
                               );
                             })}
                           </ol> : <p>Sem exercícios prescritos nesta sessão.</p>}
+                          {(session.activityBlocks ?? []).length > 0 && (
+                            <ul className="athlete-content__exercise-list">
+                              {(session.activityBlocks ?? []).map((block) => (
+                                <li key={block.id}>
+                                  <strong>{BLOCK_TYPE_LABELS[block.type]}</strong>
+                                  <span>{block.description}</span>
+                                  <span>{Math.max(1, Math.round(block.durationSeconds / 60))} min</span>
+                                  {block.met != null && <span>{block.met} MET</span>}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </article>
                       ))}
                     </div>
@@ -232,8 +250,10 @@ function AthletePlanHistoryItem({
                       return (
                         <li key={exercise.id}>
                           {exercise.exerciseName} · {exercise.sets}×
-                          {exercise.repetitions}
+                          {formatRepsLabel(exercise)}
                           {(exercise.load ?? 0) > 0 ? ` · ${exercise.load} kg` : " · Peso corporal"}
+                          {exercise.tempo ? ` · cadência ${exercise.tempo}` : ""}
+                          {exercise.technique ? ` · ${TECHNIQUE_LABELS[exercise.technique]}` : ""}
                           {intensityLabel ? (
                             <>
                               {" · "}
