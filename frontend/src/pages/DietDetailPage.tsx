@@ -2,7 +2,9 @@ import { Link, useParams } from "react-router-dom";
 import { AppShell } from "@/layouts/AppShell";
 import { COACH_NAV } from "@/lib/coach-nav";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { CopyableIdBadge } from "@/components/ui/CopyableIdBadge";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
 import { useAthlete } from "@/lib/athletes";
 import { useAssessments } from "@/lib/assessments";
@@ -13,9 +15,12 @@ import {
   FOOD_STATE_LABEL,
   MacroKey,
   OBJECTIVE_LABEL,
+  QUANTITY_UNIT_LABEL,
+  buildShoppingList,
   computeDerivedMacros,
   diffDietVersions,
   findCurrentDietVersion,
+  formatAuditAuthor,
   useDiet,
   useDietEnergyBalance,
   useDiets,
@@ -107,6 +112,7 @@ export function DietDetailPage() {
     energyBalanceQuery.isError && isHttpStatus(energyBalanceQuery.error, 409);
 
   const sortedMeals = [...(diet.meals ?? [])].sort((a, b) => a.order - b.order);
+  const shoppingList = sortedMeals.length > 0 ? buildShoppingList(sortedMeals) : null;
 
   const currentVersion = findCurrentDietVersion(dietsQuery.data ?? []);
   const previousVersion = diet.previousVersionId
@@ -185,7 +191,15 @@ export function DietDetailPage() {
             <span className="diets__ver">{OBJECTIVE_LABEL[diet.objective]}</span>
             {diet.readOnly && <span className="diets__ver diets__ver--frozen">Somente leitura</span>}
           </div>
-          <div className="diet-detail__actions">
+          <div className="diet-detail__header-actions no-print">
+            <Button
+              type="button"
+              variant="ghost"
+              fullWidth={false}
+              onClick={() => window.print()}
+            >
+              Imprimir / Exportar PDF
+            </Button>
             {diet.status === "DRAFT" && !diet.readOnly ? (
               <ButtonLink to={`/coach/athletes/${athleteId}/diets/${versionId}/meals`}>
                 Gerenciar refeições
@@ -353,13 +367,18 @@ export function DietDetailPage() {
                           <div>
                             <strong>{item.name}</strong> —{" "}
                             <span className="diets__mono">
-                              {formatNumber(item.quantityG, "g")}
+                              {item.quantityUnit &&
+                              item.quantityUnit !== "GRAM" &&
+                              item.quantityValue != null
+                                ? `${formatNumber(item.quantityValue)} ${QUANTITY_UNIT_LABEL[item.quantityUnit]} (${formatNumber(item.quantityG, "g")})`
+                                : formatNumber(item.quantityG, "g")}
                             </span>
                             {item.householdMeasure && ` (${item.householdMeasure})`}
                             <div className="diet-detail__item-meta">
                               <span>{FOOD_KIND_LABEL[item.kind]}</span>
                               <span>· {FOOD_STATE_LABEL[item.state]}</span>
                               <span>· {FOOD_SOURCE_LABEL[item.source]}</span>
+                              {item.foodGroup && <span>· {item.foodGroup}</span>}
                               {item.preparation && <span>· Preparo: {item.preparation}</span>}
                             </div>
                           </div>
@@ -378,6 +397,50 @@ export function DietDetailPage() {
             </div>
           )}
         </section>
+
+        {shoppingList &&
+          (shoppingList.foods.length > 0 || shoppingList.supplements.length > 0) && (
+            <section className="diet-detail__card" aria-label="Lista de compras">
+              <h2 className="diets__section-title">Lista de compras</h2>
+              {shoppingList.foods.length > 0 && (
+                <ul className="diet-detail__items">
+                  {shoppingList.foods.map((item) => (
+                    <li key={item.key} className="diet-detail__item">
+                      <span>
+                        <strong>{item.name}</strong> ({FOOD_STATE_LABEL[item.state]})
+                        {item.householdMeasures.length > 0
+                          ? ` · ${item.householdMeasures.join(" · ")}`
+                          : ""}
+                      </span>
+                      <span className="diets__mono">
+                        {formatNumber(item.totalQuantityG, " g")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {shoppingList.supplements.length > 0 && (
+                <>
+                  <h3 className="diet-detail__meal-title">Suplementos</h3>
+                  <ul className="diet-detail__items">
+                    {shoppingList.supplements.map((item) => (
+                      <li key={item.key} className="diet-detail__item">
+                        <span>
+                          <strong>{item.name}</strong> ({FOOD_STATE_LABEL[item.state]})
+                          {item.householdMeasures.length > 0
+                            ? ` · ${item.householdMeasures.join(" · ")}`
+                            : ""}
+                        </span>
+                        <span className="diets__mono">
+                          {formatNumber(item.totalQuantityG, " g")}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+          )}
 
         {versionDiff && (
           <section className="diet-detail__card" aria-label="Diferenças em relação à versão anterior">
@@ -451,7 +514,10 @@ export function DietDetailPage() {
           <div className="diet-detail__audit-grid">
             <div>
               <div className="diets__macro-label">Criada por</div>
-              <div className="diets__mono">{diet.createdBy}</div>
+              <div className="diet-detail__author">
+                <span>{formatAuditAuthor(diet.createdBy, diet.createdByName)}</span>
+                <CopyableIdBadge value={diet.createdBy} />
+              </div>
             </div>
             <div>
               <div className="diets__macro-label">Criada em</div>
@@ -459,7 +525,10 @@ export function DietDetailPage() {
             </div>
             <div>
               <div className="diets__macro-label">Atualizada por</div>
-              <div className="diets__mono">{diet.updatedBy}</div>
+              <div className="diet-detail__author">
+                <span>{formatAuditAuthor(diet.updatedBy, diet.updatedByName)}</span>
+                <CopyableIdBadge value={diet.updatedBy} />
+              </div>
             </div>
             <div>
               <div className="diets__macro-label">Atualizada em</div>

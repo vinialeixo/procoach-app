@@ -16,6 +16,7 @@ import {
   STATUS_LABEL,
   computeDerivedMacros,
   findCurrentDietVersion,
+  formatAuditAuthor,
   useDietEnergyBalance,
   useDiets,
   useChangeDietStatus,
@@ -72,10 +73,6 @@ const MACRO_LABEL: Record<MacroKey, string> = {
   carbohydrates: "Carboidratos",
   fat: "Gorduras",
 };
-
-function shortId(uuid: string): string {
-  return `${uuid.slice(0, 8)}…`;
-}
 
 // Ação ofertada pelo card da versão atual = sempre a próxima transição do
 // fluxo travado (US-017). Os textos do modal de confirmação explicam a
@@ -243,9 +240,9 @@ export function AthleteDietsPanel({ athleteId }: { athleteId: string }) {
         <span className="diets__audit">
           <span
             className="diets__audit-meta"
-            title={`UUID completo: ${v.createdBy}`}
+            title={`ID completo: ${v.createdBy}`}
           >
-            {formatInstant(v.createdAt)} · por {shortId(v.createdBy)}
+            {formatInstant(v.createdAt)} · por {formatAuditAuthor(v.createdBy, v.createdByName)}
           </span>
           <span className="diets__audit-reason">
             {v.changeReason ? `Motivo: ${v.changeReason}` : "—"}
@@ -372,9 +369,9 @@ export function AthleteDietsPanel({ athleteId }: { athleteId: string }) {
                   v{current.version}
                 </span>
                 <StatusBadge status={current.status} />
-                <span className="diets__meta">
+                <span className="diets__meta" title={`ID completo: ${current.createdBy}`}>
                   versão atual · criada em {formatInstant(current.createdAt)}{" "}
-                  por {shortId(current.createdBy)}
+                  por {formatAuditAuthor(current.createdBy, current.createdByName)}
                 </span>
               </div>
               {derived && (

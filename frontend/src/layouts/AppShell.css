@@ -200,3 +200,21 @@
     padding: var(--space-5) var(--space-4) calc(72px + env(safe-area-inset-bottom));
   }
 }
+
+@media print {
+  .app-shell {
+    display: block;
+    background: #fff;
+  }
+
+  .app-shell__rail,
+  .skip-link {
+    display: none !important;
+  }
+
+  .app-shell__content {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+}

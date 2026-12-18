@@ -392,4 +392,30 @@ describe("TrainingPage (Issues #39, #40, #41)", () => {
       )
     ).toBe(false);
   });
+
+  it("auto-seleciona periodização e plano ativo ao escolher atleta sem query params e exibe status em PT-BR (Issue #286)", async () => {
+    setupMocks();
+    const user = userEvent.setup();
+
+    render(
+      <QueryClientProvider client={createClient()}>
+        <MemoryRouter initialEntries={["/coach/training"]}>
+          <Routes>
+            <Route path="/coach/training" element={<TrainingPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await screen.findByRole("option", { name: "Carlos Silva" });
+    const athleteSelect = screen.getByLabelText("Atleta");
+    await user.selectOptions(athleteSelect, "ath-1");
+
+    await waitFor(() => {
+      expect(screen.getByText("Plano v1 · Ativo")).toBeInTheDocument();
+      expect(screen.getByText("Treino A - Peito")).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole("button", { name: "Finalizar versão" })).toBeInTheDocument();
+  });
 });

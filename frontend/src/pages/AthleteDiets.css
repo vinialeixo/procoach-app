@@ -410,14 +410,22 @@
   font-size: var(--text-sm);
 }
 
-.diet-detail__actions {
+.diet-detail__author {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
+  margin-top: 2px;
 }
 
-.diet-detail__actions .pc-button {
+.diet-detail__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.diet-detail__header-actions .pc-button {
   width: auto;
 }
 
@@ -440,4 +448,19 @@
 
 .diet-detail__gap-text {
   color: var(--color-warning, #b45309);
+}
+
+@media print {
+  .no-print,
+  .diet-detail__back,
+  .diet-detail__header-actions {
+    display: none !important;
+  }
+
+  .diet-detail__card,
+  .diet-detail__meal {
+    box-shadow: none;
+    break-inside: avoid;
+    border-color: #cbd5e1;
+  }
 }

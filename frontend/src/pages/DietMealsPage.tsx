@@ -28,15 +28,20 @@ import {
   Meal,
   MealItem,
   OBJECTIVE_LABEL,
+  QUANTITY_UNITS,
+  QUANTITY_UNIT_LABEL,
+  QuantityUnit,
   STATUS_LABEL,
   UpdateMealItemPayload,
   computeDerivedMacros,
+  convertQuantityToGrams,
   scaleFoodMacros,
   sortDietWarnings,
   useAddMeal,
   useAddMealItem,
   useDiet,
   useDietEnergyBalance,
+  useDuplicateMeal,
   useFoodSearch,
   useRemoveMeal,
   useRemoveMealItem,
@@ -81,7 +86,10 @@ const addItemSchema = z.object({
   source: z.enum(["TACO", "CUSTOM", "USDA"]),
   kind: z.enum(["FOOD", "SUPPLEMENT_CALORIC"]),
   state: z.enum(["RAW", "AS_SERVED"]),
-  quantityG: z.coerce.number({ error: "Valor inválido" }).positive("Deve ser maior que zero"),
+  quantityUnit: z.enum(QUANTITY_UNITS),
+  quantityValue: z.coerce
+    .number({ error: "Valor inválido" })
+    .positive("Deve ser maior que zero"),
   householdMeasure: z.string().optional(),
   preparation: z.string().optional(),
   calories: nonNegativeField,
@@ -282,6 +290,7 @@ function AddMealItemForm({ mealId, isSubmitting, onAddItem }: AddMealItemFormPro
       source: "TACO",
       kind: "FOOD",
       state: "RAW",
+      quantityUnit: "GRAM",
       householdMeasure: "",
       preparation: "",
     },
@@ -322,17 +331,23 @@ function AddMealItemForm({ mealId, isSubmitting, onAddItem }: AddMealItemFormPro
     }
   }, [foodQuery.data, page]);
 
-  const watchedQuantity = watch("quantityG");
+  const watchedUnit = watch("quantityUnit") as QuantityUnit;
+  const watchedQuantityValue = watch("quantityValue");
+  const resolvedGrams = convertQuantityToGrams(
+    watchedUnit,
+    Number(watchedQuantityValue),
+    selectedFood?.householdMeasureGrams ?? null
+  );
+
   useEffect(() => {
     if (!selectedFood) return;
-    const qty = Number(watchedQuantity);
-    if (!Number.isFinite(qty) || qty <= 0) return;
-    const scaled = scaleFoodMacros(selectedFood.macrosPer100g, qty);
+    if (resolvedGrams == null || resolvedGrams <= 0) return;
+    const scaled = scaleFoodMacros(selectedFood.macrosPer100g, resolvedGrams);
     setValue("calories", scaled.calories, { shouldValidate: true });
     setValue("protein", scaled.protein, { shouldValidate: true });
     setValue("carbohydrates", scaled.carbohydrates, { shouldValidate: true });
     setValue("fat", scaled.fat, { shouldValidate: true });
-  }, [selectedFood, watchedQuantity, setValue]);
+  }, [selectedFood, resolvedGrams, setValue]);
 
   function handleSelectFood(food: FoodCatalogItem) {
     setSelectedFood(food);
@@ -351,7 +366,8 @@ function AddMealItemForm({ mealId, isSubmitting, onAddItem }: AddMealItemFormPro
     setValue("source", food.source, { shouldValidate: true });
     setValue("kind", inferredKind, { shouldValidate: true });
     setValue("state", food.stateDefault, { shouldValidate: true });
-    setValue("quantityG", defaultQty, { shouldValidate: true });
+    setValue("quantityUnit", "GRAM", { shouldValidate: true });
+    setValue("quantityValue", defaultQty, { shouldValidate: true });
     setValue("householdMeasure", food.householdMeasure ?? "", { shouldValidate: true });
     setValue("calories", scaled.calories, { shouldValidate: true });
     setValue("protein", scaled.protein, { shouldValidate: true });
@@ -368,15 +384,28 @@ function AddMealItemForm({ mealId, isSubmitting, onAddItem }: AddMealItemFormPro
 
   async function onSubmit(values: AddItemValues) {
     try {
+      const unitGrams = convertQuantityToGrams(
+        values.quantityUnit,
+        values.quantityValue,
+        selectedFood?.householdMeasureGrams ?? null
+      );
+
       await onAddItem(mealId, {
         ...(selectedFood ? { foodId: selectedFood.id } : {}),
         name: values.name,
         source: values.source as FoodSource,
         kind: values.kind as FoodKind,
         state: values.state as FoodState,
-        quantityG: values.quantityG,
+        ...(values.quantityUnit === "GRAM"
+          ? { quantityG: values.quantityValue }
+          : {
+              quantityUnit: values.quantityUnit,
+              quantityValue: values.quantityValue,
+              ...(unitGrams != null ? { quantityG: unitGrams } : {}),
+            }),
         householdMeasure: values.householdMeasure?.trim() || null,
         preparation: values.preparation?.trim() || null,
+        ...(selectedFood?.category ? { foodGroup: selectedFood.category } : {}),
         calories: values.calories,
         protein: values.protein,
         carbohydrates: values.carbohydrates,
@@ -392,6 +421,7 @@ function AddMealItemForm({ mealId, isSubmitting, onAddItem }: AddMealItemFormPro
         source: values.source,
         kind: values.kind,
         state: values.state,
+        quantityUnit: "GRAM",
         householdMeasure: "",
         preparation: "",
       });
@@ -535,64 +565,106 @@ function AddMealItemForm({ mealId, isSubmitting, onAddItem }: AddMealItemFormPro
       </div>
 
       <div className="diet-meals__form-grid">
+        <SelectField
+          id={`meal-${mealId}-item-unit`}
+          label="Unidade"
+          error={errors.quantityUnit?.message}
+          options={QUANTITY_UNITS.map((unit) => ({
+            value: unit,
+            label: QUANTITY_UNIT_LABEL[unit],
+          }))}
+          {...register("quantityUnit")}
+        />
         <Field
           id={`meal-${mealId}-item-qty`}
-          label="Quantidade (g)"
+          label={
+            watchedUnit === "GRAM"
+              ? "Quantidade (g)"
+              : `Quantidade (${QUANTITY_UNIT_LABEL[watchedUnit]})`
+          }
           type="number"
           step="0.1"
-          error={errors.quantityG?.message}
-          {...register("quantityG")}
-        />
-        <Field
-          id={`meal-${mealId}-item-measure`}
-          label="Medida caseira"
-          placeholder="Ex.: 1 filé médio"
-          error={errors.householdMeasure?.message}
-          {...register("householdMeasure")}
-        />
-        <Field
-          id={`meal-${mealId}-item-prep`}
-          label="Preparo"
-          placeholder="Ex.: grelhado"
-          error={errors.preparation?.message}
-          {...register("preparation")}
+          error={errors.quantityValue?.message}
+          {...register("quantityValue")}
         />
       </div>
 
-      <div className="diet-meals__form-grid">
-        <Field
-          id={`meal-${mealId}-item-cal`}
-          label="Calorias (kcal)"
-          type="number"
-          step="0.1"
-          error={errors.calories?.message}
-          {...register("calories")}
-        />
-        <Field
-          id={`meal-${mealId}-item-prot`}
-          label="Proteínas (g)"
-          type="number"
-          step="0.1"
-          error={errors.protein?.message}
-          {...register("protein")}
-        />
-        <Field
-          id={`meal-${mealId}-item-carb`}
-          label="Carboidratos (g)"
-          type="number"
-          step="0.1"
-          error={errors.carbohydrates?.message}
-          {...register("carbohydrates")}
-        />
-        <Field
-          id={`meal-${mealId}-item-fat`}
-          label="Gorduras (g)"
-          type="number"
-          step="0.1"
-          error={errors.fat?.message}
-          {...register("fat")}
-        />
-      </div>
+      {watchedUnit !== "GRAM" && (
+        <p className="diet-meals__hint" role="status">
+          {resolvedGrams != null
+            ? `Equivalente estimado: ${formatNumber(resolvedGrams, " g")}`
+            : "Peso em gramas será calculado pelo servidor."}
+        </p>
+      )}
+
+      {(() => {
+        const advancedFields = (
+          <>
+            <div className="diet-meals__form-grid">
+              <Field
+                id={`meal-${mealId}-item-measure`}
+                label="Medida caseira"
+                placeholder="Ex.: 1 filé médio"
+                error={errors.householdMeasure?.message}
+                {...register("householdMeasure")}
+              />
+              <Field
+                id={`meal-${mealId}-item-prep`}
+                label="Preparo"
+                placeholder="Ex.: grelhado"
+                error={errors.preparation?.message}
+                {...register("preparation")}
+              />
+            </div>
+
+            <div className="diet-meals__form-grid">
+              <Field
+                id={`meal-${mealId}-item-cal`}
+                label="Calorias (kcal)"
+                type="number"
+                step="0.1"
+                error={errors.calories?.message}
+                {...register("calories")}
+              />
+              <Field
+                id={`meal-${mealId}-item-prot`}
+                label="Proteínas (g)"
+                type="number"
+                step="0.1"
+                error={errors.protein?.message}
+                {...register("protein")}
+              />
+              <Field
+                id={`meal-${mealId}-item-carb`}
+                label="Carboidratos (g)"
+                type="number"
+                step="0.1"
+                error={errors.carbohydrates?.message}
+                {...register("carbohydrates")}
+              />
+              <Field
+                id={`meal-${mealId}-item-fat`}
+                label="Gorduras (g)"
+                type="number"
+                step="0.1"
+                error={errors.fat?.message}
+                {...register("fat")}
+              />
+            </div>
+          </>
+        );
+
+        return selectedFood ? (
+          <details className="diet-meals__advanced-details">
+            <summary className="diet-meals__advanced-summary">
+              Ajustar macros e preparo manualmente
+            </summary>
+            <div className="diet-meals__advanced-body">{advancedFields}</div>
+          </details>
+        ) : (
+          advancedFields
+        );
+      })()}
 
       {errors.root && (
         <p className="athlete-form__error" role="alert">
@@ -780,9 +852,16 @@ function MealItemGroup({
                     >
                       {STATE_OPTION_LABEL[item.state]}
                     </span>
+                    {item.foodGroup && (
+                      <span className="diet-meals__badge">{item.foodGroup}</span>
+                    )}
                   </div>
                   <div className="diet-meals__item-details">
-                    {formatNumber(item.quantityG, " g")}
+                    {item.quantityUnit &&
+                    item.quantityUnit !== "GRAM" &&
+                    item.quantityValue != null
+                      ? `${formatNumber(item.quantityValue)} ${QUANTITY_UNIT_LABEL[item.quantityUnit]} (${formatNumber(item.quantityG, " g")})`
+                      : formatNumber(item.quantityG, " g")}
                     {item.householdMeasure ? ` · ${item.householdMeasure}` : ""}
                     {item.preparation ? ` · ${item.preparation}` : ""}
                     {" · "}
@@ -824,9 +903,11 @@ type MealCardProps = {
   meal: Meal;
   isReadOnly: boolean;
   isRemovingMeal: boolean;
+  isDuplicatingMeal: boolean;
   isAddingItem: boolean;
   removingItemId: string | null;
   updatingItemId: string | null;
+  onDuplicateMeal: (mealId: string) => void;
   onRemoveMeal: (mealId: string) => void;
   onAddItem: (mealId: string, payload: AddMealItemPayload) => Promise<void>;
   onUpdateItem: (mealId: string, itemId: string, payload: UpdateMealItemPayload) => Promise<void>;
@@ -837,9 +918,11 @@ function MealCard({
   meal,
   isReadOnly,
   isRemovingMeal,
+  isDuplicatingMeal,
   isAddingItem,
   removingItemId,
   updatingItemId,
+  onDuplicateMeal,
   onRemoveMeal,
   onAddItem,
   onUpdateItem,
@@ -877,15 +960,26 @@ function MealCard({
           )}
         </div>
         {!isReadOnly && (
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label={`Remover refeição ${meal.name}`}
-            disabled={isRemovingMeal}
-            onClick={() => onRemoveMeal(meal.id)}
-          >
-            Remover refeição
-          </Button>
+          <div className="diet-meals__card-actions">
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label={`Duplicar refeição ${meal.name}`}
+              disabled={isDuplicatingMeal}
+              onClick={() => onDuplicateMeal(meal.id)}
+            >
+              Duplicar refeição
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label={`Remover refeição ${meal.name}`}
+              disabled={isRemovingMeal}
+              onClick={() => onRemoveMeal(meal.id)}
+            >
+              Remover refeição
+            </Button>
+          </div>
         )}
       </div>
 
@@ -959,6 +1053,7 @@ export function DietMealsPage() {
   const [warningsAcknowledged, setWarningsAcknowledged] = useState(false);
 
   const addMeal = useAddMeal(athleteId, versionId);
+  const duplicateMeal = useDuplicateMeal(versionId);
   const removeMeal = useRemoveMeal(athleteId, versionId);
   const addMealItem = useAddMealItem(athleteId, versionId);
   const updateMealItem = useUpdateMealItem(athleteId, versionId);
@@ -1160,9 +1255,9 @@ export function DietMealsPage() {
               </div>
             </section>
 
-            {(removeMeal.isError || removeMealItem.isError) && (
+            {(removeMeal.isError || removeMealItem.isError || duplicateMeal.isError) && (
               <p className="athlete-form__error" role="alert">
-                Não foi possível remover o item ou refeição. Tente novamente.
+                Não foi possível concluir a operação na refeição ou item. Tente novamente.
               </p>
             )}
 
@@ -1198,6 +1293,9 @@ export function DietMealsPage() {
                     meal={meal}
                     isReadOnly={isReadOnly}
                     isRemovingMeal={removeMeal.isPending && removeMeal.variables === meal.id}
+                    isDuplicatingMeal={
+                      duplicateMeal.isPending && duplicateMeal.variables?.mealId === meal.id
+                    }
                     isAddingItem={
                       addMealItem.isPending && addMealItem.variables?.mealId === meal.id
                     }
@@ -1211,6 +1309,7 @@ export function DietMealsPage() {
                         ? updateMealItem.variables.itemId
                         : null
                     }
+                    onDuplicateMeal={(mealId) => duplicateMeal.mutate({ mealId })}
                     onRemoveMeal={() => setMealPendingRemoval(meal)}
                     onAddItem={async (mealId, payload) => {
                       await addMealItem.mutateAsync({ mealId, payload });

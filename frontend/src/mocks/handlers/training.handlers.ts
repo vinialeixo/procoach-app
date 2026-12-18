@@ -1,8 +1,11 @@
 import { http, HttpResponse } from "msw";
 import type {
+  ActivityBlock,
+  AddActivityBlockPayload,
   AddExercisePayload,
   Exercise,
   ExercisePrescription,
+  Microcycle,
   MuscleGroup,
   Periodization,
   SaveExercisePayload,
@@ -10,6 +13,7 @@ import type {
   TrainingSession,
   TrainingStatus,
   UpdateExercisePrescriptionPayload,
+  WeeklySplit,
 } from "@/lib/training";
 import { mockDb, nextMockId } from "../db";
 
@@ -161,10 +165,33 @@ export const trainingHandlers = [
       startDate: body.startDate || null,
       endDate: body.endDate || null,
       status: "ACTIVE",
+      totalWeeks: 4,
+      microcycles: [],
+      weeklySplits: [],
       deleted: false,
     };
     mockDb.periodizations.push(created);
     return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.put("/api/training/periodizations/:id/schedule", async ({ params, request }) => {
+    const body = (await request.json()) as {
+      microcycles: Microcycle[] | null;
+      weeklySplits: WeeklySplit[] | null;
+    };
+    const periodization = mockDb.periodizations.find(
+      (item) => item.id === params.id && !item.deleted
+    );
+    if (!periodization) {
+      return HttpResponse.json({ message: "Periodização não encontrada." }, { status: 404 });
+    }
+    if (body.microcycles !== null) {
+      periodization.microcycles = body.microcycles;
+    }
+    if (body.weeklySplits !== null) {
+      periodization.weeklySplits = body.weeklySplits;
+    }
+    return HttpResponse.json(periodization);
   }),
 
   http.get("/api/training/plans/athlete/:athleteId", ({ params }) => {
@@ -254,6 +281,52 @@ export const trainingHandlers = [
     return HttpResponse.json(plan);
   }),
 
+  http.post("/api/training/plans/:planId/generate-weeks", async ({ params, request }) => {
+    const body = ((await request.json().catch(() => ({}))) ?? {}) as {
+      fromWeek?: number;
+      toWeek?: number;
+    };
+    const plan = mockDb.plans.find((item) => item.id === params.planId && !item.deleted);
+    if (!plan) {
+      return HttpResponse.json({ message: "Plano não encontrado." }, { status: 404 });
+    }
+    const periodization = mockDb.periodizations.find(
+      (item) => item.id === plan.periodizationId && !item.deleted
+    );
+    const totalWeeks = periodization?.totalWeeks ?? 4;
+    const fromWeek = body.fromWeek ?? 1;
+    const toWeek = body.toWeek ?? totalWeeks;
+
+    const existingSessions = mockDb.sessions.filter(
+      (item) => item.planId === plan.id && !item.deleted
+    );
+    const templateWeek = existingSessions.length
+      ? Math.min(...existingSessions.map((item) => item.weekNumber))
+      : 1;
+    const templates = existingSessions.filter((item) => item.weekNumber === templateWeek);
+
+    const created: TrainingSession[] = [];
+    for (let week = fromWeek; week <= toWeek; week += 1) {
+      for (const tpl of templates) {
+        const exists = existingSessions.some(
+          (s) => s.weekNumber === week && s.dayOfWeek === tpl.dayOfWeek
+        );
+        if (exists) continue;
+        const cloned: TrainingSession = {
+          ...tpl,
+          id: nextMockId("sess"),
+          weekNumber: week,
+          status: "DRAFT",
+          exercises: tpl.exercises.map((ex) => ({ ...ex, id: nextMockId("presc") })),
+          activityBlocks: (tpl.activityBlocks ?? []).map((b) => ({ ...b, id: nextMockId("blk") })),
+        };
+        mockDb.sessions.push(cloned);
+        created.push(cloned);
+      }
+    }
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
   http.get("/api/training/trainings/periodization/:periodizationId", ({ params }) => {
     const list = mockDb.sessions.filter(
       (item) => item.periodizationId === params.periodizationId && !item.deleted
@@ -321,6 +394,10 @@ export const trainingHandlers = [
       orderIndex: body.orderIndex ?? session.exercises.length + 1,
       sets: body.sets,
       repetitions: body.repetitions,
+      repsMin: body.repsMin ?? null,
+      repsMax: body.repsMax ?? null,
+      tempo: body.tempo ?? null,
+      technique: body.technique ?? null,
       load: body.load,
       intensityType: body.intensityType,
       intensityValue: body.intensityValue,
@@ -381,6 +458,10 @@ export const trainingHandlers = [
       prescription.exerciseName = body.exerciseName;
       prescription.sets = body.sets;
       prescription.repetitions = body.repetitions;
+      prescription.repsMin = body.repsMin ?? null;
+      prescription.repsMax = body.repsMax ?? null;
+      prescription.tempo = body.tempo ?? null;
+      prescription.technique = body.technique ?? null;
       prescription.load = body.load;
       prescription.intensityType = body.intensityType;
       prescription.intensityValue = body.intensityValue;
@@ -394,6 +475,42 @@ export const trainingHandlers = [
           : null;
       }
 
+      return HttpResponse.json(session);
+    }
+  ),
+
+  http.post("/api/training/trainings/:sessionId/activity-blocks", async ({ params, request }) => {
+    const body = (await request.json()) as AddActivityBlockPayload & { durationSeconds?: number };
+    const session = mockDb.sessions.find(
+      (item) => item.id === params.sessionId && !item.deleted
+    );
+    if (!session) {
+      return HttpResponse.json({ message: "Sessão não encontrada." }, { status: 404 });
+    }
+    const block: ActivityBlock = {
+      id: nextMockId("blk"),
+      type: body.type,
+      description: body.description,
+      durationSeconds: body.durationSeconds ?? body.durationMinutes * 60,
+      met: body.met ?? null,
+      orderIndex: body.orderIndex ?? (session.activityBlocks?.length ?? 0),
+    };
+    session.activityBlocks = [...(session.activityBlocks ?? []), block];
+    return HttpResponse.json(session, { status: 201 });
+  }),
+
+  http.delete(
+    "/api/training/trainings/:sessionId/activity-blocks/:blockId",
+    ({ params }) => {
+      const session = mockDb.sessions.find(
+        (item) => item.id === params.sessionId && !item.deleted
+      );
+      if (!session) {
+        return HttpResponse.json({ message: "Sessão não encontrada." }, { status: 404 });
+      }
+      session.activityBlocks = (session.activityBlocks ?? []).filter(
+        (b) => b.id !== params.blockId
+      );
       return HttpResponse.json(session);
     }
   ),
@@ -412,6 +529,42 @@ export const trainingHandlers = [
         .filter((item) => item.id !== params.prescriptionId)
         .map((item, index) => ({ ...item, orderIndex: index + 1 }));
 
+      return HttpResponse.json(session);
+    }
+  ),
+
+  http.post("/api/training/trainings/:sessionId/activity-blocks", async ({ params, request }) => {
+    const body = (await request.json()) as AddActivityBlockPayload & { durationSeconds?: number };
+    const session = mockDb.sessions.find(
+      (item) => item.id === params.sessionId && !item.deleted
+    );
+    if (!session) {
+      return HttpResponse.json({ message: "Sessão não encontrada." }, { status: 404 });
+    }
+    const block: ActivityBlock = {
+      id: nextMockId("blk"),
+      type: body.type,
+      description: body.description,
+      durationSeconds: body.durationSeconds ?? body.durationMinutes * 60,
+      met: body.met ?? null,
+      orderIndex: body.orderIndex ?? (session.activityBlocks?.length ?? 0),
+    };
+    session.activityBlocks = [...(session.activityBlocks ?? []), block];
+    return HttpResponse.json(session, { status: 201 });
+  }),
+
+  http.delete(
+    "/api/training/trainings/:sessionId/activity-blocks/:blockId",
+    ({ params }) => {
+      const session = mockDb.sessions.find(
+        (item) => item.id === params.sessionId && !item.deleted
+      );
+      if (!session) {
+        return HttpResponse.json({ message: "Sessão não encontrada." }, { status: 404 });
+      }
+      session.activityBlocks = (session.activityBlocks ?? []).filter(
+        (b) => b.id !== params.blockId
+      );
       return HttpResponse.json(session);
     }
   ),

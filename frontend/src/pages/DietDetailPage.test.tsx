@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -19,6 +20,7 @@ vi.mock("@/lib/auth", () => ({
     user: { id: "coach-1", email: "coach@procoach.com", role: "COACH" },
     logout: vi.fn(),
   }),
+  getCurrentUserId: () => null,
 }));
 
 function renderPage(path = "/coach/athletes/ath-1/diets/diet-2") {
@@ -142,6 +144,9 @@ const v2 = {
           kind: "FOOD",
           state: "RAW",
           quantityG: 80,
+          quantityUnit: "TABLESPOON",
+          quantityValue: 5,
+          foodGroup: "Cereais e derivados",
           householdMeasure: "5 colheres de sopa",
           preparation: null,
           calories: 290,
@@ -249,7 +254,7 @@ describe("DietDetailPage", () => {
     expect(screen.getByText("Suplemento calórico")).toBeInTheDocument();
     expect(screen.getByText("· Como servido")).toBeInTheDocument();
     expect(screen.getByText(/Diluído em água/)).toBeInTheDocument();
-    expect(screen.getByText(/1 scoop/)).toBeInTheDocument();
+    expect(screen.getAllByText(/1 scoop/).length).toBeGreaterThanOrEqual(1);
 
     // Version diff section
     expect(await screen.findByText(/Comparação com v1 → v2/)).toBeInTheDocument();
@@ -264,8 +269,20 @@ describe("DietDetailPage", () => {
       "/coach/athletes/ath-1/diets/diet-2/new-version"
     );
 
-    // Audit info (Issue #286 / #287)
+    // Audit info (Issue #286: sem UUID cru em destaque; exibe nome amigável + badge copiável)
     expect(screen.getByText("Redução de carboidratos")).toBeInTheDocument();
-    expect(screen.getAllByText("11111111-1111-1111-1111-111111111111").length).toBe(2);
+    expect(screen.getAllByText("Coach").length).toBe(2);
+    expect(screen.getAllByText("11111111…").length).toBe(2);
+    expect(screen.queryByText("11111111-1111-1111-1111-111111111111")).not.toBeInTheDocument();
+
+    // FoodGroup, shopping list & print button (T-123)
+    expect(screen.getByText("· Cereais e derivados")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Lista de compras" })).toBeInTheDocument();
+
+    const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Imprimir / Exportar PDF" }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    printSpy.mockRestore();
   });
 });

@@ -169,3 +169,29 @@
   font-weight: 600;
   color: var(--color-ink);
 }
+
+.athlete-content__page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.athlete-content__meal-kcal {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .athlete-content__card {
+    box-shadow: none;
+    break-inside: avoid;
+    border-color: #cbd5e1;
+  }
+}
