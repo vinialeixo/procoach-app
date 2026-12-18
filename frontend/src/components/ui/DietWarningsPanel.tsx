@@ -64,7 +64,9 @@ export function DietWarningsPanel({
             <span className="diet-warnings__range-value">
               {derived?.proteinPerKg != null
                 ? `${formatValue(derived.proteinPerKg, " g/kg")}`
-                : "Informe avaliação"}
+                : weightKg != null && weightKg > 0
+                  ? "Preencha os macros para calcular g/kg"
+                  : "Sem avaliação física"}
             </span>
           </div>
           <div className="diet-warnings__range-item">
@@ -72,7 +74,9 @@ export function DietWarningsPanel({
             <span className="diet-warnings__range-value">
               {derived?.fatPerKg != null
                 ? `${formatValue(derived.fatPerKg, " g/kg")}`
-                : "Informe avaliação"}
+                : weightKg != null && weightKg > 0
+                  ? "Preencha os macros para calcular g/kg"
+                  : "Sem avaliação física"}
             </span>
           </div>
           <div className="diet-warnings__range-item">

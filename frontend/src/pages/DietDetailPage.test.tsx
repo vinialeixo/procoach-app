@@ -257,7 +257,14 @@ describe("DietDetailPage", () => {
     expect(screen.getAllByText("Adicionado").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Alterado").length).toBeGreaterThanOrEqual(1);
 
-    // Audit info
+    // Prescrito vs. Soma das refeições (#287)
+    expect(screen.getByText("Prescrito vs. Soma das refeições")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Nova versão" })).toHaveAttribute(
+      "href",
+      "/coach/athletes/ath-1/diets/diet-2/new-version"
+    );
+
+    // Audit info (Issue #286 / #287)
     expect(screen.getByText("Redução de carboidratos")).toBeInTheDocument();
     expect(screen.getAllByText("11111111-1111-1111-1111-111111111111").length).toBe(2);
   });

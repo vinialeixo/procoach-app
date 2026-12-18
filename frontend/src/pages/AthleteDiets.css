@@ -409,3 +409,35 @@
   gap: var(--space-3);
   font-size: var(--text-sm);
 }
+
+.diet-detail__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.diet-detail__actions .pc-button {
+  width: auto;
+}
+
+.diet-detail__comparison {
+  margin-bottom: var(--space-4);
+}
+
+.diet-detail__comparison-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-ink-muted);
+  margin-bottom: var(--space-2);
+}
+
+.diet-detail__macro-card--gap {
+  border-color: var(--color-warning, #d97706);
+}
+
+.diet-detail__gap-text {
+  color: var(--color-warning, #b45309);
+}
