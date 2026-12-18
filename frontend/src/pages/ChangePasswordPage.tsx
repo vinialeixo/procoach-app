@@ -134,6 +134,22 @@ export function ChangePasswordPage() {
           <Button type="submit" loading={mutation.isPending}>
             {forced ? "Salvar senha e entrar no painel" : "Salvar nova senha"}
           </Button>
+          {!forced && (
+            <Button
+              type="button"
+              variant="ghost"
+              fullWidth={false}
+              onClick={() => {
+                if (window.history.length > 1) {
+                  navigate(-1);
+                } else {
+                  navigate("/admin", { replace: true });
+                }
+              }}
+            >
+              Voltar
+            </Button>
+          )}
           {forced && (
             <Button
               type="button"

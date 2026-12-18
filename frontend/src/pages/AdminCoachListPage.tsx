@@ -148,20 +148,21 @@ export function AdminCoachListPage() {
       {
         key: "actions",
         header: "Ações",
-        render: (c) =>
-          c.accessStatus === "INVITE_PENDING" ? (
-            <Button
-              type="button"
-              variant="ghost"
-              fullWidth={false}
-              onClick={(event) => {
-                event.stopPropagation();
-                setResendCoach(c);
-              }}
-            >
-              Reenviar convite
-            </Button>
-          ) : (
+        render: (c) => (
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
+            {c.accessStatus === "INVITE_PENDING" && (
+              <Button
+                type="button"
+                variant="ghost"
+                fullWidth={false}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setResendCoach(c);
+                }}
+              >
+                Reenviar convite
+              </Button>
+            )}
             <ButtonLink
               to={`/admin/coaches/${c.coachId}`}
               variant="ghost"
@@ -169,7 +170,8 @@ export function AdminCoachListPage() {
             >
               Abrir ficha
             </ButtonLink>
-          ),
+          </div>
+        ),
       },
     ],
     []

@@ -136,23 +136,25 @@ export function AthleteTrainingPage() {
                               return (
                                 <li key={exercise.id}>
                                   <strong>{exercise.exerciseName}</strong>
-                                  <span>{exercise.sets} séries × {formatRepsLabel(exercise)} repetições</span>
-                                  {(exercise.load ?? 0) > 0 ? (
-                                    <span>Carga: {exercise.load} kg</span>
-                                  ) : (
-                                    <span>Peso corporal</span>
-                                  )}
-                                  {intensityLabel && (
-                                    <span className="athlete-content__intensity">
-                                      Intensidade: {intensityLabel}
-                                    </span>
-                                  )}
-                                  {exercise.tempo && <span>Cadência: {exercise.tempo}</span>}
-                                  {exercise.technique && (
-                                    <span>Técnica: {TECHNIQUE_LABELS[exercise.technique]}</span>
-                                  )}
-                                  {exercise.restSeconds > 0 && <span>Descanso: {exercise.restSeconds} s</span>}
-                                  {exercise.notes && <span>{exercise.notes}</span>}
+                                  <div className="athlete-content__exercise-meta">
+                                    <span>{exercise.sets} séries × {formatRepsLabel(exercise)} repetições</span>
+                                    {(exercise.load ?? 0) > 0 ? (
+                                      <span>Carga: {exercise.load} kg</span>
+                                    ) : (
+                                      <span>Peso corporal</span>
+                                    )}
+                                    {intensityLabel && (
+                                      <span className="athlete-content__intensity">
+                                        Intensidade: {intensityLabel}
+                                      </span>
+                                    )}
+                                    {exercise.tempo && <span>Cadência: {exercise.tempo}</span>}
+                                    {exercise.technique && (
+                                      <span>Técnica: {TECHNIQUE_LABELS[exercise.technique]}</span>
+                                    )}
+                                    {exercise.restSeconds > 0 && <span>Descanso: {exercise.restSeconds} s</span>}
+                                  </div>
+                                  {exercise.notes && <span className="athlete-content__exercise-notes">{exercise.notes}</span>}
                                 </li>
                               );
                             })}
@@ -229,7 +231,11 @@ function AthletePlanHistoryItem({
         ) : sessionsQuery.isPending ? (
           <p role="status">Carregando sessões…</p>
         ) : sessions.length === 0 ? (
-          <p>Nenhuma sessão liberada nesta versão.</p>
+          <p>
+            {plan.status === "FINISHED"
+              ? "Nenhuma sessão registrada nesta versão finalizada."
+              : "Nenhuma sessão liberada nesta versão."}
+          </p>
         ) : (
           sessions.map((session) => (
             <article className="athlete-content__history-session" key={session.id}>

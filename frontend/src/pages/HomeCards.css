@@ -147,6 +147,10 @@
 }
 
 .home-cards__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   font-family: var(--font-display);
   font-size: var(--text-lg);
   font-weight: 600;
@@ -206,8 +210,10 @@
 }
 
 .athlete-home__badge {
-  display: inline-block;
-  margin-left: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   padding: 1px 6px;
   border-radius: var(--radius-sm);
   background: var(--color-primary);
