@@ -234,6 +234,57 @@ describe("MSW mock layer", () => {
     expect(addedItem.status).toBe(201);
     expect(addedItem.data.totals.calories).toBe(1355);
 
+    // T-123: conversão de quantityUnit/quantityValue -> quantityG + snapshot de foodGroup + duplicação de refeição
+    const addedUnitItem = await jsonFetch<{
+      meals: Array<{
+        id: string;
+        items: Array<{
+          id: string;
+          name: string;
+          quantityG: number;
+          quantityUnit?: string;
+          quantityValue?: number;
+          foodGroup?: string | null;
+        }>;
+      }>;
+      totals: { calories: number };
+    }>(`/api/v1/diets/${newVersion.data.id}/meals/${createdMeal!.id}/items`, {
+      method: "POST",
+      body: JSON.stringify({
+        foodId: "food-taco-aveia",
+        name: "Aveia, flocos, crua",
+        source: "TACO",
+        kind: "FOOD",
+        state: "RAW",
+        quantityUnit: "TABLESPOON",
+        quantityValue: 2,
+        calories: 118.2,
+        protein: 4.2,
+        carbohydrates: 20,
+        fat: 2.6,
+      }),
+    });
+    expect(addedUnitItem.status).toBe(201);
+    const unitMeal = addedUnitItem.data.meals.find((m) => m.id === createdMeal!.id);
+    const aveiaItem = unitMeal?.items.find((i) => i.name === "Aveia, flocos, crua");
+    expect(aveiaItem?.quantityG).toBe(30);
+    expect(aveiaItem?.quantityUnit).toBe("TABLESPOON");
+    expect(aveiaItem?.quantityValue).toBe(2);
+    expect(aveiaItem?.foodGroup).toBe("Cereais e derivados");
+
+    const duplicatedMeal = await jsonFetch<{
+      meals: Array<{ id: string; name: string; items: Array<{ id: string; name: string }> }>;
+      totals: { calories: number };
+    }>(`/api/v1/diets/${newVersion.data.id}/meals/${createdMeal!.id}/duplicate`, {
+      method: "POST",
+      body: JSON.stringify({ name: "Ceia pós-treino", time: "23:00" }),
+    });
+    expect(duplicatedMeal.status).toBe(201);
+    const cloned = duplicatedMeal.data.meals.find((m) => m.name === "Ceia pós-treino");
+    expect(cloned).toBeDefined();
+    expect(cloned?.items).toHaveLength(2);
+    expect(duplicatedMeal.data.totals.calories).toBe(1701.4);
+
     // Versão congelada (readOnly: true) bloqueia edição de refeições com 409
     const frozenMutation = await jsonFetch<{ message: string }>(
       "/api/v1/diets/diet-lucas-v2/meals",

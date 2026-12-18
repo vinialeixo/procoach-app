@@ -409,3 +409,25 @@
   gap: var(--space-3);
   font-size: var(--text-sm);
 }
+
+.diet-detail__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media print {
+  .no-print,
+  .diet-detail__back,
+  .diet-detail__header-actions {
+    display: none !important;
+  }
+
+  .diet-detail__card,
+  .diet-detail__meal {
+    box-shadow: none;
+    break-inside: avoid;
+    border-color: #cbd5e1;
+  }
+}
