@@ -12,6 +12,9 @@ import {
 const LoginPage = lazy(() =>
   import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage }))
 );
+const LandingPage = lazy(() =>
+  import("@/pages/LandingPage").then((m) => ({ default: m.LandingPage }))
+);
 const AdminHomePage = lazy(() =>
   import("@/pages/AdminHomePage").then((m) => ({ default: m.AdminHomePage }))
 );
@@ -153,6 +156,7 @@ export function App() {
       <GlobalForbiddenBanner />
       <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
+        <Route path="/apresentacao" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/registro" element={<Navigate to="/login?reason=invite-only" replace />} />
         {/* Convite do atleta (primeira credencial) — público: o token é a credencial */}

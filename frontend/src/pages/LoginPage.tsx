@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthLayout } from "@/components/ui/AuthLayout";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
@@ -104,6 +104,10 @@ export function LoginPage() {
         <Button type="submit" loading={loginMutation.isPending}>
           Entrar
         </Button>
+
+        <p className="login-page__register-link">
+          <Link to="/apresentacao">Conheça o ProCoach</Link>
+        </p>
       </form>
     </AuthLayout>
   );
