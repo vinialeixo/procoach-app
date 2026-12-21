@@ -99,6 +99,16 @@ export type CreateAthletePayload = {
   goal: Goal;
 };
 
+export type UpdateAthletePayload = {
+  name?: string;
+  email?: string;
+  sex?: Sex;
+  birthDate?: string;
+  heightCm?: number;
+  weightKg?: number;
+  goal?: Goal;
+};
+
 export type ChangeStatusPayload = {
   status: AthleteStatus;
   reason: string; // motivo obrigatório (US-005, RF-42)
@@ -163,6 +173,25 @@ async function createAthlete(payload: CreateAthletePayload): Promise<Athlete> {
   return toAthlete(data);
 }
 
+async function updateAthlete(
+  id: string,
+  payload: UpdateAthletePayload
+): Promise<Athlete> {
+  const body: Record<string, unknown> = {};
+  if (payload.name !== undefined) body.name = payload.name.trim();
+  if (payload.sex !== undefined) body.sex = payload.sex;
+  if (payload.birthDate !== undefined) body.birthDate = payload.birthDate;
+  if (payload.heightCm !== undefined) body.height = payload.heightCm;
+  if (payload.weightKg !== undefined) body.weight = payload.weightKg;
+  if (payload.goal !== undefined) body.goal = payload.goal;
+  if (payload.email !== undefined) {
+    const cleanEmail = payload.email.trim();
+    if (cleanEmail) body.email = cleanEmail;
+  }
+  const { data } = await apiClient.patch<ApiAthlete>(`/athletes/${id}`, body);
+  return toAthlete(data);
+}
+
 async function changeAthleteStatus(
   id: string,
   payload: ChangeStatusPayload
@@ -193,6 +222,17 @@ export function useCreateAthlete() {
   return useMutation({
     mutationFn: createAthlete,
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["athletes"] });
+    },
+  });
+}
+
+export function useUpdateAthlete(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: UpdateAthletePayload) => updateAthlete(id, payload),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["athletes", id], updated);
       queryClient.invalidateQueries({ queryKey: ["athletes"] });
     },
   });

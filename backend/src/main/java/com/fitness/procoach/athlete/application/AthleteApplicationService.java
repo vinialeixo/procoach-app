@@ -147,6 +147,57 @@ public class AthleteApplicationService {
 		return requireOwned(athleteId, coachId);
 	}
 
+	/**
+	 * Atualiza parcialmente os dados cadastrais do atleta (Issue #151).
+	 * Valida posse do coach, regras de domínio (altura/data de nascimento) e
+	 * unicidade de e-mail caso alterado. Registra evento {@code ATHLETE_UPDATED}
+	 * no {@code AuditLog} com o diff dos campos alterados.
+	 */
+	@Transactional
+	public Athlete update(UpdateAthleteCommand command) {
+		UUID coachId = coachService.requireCoachIdByUserId(command.userId()).value();
+		Athlete athlete = requireOwned(command.athleteId(), coachId);
+
+		String normalizedEmail = (command.email() == null || command.email().isBlank())
+				? null
+				: command.email().trim();
+		if (normalizedEmail != null
+				&& !normalizedEmail.equalsIgnoreCase(athlete.email())
+				&& accessInfo.emailBelongsToUser(normalizedEmail)) {
+			throw new EmailAlreadyRegisteredAsUserException(normalizedEmail);
+		}
+
+		Map<String, Athlete.FieldChange> changes = athlete.updateProfile(
+				command.name() != null ? new Name(command.name()) : null,
+				command.sex(),
+				command.birthDate(),
+				command.height() != null ? new Height(command.height()) : null,
+				command.weight() != null ? new Weight(command.weight()) : null,
+				command.goal(),
+				normalizedEmail);
+
+		Athlete saved = repository.save(athlete);
+		if (!changes.isEmpty()) {
+			auditService.record("Athlete", saved.id().value(), saved.id().value(), "ATHLETE_UPDATED",
+					command.userId(), buildUpdateAuditData(changes));
+		}
+		return saved;
+	}
+
+	private static String buildUpdateAuditData(Map<String, Athlete.FieldChange> changes) {
+		StringBuilder json = new StringBuilder("{\"changes\":{");
+		boolean first = true;
+		for (Map.Entry<String, Athlete.FieldChange> entry : changes.entrySet()) {
+			if (!first) {
+				json.append(',');
+			}
+			first = false;
+			json.append(AuditData.of("before", entry.getValue().before(), "after", entry.getValue().after())
+					.replaceFirst("^\\{", "\"" + entry.getKey() + "\":{"));
+		}
+		return json.append("}}").toString();
+	}
+
 	/** Troca o status do atleta (US-005); mesma regra de posse do {@link #remove}. */
 	@Transactional
 	public Athlete changeStatus(ChangeStatusCommand command) {
@@ -180,6 +231,10 @@ public class AthleteApplicationService {
 	}
 
 	public record RegisterAthleteCommand(UUID userId, String name, Sex sex, LocalDate birthDate,
+			BigDecimal height, BigDecimal weight, Goal goal, String email) {
+	}
+
+	public record UpdateAthleteCommand(UUID userId, UUID athleteId, String name, Sex sex, LocalDate birthDate,
 			BigDecimal height, BigDecimal weight, Goal goal, String email) {
 	}
 

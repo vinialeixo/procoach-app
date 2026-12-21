@@ -176,4 +176,61 @@ class AthleteTest {
 		assertThatThrownBy(() -> athlete.changeStatus(AthleteStatus.PAUSED))
 				.isInstanceOf(IllegalStateException.class);
 	}
+
+	@Test
+	void updateProfileAtualizaCamposERetornaDiff() {
+		Athlete athlete = newAthlete();
+
+		var changes = athlete.updateProfile(
+				new Name("João Pedro Silva"),
+				null,
+				LocalDate.of(1994, 6, 15),
+				new Height(new BigDecimal("182.50")),
+				new Weight(new BigDecimal("83.00")),
+				Goal.CUTTING,
+				"joao.pedro@test.com");
+
+		assertThat(athlete.name().value()).isEqualTo("João Pedro Silva");
+		assertThat(athlete.sex()).isEqualTo(Sex.MALE);
+		assertThat(athlete.birthDate()).isEqualTo(LocalDate.of(1994, 6, 15));
+		assertThat(athlete.height().value()).isEqualByComparingTo("182.50");
+		assertThat(athlete.weight().value()).isEqualByComparingTo("83.00");
+		assertThat(athlete.goal()).isEqualTo(Goal.CUTTING);
+		assertThat(athlete.email()).isEqualTo("joao.pedro@test.com");
+
+		assertThat(changes).containsKeys("name", "birthDate", "height", "weight", "goal", "email");
+		assertThat(changes).doesNotContainKey("sex");
+		assertThat(changes.get("name")).isEqualTo(new Athlete.FieldChange("João Silva", "João Pedro Silva"));
+		assertThat(changes.get("goal")).isEqualTo(new Athlete.FieldChange("HYPERTROPHY", "CUTTING"));
+	}
+
+	@Test
+	void updateProfileRejeitaAlturaForaDaFaixaEDataInvalida() {
+		Athlete athlete = newAthlete();
+
+		assertThatThrownBy(() -> athlete.updateProfile(null, null, null, new Height(new BigDecimal("49.9")), null, null, null))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("50 and 300");
+
+		assertThatThrownBy(() -> athlete.updateProfile(null, null, null, new Height(new BigDecimal("300.1")), null, null, null))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("50 and 300");
+
+		assertThatThrownBy(() -> athlete.updateProfile(null, null, LocalDate.now().plusDays(1), null, null, null, null))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("future");
+
+		assertThatThrownBy(() -> athlete.updateProfile(null, null, LocalDate.of(1899, 12, 31), null, null, null, null))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("1900-01-01");
+	}
+
+	@Test
+	void updateProfileEmAtletaRemovidoEhRecusado() {
+		Athlete athlete = newAthlete();
+		athlete.softDelete();
+
+		assertThatThrownBy(() -> athlete.updateProfile(new Name("Novo"), null, null, null, null, null, null))
+				.isInstanceOf(IllegalStateException.class);
+	}
 }
