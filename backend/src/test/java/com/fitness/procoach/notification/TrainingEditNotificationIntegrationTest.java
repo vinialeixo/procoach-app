@@ -126,31 +126,42 @@ class TrainingEditNotificationIntegrationTest {
 				.header("Authorization", bearer(token)));
 	}
 
-	// ---- edição + aviso ----
+	private void publishNewPlan(String coach, String athleteId, String planName) throws Exception {
+		String periodizationId = id(mockMvc.perform(post("/api/training/periodizations")
+						.header("Authorization", bearer(coach))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{ \"athleteId\": \"%s\", \"name\": \"Macrociclo\", \"startDate\": \"2026-09-07\", \"endDate\": \"2026-11-29\" }"
+								.formatted(athleteId)))
+				.andExpect(status().isCreated())
+				.andReturn());
+		String planId = id(mockMvc.perform(post("/api/training/plans")
+						.header("Authorization", bearer(coach))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{ \"athleteId\": \"%s\", \"periodizationId\": \"%s\", \"name\": \"%s\" }"
+								.formatted(athleteId, periodizationId, planName)))
+				.andExpect(status().isCreated())
+				.andReturn());
+		for (String target : java.util.List.of("IN_REVIEW", "ACTIVE")) {
+			mockMvc.perform(post("/api/training/plans/{id}/transition", planId)
+							.header("Authorization", bearer(coach))
+							.contentType(MediaType.APPLICATION_JSON)
+							.content("{ \"targetStatus\": \"%s\" }".formatted(target)))
+					.andExpect(status().isOk());
+		}
+	}
+
+	// ---- edição + imutabilidade ----
 
 	@Test
-	void editarPrescricaoDeTreinoAtivoAvisaOAtleta() throws Exception {
+	void editarPrescricaoDeTreinoAtivoEhBloqueado() throws Exception {
 		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
 		String athleteId = registerAthlete(mockMvc, coach);
-		String athlete = athleteToken(athleteId);
 		String trainingId = createTraining(coach, athleteId);
 		String prescriptionId = addCustomExercise(coach, trainingId, "Supino", 0);
 		activate(coach, trainingId);
 
 		edit(coach, trainingId, prescriptionId, "Supino", 5, 12, "60.0")
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.exercises[0].sets").value(5))
-				.andExpect(jsonPath("$.exercises[0].repetitions").value(12))
-				.andExpect(jsonPath("$.exercises[0].id").value(prescriptionId));
-
-		notifications(athlete, athleteId, true)
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(1))
-				.andExpect(jsonPath("$[0].type").value("TRAINING_CHANGED"))
-				.andExpect(jsonPath("$[0].read").value(false))
-				.andExpect(jsonPath("$[0].message").value(containsString("séries 4 → 5")))
-				.andExpect(jsonPath("$[0].message").value(containsString("repetições 10 → 12")))
-				.andExpect(jsonPath("$[0].message").value(not(containsString("carga"))));
+				.andExpect(status().isConflict());
 	}
 
 	@Test
@@ -173,7 +184,6 @@ class TrainingEditNotificationIntegrationTest {
 		String athlete = athleteToken(athleteId);
 		String trainingId = createTraining(coach, athleteId);
 		String prescriptionId = addCustomExercise(coach, trainingId, "Supino", 0);
-		activate(coach, trainingId);
 
 		// Mesmos valores da prescrição original (60 kg == 60.00).
 		edit(coach, trainingId, prescriptionId, "Supino", 4, 10, "60.00").andExpect(status().isOk());
@@ -184,32 +194,31 @@ class TrainingEditNotificationIntegrationTest {
 	}
 
 	@Test
-	void adicionarRemoverEReordenarEmTreinoAtivoAvisamOAtleta() throws Exception {
+	void adicionarRemoverEReordenarEmTreinoAtivoSaoBloqueados() throws Exception {
 		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
 		String athleteId = registerAthlete(mockMvc, coach);
-		String athlete = athleteToken(athleteId);
 		String trainingId = createTraining(coach, athleteId);
 		String first = addCustomExercise(coach, trainingId, "Supino", 0);
 		String second = addCustomExercise(coach, trainingId, "Agachamento", 1);
 		activate(coach, trainingId);
 
-		addCustomExercise(coach, trainingId, "Remada", 2);
+		mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+						.header("Authorization", bearer(coach))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "exerciseName": "Remada", "customExercise": true, "orderIndex": 2, "sets": 4,
+								  "repetitions": 10, "load": 60.0, "intensityType": "RPE", "intensityValue": 8.0,
+								  "restSeconds": 90 }
+								"""))
+				.andExpect(status().isConflict());
 		mockMvc.perform(put("/api/training/trainings/{id}/exercises/reorder", trainingId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{ \"orderedPrescriptionIds\": [\"%s\", \"%s\", \"%s\"] }".formatted(second, first,
-								findId(coach, trainingId, "Remada"))))
-				.andExpect(status().isOk());
+						.content("{ \"orderedPrescriptionIds\": [\"%s\", \"%s\"] }".formatted(second, first)))
+				.andExpect(status().isConflict());
 		mockMvc.perform(delete("/api/training/trainings/{id}/exercises/{pid}", trainingId, first)
 						.header("Authorization", bearer(coach)))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.exercises.length()").value(2));
-
-		notifications(athlete, athleteId, false)
-				.andExpect(jsonPath("$[*].message").value(hasItems(
-						containsString("adicionou \"Remada\""),
-						containsString("reorganizou a ordem"),
-						containsString("removeu \"Supino\""))));
+				.andExpect(status().isConflict());
 	}
 
 	private String findId(String coach, String trainingId, String name) throws Exception {
@@ -229,11 +238,8 @@ class TrainingEditNotificationIntegrationTest {
 		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
 		String athleteId = registerAthlete(mockMvc, coach);
 		String athlete = athleteToken(athleteId);
-		String trainingId = createTraining(coach, athleteId);
-		String prescriptionId = addCustomExercise(coach, trainingId, "Supino", 0);
-		activate(coach, trainingId);
-		edit(coach, trainingId, prescriptionId, "Supino", 5, 10, "60.0").andExpect(status().isOk());
-		edit(coach, trainingId, prescriptionId, "Supino", 5, 12, "60.0").andExpect(status().isOk());
+		publishNewPlan(coach, athleteId, "Plano 1");
+		publishNewPlan(coach, athleteId, "Plano 2");
 
 		MvcResult list = notifications(athlete, athleteId, true)
 				.andExpect(jsonPath("$.length()").value(2))
@@ -259,10 +265,7 @@ class TrainingEditNotificationIntegrationTest {
 		String athleteB = registerAthlete(mockMvc, coach);
 		String tokenA = athleteToken(athleteA);
 		String tokenB = athleteToken(athleteB);
-		String trainingId = createTraining(coach, athleteB);
-		String prescriptionId = addCustomExercise(coach, trainingId, "Supino", 0);
-		activate(coach, trainingId);
-		edit(coach, trainingId, prescriptionId, "Supino", 5, 10, "60.0").andExpect(status().isOk());
+		publishNewPlan(coach, athleteB, "Plano B");
 		MvcResult list = notifications(tokenB, athleteB, false).andReturn();
 		String notificationOfB = JsonPath.read(list.getResponse().getContentAsString(), "$[0].id");
 
@@ -328,7 +331,6 @@ class TrainingEditNotificationIntegrationTest {
 		String athleteId = registerAthlete(mockMvc, coach);
 		String trainingId = createTraining(coach, athleteId);
 		String prescriptionId = addCustomExercise(coach, trainingId, "Supino", 0);
-		activate(coach, trainingId);
 
 		edit(coach, trainingId, prescriptionId, "Supino", 5, 12, "62.5").andExpect(status().isOk());
 
@@ -370,7 +372,6 @@ class TrainingEditNotificationIntegrationTest {
 				.andExpect(status().isOk())
 				.andReturn();
 		String prescriptionId = JsonPath.read(added.getResponse().getContentAsString(), "$.exercises[0].id");
-		activate(coach, trainingId);
 		String v2 = id(mockMvc.perform(put("/api/library/exercises/{id}", v1)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
@@ -399,9 +400,6 @@ class TrainingEditNotificationIntegrationTest {
 				.andExpect(jsonPath("$.exercises[0].exerciseId").value(v2))
 				.andExpect(jsonPath("$.exercises[0].exerciseVersion").value(2))
 				.andExpect(jsonPath("$.exercises[0].newerVersionAvailable").value(false));
-
-		notifications(athlete, athleteId, false)
-				.andExpect(jsonPath("$[0].message").value(containsString("exercício trocado pela versão mais recente")));
 	}
 
 	// ---- dieta aprovada ----

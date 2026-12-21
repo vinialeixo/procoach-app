@@ -246,14 +246,14 @@ class TrainingPlanVersionSessionsIntegrationTest {
 
 		activatePlan(coach, v2);
 
-		// v1 vira histórico (plano e sessões FINISHED); v2 passa a valer (ACTIVE).
+		// v1 vira histórico (plano e sessões SUPERSEDED); v2 passa a valer (ACTIVE).
 		mockMvc.perform(get("/api/training/plans/{id}", v1).header("Authorization", bearer(coach)))
-				.andExpect(jsonPath("$.status").value("FINISHED"));
+				.andExpect(jsonPath("$.status").value("SUPERSEDED"));
 		mockMvc.perform(get("/api/training/plans/{id}", v2).header("Authorization", bearer(coach)))
 				.andExpect(jsonPath("$.status").value("ACTIVE"));
 		sessions(athlete, athleteId, v1)
 				.andExpect(jsonPath("$.length()").value(2))
-				.andExpect(jsonPath("$[*].status").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("FINISHED"))));
+				.andExpect(jsonPath("$[*].status").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("SUPERSEDED"))));
 		sessions(athlete, athleteId, v2)
 				.andExpect(jsonPath("$.length()").value(2))
 				.andExpect(jsonPath("$[*].status").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("ACTIVE"))));

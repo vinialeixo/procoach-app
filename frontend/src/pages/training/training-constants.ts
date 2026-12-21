@@ -69,6 +69,7 @@ export const PLAN_STATUS_LABEL: Record<TrainingStatus, string> = {
   DRAFT: "Rascunho",
   IN_REVIEW: "Em revisão",
   ACTIVE: "Ativo",
+  SUPERSEDED: "Substituído",
   FINISHED: "Finalizado",
 };
 
@@ -76,6 +77,7 @@ export const STATUS_ACTION: Record<TrainingStatus, string> = {
   DRAFT: "Voltar para rascunho",
   IN_REVIEW: "Enviar para revisão",
   ACTIVE: "Ativar",
+  SUPERSEDED: "Substituir",
   FINISHED: "Finalizar",
 };
 
@@ -83,6 +85,7 @@ export const PLAN_STATUS_ACTION: Record<TrainingStatus, string> = {
   DRAFT: "Voltar para rascunho",
   IN_REVIEW: "Enviar para revisão",
   ACTIVE: "Publicar versão",
+  SUPERSEDED: "Substituir versão",
   FINISHED: "Finalizar versão",
 };
 

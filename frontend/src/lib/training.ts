@@ -57,7 +57,7 @@ export const EQUIPMENT_TYPES = [
 ] as const;
 
 export type EquipmentType = (typeof EQUIPMENT_TYPES)[number];
-export type TrainingStatus = "DRAFT" | "IN_REVIEW" | "ACTIVE" | "FINISHED";
+export type TrainingStatus = "DRAFT" | "IN_REVIEW" | "ACTIVE" | "SUPERSEDED" | "FINISHED";
 export type IntensityType = "PERCENT_1RM" | "RPE" | "RIR" | "ABSOLUTE_LOAD";
 
 /** T-119 — tipos de microciclo semanal da periodização. */
