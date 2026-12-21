@@ -12,6 +12,21 @@ import {
 const LoginPage = lazy(() =>
   import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage }))
 );
+const ForgotPasswordPage = lazy(() =>
+  import("@/pages/ForgotPasswordPage").then((m) => ({
+    default: m.ForgotPasswordPage,
+  }))
+);
+const ResetPasswordPage = lazy(() =>
+  import("@/pages/ResetPasswordPage").then((m) => ({
+    default: m.ResetPasswordPage,
+  }))
+);
+const AccountChangePasswordPage = lazy(() =>
+  import("@/pages/AccountChangePasswordPage").then((m) => ({
+    default: m.AccountChangePasswordPage,
+  }))
+);
 const LandingPage = lazy(() =>
   import("@/pages/LandingPage").then((m) => ({ default: m.LandingPage }))
 );
@@ -158,11 +173,18 @@ export function App() {
         <Routes>
         <Route path="/apresentacao" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
+        <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
         <Route path="/registro" element={<Navigate to="/login?reason=invite-only" replace />} />
         {/* Convite do atleta (primeira credencial) — público: o token é a credencial */}
         <Route path="/convite/:token" element={<AcceptInvitePage />} />
         {/* Convite do coach (primeira credencial) — público: o token é a credencial */}
         <Route path="/convite-coach/:token" element={<AcceptCoachInvitePage />} />
+
+        {/* Troca da própria senha (qualquer papel autenticado — issue #146) */}
+        <Route element={<ProtectedRoute allow={["ADMIN", "COACH", "ATHLETE"]} />}>
+          <Route path="/alterar-senha" element={<AccountChangePasswordPage />} />
+        </Route>
 
         {/* Área do administrador — BR-ADM-01 (isolada de /coach e /athlete) */}
         <Route element={<ProtectedRoute allow={["ADMIN"]} />}>

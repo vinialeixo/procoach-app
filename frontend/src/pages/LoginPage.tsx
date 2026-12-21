@@ -106,6 +106,8 @@ export function LoginPage() {
         </Button>
 
         <p className="login-page__register-link">
+          <Link to="/esqueci-senha">Esqueci minha senha</Link>
+          {" · "}
           <Link to="/apresentacao">Conheça o ProCoach</Link>
         </p>
       </form>

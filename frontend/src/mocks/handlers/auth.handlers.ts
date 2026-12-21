@@ -367,4 +367,73 @@ export const authHandlers = [
       mustChangePassword: false,
     });
   }),
+
+  // Issue #146: recuperação e troca de senha
+  http.post("/api/v1/auth/forgot-password", () => {
+    return HttpResponse.json(
+      {
+        message:
+          "Se o e-mail estiver cadastrado, enviaremos instruções para redefinir sua senha.",
+      },
+      { status: 202 }
+    );
+  }),
+
+  http.post("/api/v1/auth/reset-password", async ({ request }) => {
+    const body = (await request.json()) as {
+      token?: string;
+      newPassword?: string;
+    };
+    if (!body.token || body.token === "invalid-token") {
+      return HttpResponse.json(
+        {
+          code: "INVALID_PASSWORD_RESET_TOKEN",
+          message: "Token de recuperação inválido ou expirado",
+        },
+        { status: 400 }
+      );
+    }
+    const newPassword = body.newPassword ?? "";
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      return HttpResponse.json(
+        {
+          code: "INVALID_PASSWORD",
+          message: "A senha deve ter entre 8 e 72 caracteres",
+        },
+        { status: 400 }
+      );
+    }
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post("/api/v1/auth/change-password", async ({ request }) => {
+    const payload = extractBearerPayload(request);
+    if (!payload) {
+      return HttpResponse.json(
+        { code: "UNAUTHORIZED", message: "Sessão inválida." },
+        { status: 401 }
+      );
+    }
+    const body = (await request.json()) as {
+      currentPassword?: string;
+      newPassword?: string;
+    };
+    if (!body.currentPassword || body.currentPassword === "wrong") {
+      return HttpResponse.json(
+        { code: "INVALID_PASSWORD", message: "Senha atual incorreta" },
+        { status: 400 }
+      );
+    }
+    const newPassword = body.newPassword ?? "";
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      return HttpResponse.json(
+        {
+          code: "INVALID_PASSWORD",
+          message: "A senha deve ter entre 8 e 72 caracteres",
+        },
+        { status: 400 }
+      );
+    }
+    return new HttpResponse(null, { status: 204 });
+  }),
 ];
