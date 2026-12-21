@@ -1,7 +1,10 @@
 package com.fitness.procoach.athlete.domain;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -16,21 +19,29 @@ import java.util.UUID;
  */
 public final class Athlete {
 
+	private static final BigDecimal MIN_HEIGHT_CM = new BigDecimal("50");
+	private static final BigDecimal MAX_HEIGHT_CM = new BigDecimal("300");
+	private static final LocalDate MIN_BIRTH_DATE = LocalDate.of(1900, 1, 1);
+
 	private final AthleteId id;
 	private final UUID coachId;
-	private final Name name;
-	private final Sex sex;
-	private final LocalDate birthDate;
-	private final Height height;
-	private final Weight weight;
-	private final Goal goal;
+	private Name name;
+	private Sex sex;
+	private LocalDate birthDate;
+	private Height height;
+	private Weight weight;
+	private Goal goal;
 	/** E-mail informado no cadastro (opcional; usado para pré-preencher o convite — T-096). */
-	private final String email;
+	private String email;
 	private AthleteStatus status;
 	private final Instant createdAt;
 	private Instant updatedAt;
 	private boolean deleted;
 	private Instant deletedAt;
+
+	/** Diff de um campo alterado em {@link #updateProfile}. */
+	public record FieldChange(String before, String after) {
+	}
 
 	private Athlete(AthleteId id, UUID coachId, Name name, Sex sex, LocalDate birthDate,
 			Height height, Weight weight, Goal goal, String email, AthleteStatus status,
@@ -95,6 +106,67 @@ public final class Athlete {
 		this.deleted = true;
 		this.deletedAt = Instant.now();
 		this.updatedAt = Instant.now();
+	}
+
+	/**
+	 * Atualiza parcialmente os dados cadastrais do atleta (Issue #151).
+	 * Valida faixa de altura (50–300 cm) e data de nascimento (1900-01-01 até hoje).
+	 * Retorna o mapa de campos efetivamente alterados (before -> after) para auditoria.
+	 */
+	public Map<String, FieldChange> updateProfile(Name newName, Sex newSex, LocalDate newBirthDate,
+			Height newHeight, Weight newWeight, Goal newGoal, String newEmail) {
+		if (this.deleted) {
+			throw new IllegalStateException("Athlete has been soft-deleted: " + this.id);
+		}
+		if (newBirthDate != null) {
+			if (newBirthDate.isAfter(LocalDate.now())) {
+				throw new IllegalArgumentException("birthDate must not be in the future");
+			}
+			if (newBirthDate.isBefore(MIN_BIRTH_DATE)) {
+				throw new IllegalArgumentException("birthDate must not be before 1900-01-01");
+			}
+		}
+		if (newHeight != null) {
+			if (newHeight.value().compareTo(MIN_HEIGHT_CM) < 0 || newHeight.value().compareTo(MAX_HEIGHT_CM) > 0) {
+				throw new IllegalArgumentException("height must be between 50 and 300 cm");
+			}
+		}
+
+		Map<String, FieldChange> changes = new LinkedHashMap<>();
+		if (newName != null && !newName.equals(this.name)) {
+			changes.put("name", new FieldChange(this.name.value(), newName.value()));
+			this.name = newName;
+		}
+		if (newSex != null && newSex != this.sex) {
+			changes.put("sex", new FieldChange(this.sex.name(), newSex.name()));
+			this.sex = newSex;
+		}
+		if (newBirthDate != null && !newBirthDate.equals(this.birthDate)) {
+			changes.put("birthDate", new FieldChange(this.birthDate.toString(), newBirthDate.toString()));
+			this.birthDate = newBirthDate;
+		}
+		if (newHeight != null && !newHeight.equals(this.height)) {
+			changes.put("height", new FieldChange(this.height.toString(), newHeight.toString()));
+			this.height = newHeight;
+		}
+		if (newWeight != null && !newWeight.equals(this.weight)) {
+			changes.put("weight", new FieldChange(this.weight.toString(), newWeight.toString()));
+			this.weight = newWeight;
+		}
+		if (newGoal != null && newGoal != this.goal) {
+			changes.put("goal", new FieldChange(this.goal.name(), newGoal.name()));
+			this.goal = newGoal;
+		}
+		String normalizedEmail = normalizeEmail(newEmail);
+		if (normalizedEmail != null && !Objects.equals(normalizedEmail, this.email)) {
+			changes.put("email", new FieldChange(this.email, normalizedEmail));
+			this.email = normalizedEmail;
+		}
+
+		if (!changes.isEmpty()) {
+			this.updatedAt = Instant.now();
+		}
+		return changes;
 	}
 
 	/**

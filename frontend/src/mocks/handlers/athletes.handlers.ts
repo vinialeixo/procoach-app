@@ -115,6 +115,54 @@ export const athletesHandlers = [
     return HttpResponse.json(created, { status: 201 });
   }),
 
+  http.patch("/api/v1/athletes/:id", async ({ params, request }) => {
+    const payload = extractBearerPayload(request);
+    if (payload?.role === "ADMIN") {
+      return HttpResponse.json(
+        { code: "FORBIDDEN", message: "Admin não edita atletas." },
+        { status: 403 }
+      );
+    }
+    const athlete = mockDb.athletes.find((item) => item.id === params.id);
+    if (!athlete) {
+      return HttpResponse.json({ message: "Atleta não encontrado." }, { status: 404 });
+    }
+    if (payload?.role === "COACH" && athlete.coachId !== payload.sub) {
+      return HttpResponse.json({ message: "Atleta não encontrado." }, { status: 404 });
+    }
+
+    const body = (await request.json()) as Partial<CreateAthleteBody>;
+    if (body.height !== undefined && (body.height < 50 || body.height > 300)) {
+      return HttpResponse.json(
+        { error: "height deve estar entre 50 e 300 cm" },
+        { status: 400 }
+      );
+    }
+
+    const cleanEmail = body.email?.trim().toLowerCase() || undefined;
+    if (
+      cleanEmail &&
+      cleanEmail !== athlete.email?.toLowerCase() &&
+      (mockDb.coaches.some((item) => item.email.toLowerCase() === cleanEmail) ||
+        mockDb.adminAccounts.some((item) => item.email.toLowerCase() === cleanEmail))
+    ) {
+      return HttpResponse.json(
+        { code: "EMAIL_ALREADY_REGISTERED", error: "E-mail já cadastrado." },
+        { status: 409 }
+      );
+    }
+
+    if (body.name !== undefined) athlete.name = body.name.trim();
+    if (body.sex !== undefined) athlete.sex = body.sex;
+    if (body.birthDate !== undefined) athlete.birthDate = body.birthDate;
+    if (body.height !== undefined) athlete.height = body.height;
+    if (body.weight !== undefined) athlete.weight = body.weight;
+    if (body.goal !== undefined) athlete.goal = body.goal;
+    if (cleanEmail !== undefined) athlete.email = cleanEmail;
+
+    return HttpResponse.json(athlete);
+  }),
+
   http.post("/api/v1/athletes/:id/status", async ({ params, request }) => {
     const body = (await request.json()) as ChangeStatusBody;
     const athlete = mockDb.athletes.find((item) => item.id === params.id);
