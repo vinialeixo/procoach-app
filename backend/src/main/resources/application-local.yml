@@ -10,3 +10,7 @@ procoach:
   security:
     jwt:
       secret: procoach-dev-jwt-secret-01234567
+
+app:
+  swagger:
+    enabled: true

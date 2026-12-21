@@ -1,0 +1,4 @@
+# Profile `dev`: habilita Swagger/OpenAPI para ambiente de desenvolvimento.
+app:
+  swagger:
+    enabled: true
