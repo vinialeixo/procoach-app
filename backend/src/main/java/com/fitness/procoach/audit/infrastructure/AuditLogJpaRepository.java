@@ -7,9 +7,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface AuditLogJpaRepository extends JpaRepository<AuditLogJpaEntity, UUID> {
 
-	List<AuditLogJpaEntity> findByAggregateIdOrderByOccurredAtAsc(UUID aggregateId);
+	List<AuditLogJpaEntity> findByAggregateIdOrderByOccurredAtAscSequenceAsc(UUID aggregateId);
 
-	List<AuditLogJpaEntity> findAllByOrderByOccurredAtAsc();
+	List<AuditLogJpaEntity> findAllByOrderByOccurredAtAscSequenceAsc();
 
-	List<AuditLogJpaEntity> findByAthleteIdOrderByOccurredAtDesc(UUID athleteId);
+	List<AuditLogJpaEntity> findByAthleteIdOrderByOccurredAtDescSequenceDesc(UUID athleteId);
 }
