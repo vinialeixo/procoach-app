@@ -201,4 +201,33 @@ class AuditLogImmutabilityTest {
         List<AuditLog> logs = auditService.findByAggregate(aggregateId);
         assertThat(logs.get(0).getData()).contains("from", "to", "version");
     }
+
+    @Test
+    void tiedOccurredAt_orderedDeterministicallyByInsertionSequence() {
+        UUID aggregateId = UUID.randomUUID();
+        UUID athleteId = UUID.randomUUID();
+        UUID actorId = UUID.randomUUID();
+        Instant tiedInstant = Instant.parse("2026-12-21T12:00:00Z");
+
+        auditLogRepository.append(AuditLog.reconstruct(
+                UUID.randomUUID(), "Diet", aggregateId, athleteId, "EVENT_FIRST", actorId, tiedInstant, "{\"step\":1}", 0L));
+        auditLogRepository.append(AuditLog.reconstruct(
+                UUID.randomUUID(), "Diet", aggregateId, athleteId, "EVENT_SECOND", actorId, tiedInstant, "{\"step\":2}", 0L));
+        auditLogRepository.append(AuditLog.reconstruct(
+                UUID.randomUUID(), "Diet", aggregateId, athleteId, "EVENT_THIRD", actorId, tiedInstant, "{\"step\":3}", 0L));
+
+        List<AuditLog> byAggregate = auditLogRepository.findByAggregate(aggregateId);
+        assertThat(byAggregate).extracting(AuditLog::getEventType)
+                .containsExactly("EVENT_FIRST", "EVENT_SECOND", "EVENT_THIRD");
+
+        List<AuditLog> byAthlete = auditLogRepository.findByAthlete(athleteId);
+        assertThat(byAthlete).extracting(AuditLog::getEventType)
+                .containsExactly("EVENT_THIRD", "EVENT_SECOND", "EVENT_FIRST");
+
+        List<AuditLog> allForAggregate = auditLogRepository.findAll().stream()
+                .filter(log -> aggregateId.equals(log.getAggregateId()))
+                .toList();
+        assertThat(allForAggregate).extracting(AuditLog::getEventType)
+                .containsExactly("EVENT_FIRST", "EVENT_SECOND", "EVENT_THIRD");
+    }
 }
