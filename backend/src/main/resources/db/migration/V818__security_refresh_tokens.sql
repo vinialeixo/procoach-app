@@ -3,7 +3,7 @@
 CREATE TABLE refresh_tokens (
     jti         UUID        PRIMARY KEY,
     family_id   UUID        NOT NULL,
-    user_id     UUID        NOT NULL REFERENCES users (id),
+    user_id     UUID        NOT NULL REFERENCES app_user (id),
     issued_at   TIMESTAMPTZ NOT NULL,
     expires_at  TIMESTAMPTZ NOT NULL,
     used_at     TIMESTAMPTZ,
