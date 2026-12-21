@@ -6,13 +6,11 @@ import com.fitness.procoach.audit.application.AuditData;
 import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.athlete.application.AthleteAccessService;
 import com.fitness.procoach.coach.application.CoachApplicationService;
-import com.fitness.procoach.training.domain.event.TrainingPlanCreatedEvent;
 import com.fitness.procoach.training.domain.model.Periodization;
 import com.fitness.procoach.training.domain.model.TrainingPlan;
 import com.fitness.procoach.training.domain.repository.PeriodizationRepository;
 import com.fitness.procoach.training.domain.repository.TrainingPlanRepository;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,8 +22,6 @@ public class CreateTrainingPlanUseCase {
 
 	private final PeriodizationRepository periodizationRepository;
 
-	private final ApplicationEventPublisher eventPublisher;
-
 	private final CoachApplicationService coachService;
 
 	private final AthleteAccessService athleteAccessService;
@@ -33,12 +29,10 @@ public class CreateTrainingPlanUseCase {
 	private final AuditService auditService;
 
 	public CreateTrainingPlanUseCase(TrainingPlanRepository trainingPlanRepository,
-			PeriodizationRepository periodizationRepository, ApplicationEventPublisher eventPublisher,
-			CoachApplicationService coachService, AthleteAccessService athleteAccessService,
-			AuditService auditService) {
+			PeriodizationRepository periodizationRepository, CoachApplicationService coachService,
+			AthleteAccessService athleteAccessService, AuditService auditService) {
 		this.trainingPlanRepository = trainingPlanRepository;
 		this.periodizationRepository = periodizationRepository;
-		this.eventPublisher = eventPublisher;
 		this.coachService = coachService;
 		this.athleteAccessService = athleteAccessService;
 		this.auditService = auditService;
@@ -59,10 +53,6 @@ public class CreateTrainingPlanUseCase {
 
 		TrainingPlan plan = TrainingPlan.create(athleteId, coachId, periodization.getId(), name, description);
 		TrainingPlan saved = this.trainingPlanRepository.save(plan);
-
-		this.eventPublisher.publishEvent(new TrainingPlanCreatedEvent(saved.getId(), saved.getPeriodizationId(),
-				saved.getAthleteId(), saved.getCoachId(), saved.getName(), saved.getVersion(),
-				saved.getPreviousVersionId()));
 
 		this.auditService.record("TrainingPlan", saved.getId(), saved.getAthleteId(), "TRAINING_PLAN_CREATED", userId,
 				AuditData.of("name", saved.getName(), "version", saved.getVersion()));
