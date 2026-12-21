@@ -56,8 +56,9 @@ public class GenerateWeeklyTrainingsUseCase {
 
 		this.ownershipGuard.requireResourceOwnedByCoach(plan.getAthleteId(), userId);
 
-		if (plan.getStatus() == TrainingStatus.FINISHED) {
-			throw new IllegalStateException("Plan version is finished; create a new version to generate weeks");
+		if (plan.getStatus() != TrainingStatus.DRAFT && plan.getStatus() != TrainingStatus.IN_REVIEW) {
+			throw new IllegalStateException(
+					"Plan version is " + plan.getStatus() + "; create a new version to generate weeks");
 		}
 
 		Periodization periodization = this.periodizationRepository.findById(plan.getPeriodizationId())

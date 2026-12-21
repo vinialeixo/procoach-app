@@ -26,7 +26,7 @@ public class TrainingQueryService {
 
 	/** Status que o atleta enxerga: o coach já liberou o conteúdo. */
 	private static final Set<TrainingStatus> ATHLETE_VISIBLE = EnumSet.of(TrainingStatus.ACTIVE,
-			TrainingStatus.FINISHED);
+			TrainingStatus.SUPERSEDED, TrainingStatus.FINISHED);
 
 	private final ExerciseApplicationService exerciseService;
 

@@ -87,16 +87,16 @@ public class TransitionTrainingPlanStatusUseCase {
 				break;
 			}
 			if (!previous.isDeleted() && previous.getStatus() == TrainingStatus.ACTIVE) {
-				previous.transitionTo(TrainingStatus.FINISHED);
-				TrainingPlan finished = this.trainingPlanRepository.save(previous);
-				this.auditService.record("TrainingPlan", finished.getId(), finished.getAthleteId(),
-						"TRAINING_PLAN_STATUS_CHANGED", userId, AuditData.of("from", "ACTIVE", "to", "FINISHED",
+				previous.transitionTo(TrainingStatus.SUPERSEDED);
+				TrainingPlan superseded = this.trainingPlanRepository.save(previous);
+				this.auditService.record("TrainingPlan", superseded.getId(), superseded.getAthleteId(),
+						"TRAINING_PLAN_STATUS_CHANGED", userId, AuditData.of("from", "ACTIVE", "to", "SUPERSEDED",
 								"cause", "new_version_published"));
-				for (Training session : this.trainingRepository.findByPlanIdAndDeletedFalse(finished.getId())) {
-					if (session.finishIfActive()) {
+				for (Training session : this.trainingRepository.findByPlanIdAndDeletedFalse(superseded.getId())) {
+					if (session.supersedeIfActive()) {
 						Training saved = this.trainingRepository.save(session);
 						this.auditService.record("Training", saved.getId(), saved.getAthleteId(),
-								"TRAINING_STATUS_CHANGED", userId, AuditData.of("from", "ACTIVE", "to", "FINISHED",
+								"TRAINING_STATUS_CHANGED", userId, AuditData.of("from", "ACTIVE", "to", "SUPERSEDED",
 										"cause", "new_version_published"));
 					}
 				}

@@ -77,8 +77,9 @@ public class CreateTrainingUseCase {
 		if (!plan.getAthleteId().equals(athleteId) || !plan.getPeriodizationId().equals(periodization.getId())) {
 			throw new TrainingResourceNotFoundException("TrainingPlan not found: " + planId);
 		}
-		if (plan.getStatus() == TrainingStatus.FINISHED) {
-			throw new IllegalStateException("Plan version is finished; create a new version to add sessions");
+		if (plan.getStatus() != TrainingStatus.DRAFT && plan.getStatus() != TrainingStatus.IN_REVIEW) {
+			throw new IllegalStateException(
+					"Plan version is " + plan.getStatus() + "; create a new version to add sessions");
 		}
 
 		Training training = template
