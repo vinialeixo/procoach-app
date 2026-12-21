@@ -111,7 +111,7 @@ class ExerciseLibraryVersioningApiIntegrationTest {
 		// A busca mostra somente a versão corrente (a antiga sai da listagem).
 		mockMvc.perform(get("/api/library/exercises")
 				.header("Authorization", bearer(coach))
-				.param("name", "supino"))
+				.param("name", "pegada aberta"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.length()").value(1))
 			.andExpect(jsonPath("$[0].id").value(v2Id))
@@ -153,7 +153,7 @@ class ExerciseLibraryVersioningApiIntegrationTest {
 	@Test
 	void remocaoFazSoftDeleteESomeDasConsultas() throws Exception {
 		String coach = registerCoach(mockMvc, uniqueEmail("t041-library-del"));
-		String exerciseId = createExercise(coach, "Agachamento livre");
+		String exerciseId = createExercise(coach, "Agachamento exclusivo T041");
 
 		mockMvc.perform(delete("/api/library/exercises/{id}", exerciseId).header("Authorization", bearer(coach)))
 			.andExpect(status().isNoContent());
@@ -165,7 +165,7 @@ class ExerciseLibraryVersioningApiIntegrationTest {
 		// Busca por nome: não aparece mais.
 		mockMvc.perform(get("/api/library/exercises")
 				.header("Authorization", bearer(coach))
-				.param("name", "agachamento"))
+				.param("name", "exclusivo T041"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.length()").value(0));
 	}
@@ -176,7 +176,7 @@ class ExerciseLibraryVersioningApiIntegrationTest {
 	void exercicioSoEhVisivelParaOCoachAutor() throws Exception {
 		String coachA = registerCoach(mockMvc, uniqueEmail("t041-library-a"));
 		String coachB = registerCoach(mockMvc, uniqueEmail("t041-library-b"));
-		String exerciseId = createExercise(coachA, "Levantamento terra");
+		String exerciseId = createExercise(coachA, "Levantamento terra exclusivo T041");
 
 		// O coach B não vê o exercício do coach A: 404 sem vazar existência...
 		mockMvc.perform(get("/api/library/exercises/{id}", exerciseId).header("Authorization", bearer(coachB)))
@@ -185,14 +185,14 @@ class ExerciseLibraryVersioningApiIntegrationTest {
 		// ...nem na busca...
 		mockMvc.perform(get("/api/library/exercises")
 				.header("Authorization", bearer(coachB))
-				.param("name", "terra"))
+				.param("name", "exclusivo T041"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.length()").value(0));
 
 		// ...enquanto o autor enxerga normalmente, com createdBy = ele mesmo.
 		mockMvc.perform(get("/api/library/exercises/{id}", exerciseId).header("Authorization", bearer(coachA)))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.name").value("Levantamento terra"))
+			.andExpect(jsonPath("$.name").value("Levantamento terra exclusivo T041"))
 			.andExpect(jsonPath("$.superseded").value(false))
 			.andExpect(jsonPath("$.previousVersionId").value(nullValue()));
 	}

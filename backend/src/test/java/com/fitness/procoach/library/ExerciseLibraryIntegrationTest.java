@@ -125,12 +125,13 @@ class ExerciseLibraryIntegrationTest {
 
 	@Test
 	void softDeleteRemoveDaBusca() {
-		Exercise created = service.create(command("Levantamento Terra", List.of(MuscleGroup.COSTAS)));
+		String tag = UUID.randomUUID().toString().substring(0, 8);
+		Exercise created = service.create(command("Levantamento Terra " + tag, List.of(MuscleGroup.COSTAS)));
 
 		service.delete(created.getId(), coachId);
 
 		assertThrows(ExerciseNotFoundException.class, () -> service.findById(created.getId()));
-		assertTrue(service.search("levantamento", null).isEmpty());
+		assertTrue(service.search("levantamento terra " + tag.toLowerCase(), null).isEmpty());
 	}
 
 	@Test

@@ -40,4 +40,6 @@ public interface ExerciseJpaRepository extends JpaRepository<ExerciseJpaEntity, 
 	Optional<ExerciseJpaEntity> findByIdAndDeletedFalse(UUID id);
 
 	Optional<ExerciseJpaEntity> findByPreviousVersionId(UUID previousVersionId);
+
+	boolean existsByCreatedBy(UUID createdBy);
 }

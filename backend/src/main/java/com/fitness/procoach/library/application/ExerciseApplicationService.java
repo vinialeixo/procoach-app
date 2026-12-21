@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fitness.procoach.library.domain.BaseExerciseCatalog;
 import com.fitness.procoach.library.domain.Exercise;
 import com.fitness.procoach.library.domain.ExerciseReference;
 import com.fitness.procoach.library.domain.ExerciseRepository;
@@ -100,11 +101,44 @@ public class ExerciseApplicationService {
 	}
 
 	/**
+	 * Popula de forma idempotente a biblioteca base de exercícios para um coach (Issue #194).
+	 * Se o coach já possui ao menos um exercício registrado (ativo, versionado ou removido),
+	 * nenhuma ação é executada — preservando bibliotecas existentes e evitando duplicação.
+	 *
+	 * @return quantidade de exercícios inseridos (0 quando o coach já possui registros).
+	 */
+	@Transactional
+	public int seedBaseCatalogForCoach(UUID coachUserId) {
+		Objects.requireNonNull(coachUserId, "coachUserId é obrigatório");
+		if (repository.existsByCreatedBy(coachUserId)) {
+			return 0;
+		}
+		Instant now = clock.instant();
+		List<Exercise> seeded = BaseExerciseCatalog.exercises().stream()
+				.map(template -> Exercise.builder()
+						.name(template.name())
+						.muscleGroups(template.muscleGroups())
+						.equipment(template.equipment())
+						.execution(template.execution())
+						.createdBy(coachUserId)
+						.createdAt(now)
+						.updatedAt(now)
+						.build())
+				.toList();
+		repository.saveAll(seeded);
+		auditService.record("Exercise", coachUserId, null, "EXERCISE_CATALOG_SEEDED", coachUserId,
+				AuditData.of("count", seeded.size()));
+		return seeded.size();
+	}
+
+	/**
 	 * Busca exercícios do coach autenticado com filtros opcionais.
 	 * Só retorna exercícios criados pelo coach (createdBy).
+	 * No primeiro acesso de um coach com biblioteca vazia, realiza o seed base idempotente.
 	 */
-	@Transactional(readOnly = true)
+	@Transactional
 	public List<Exercise> searchByCoach(UUID coachUserId, String name, MuscleGroup muscleGroup) {
+		seedBaseCatalogForCoach(coachUserId);
 		return repository.searchByCoach(coachUserId, name, muscleGroup);
 	}
 
