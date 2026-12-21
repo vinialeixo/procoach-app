@@ -45,33 +45,37 @@ public class SecurityConfig {
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
-			SecretKey jwtSecretKey) throws Exception {
+			SecretKey jwtSecretKey, @Value("${app.swagger.enabled:false}") boolean swaggerEnabled) throws Exception {
 		return http
 				.csrf(csrf -> csrf.disable())
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-				.authorizeHttpRequests(authorize -> authorize
-						// Públicos: login e as etapas autenticadas por token próprio
-						// (desafio de MFA / refresh token no corpo). O cadastro público de
-						// coach foi removido (T-102/US-043): coach só entra por convite.
-						// Já /api/v1/auth/mfa/setup e /setup/confirm exigem Bearer válido.
-						.requestMatchers("/api/v1/auth/login", "/api/v1/auth/mfa/verify", "/api/v1/auth/refresh",
-								"/api/v1/auth/logout")
-						.permitAll()
-						// Painel administrativo (T-102/T-104): exclusivo do papel ADMIN.
-						.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-						// Convite do atleta: consultar e aceitar são públicos (o token do convite é a
-						// credencial); gerar o convite (POST /invites) exige coach autenticado.
-						.requestMatchers(HttpMethod.GET, "/api/v1/auth/invites/*").permitAll()
-						.requestMatchers(HttpMethod.POST, "/api/v1/auth/invites/*/accept").permitAll()
-						// Convite do coach: consultar e aceitar são públicos (o token do convite é a
-						// credencial); emitir/reenviar/revogar é exclusivo do admin (T-105).
-						.requestMatchers(HttpMethod.GET, "/api/v1/auth/coach-invites/*").permitAll()
-						.requestMatchers(HttpMethod.POST, "/api/v1/auth/coach-invites/*/accept").permitAll()
-						.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-						// Sondas de liveness/readiness do Actuator (container/PaaS). Apenas
-						// leitura; o restante do Actuator continua autenticado.
-						.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
-						.anyRequest().authenticated())
+				.authorizeHttpRequests(authorize -> {
+					// Públicos: login e as etapas autenticadas por token próprio
+					// (desafio de MFA / refresh token no corpo). O cadastro público de
+					// coach foi removido (T-102/US-043): coach só entra por convite.
+					// Já /api/v1/auth/mfa/setup e /setup/confirm exigem Bearer válido.
+					authorize.requestMatchers("/api/v1/auth/login", "/api/v1/auth/mfa/verify", "/api/v1/auth/refresh",
+									"/api/v1/auth/logout")
+							.permitAll()
+							// Painel administrativo (T-102/T-104): exclusivo do papel ADMIN.
+							.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+							// Convite do atleta: consultar e aceitar são públicos (o token do convite é a
+							// credencial); gerar o convite (POST /invites) exige coach autenticado.
+							.requestMatchers(HttpMethod.GET, "/api/v1/auth/invites/*").permitAll()
+							.requestMatchers(HttpMethod.POST, "/api/v1/auth/invites/*/accept").permitAll()
+							// Convite do coach: consultar e aceitar são públicos (o token do convite é a
+							// credencial); emitir/reenviar/revogar é exclusivo do admin (T-105).
+							.requestMatchers(HttpMethod.GET, "/api/v1/auth/coach-invites/*").permitAll()
+							.requestMatchers(HttpMethod.POST, "/api/v1/auth/coach-invites/*/accept").permitAll();
+					if (swaggerEnabled) {
+						authorize.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
+					}
+					// Sondas de liveness/readiness do Actuator (container/PaaS). Apenas
+					// leitura; o restante do Actuator (/actuator/metrics, etc.) continua autenticado.
+					authorize.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info")
+							.permitAll()
+							.anyRequest().authenticated();
+				})
 				.oauth2ResourceServer(oauth2 -> oauth2
 						.jwt(jwt -> jwt.decoder(accessTokenDecoder(jwtSecretKey))
 						.jwtAuthenticationConverter(jwtAuthenticationConverter)))
