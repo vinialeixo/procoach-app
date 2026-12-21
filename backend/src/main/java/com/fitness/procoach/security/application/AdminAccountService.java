@@ -33,14 +33,16 @@ public class AdminAccountService {
 
 	private final UserRepository users;
 	private final RoleRepository roles;
+	private final RoleService roleService;
 	private final PasswordEncoder passwordEncoder;
 	private final AuditService auditService;
 	private final AuthService authService;
 
-	public AdminAccountService(UserRepository users, RoleRepository roles, PasswordEncoder passwordEncoder,
-			AuditService auditService, AuthService authService) {
+	public AdminAccountService(UserRepository users, RoleRepository roles, RoleService roleService,
+			PasswordEncoder passwordEncoder, AuditService auditService, AuthService authService) {
 		this.users = users;
 		this.roles = roles;
+		this.roleService = roleService;
 		this.passwordEncoder = passwordEncoder;
 		this.auditService = auditService;
 		this.authService = authService;
@@ -65,9 +67,8 @@ public class AdminAccountService {
 		if (users.existsByEmailIgnoreCase(cleanEmail)) {
 			throw new EmailAlreadyRegisteredException(cleanEmail);
 		}
-		Role coach = roles.findByName(AuthService.COACH_ROLE)
-				.orElseGet(() -> roles.save(Role.create(AuthService.COACH_ROLE,
-						Set.of(Permission.MANAGE_ATHLETES, Permission.MANAGE_PROTOCOLS))));
+		Role coach = roleService.findOrCreateRole(AuthService.COACH_ROLE,
+				Set.of(Permission.MANAGE_ATHLETES, Permission.MANAGE_PROTOCOLS));
 		// Senha aleatória e descartada: o acesso só é habilitado no aceite do convite.
 		User user = User.create(cleanEmail, cleanEmail,
 				passwordEncoder.encode(UUID.randomUUID().toString()), Set.of(coach.getId()));
@@ -165,8 +166,7 @@ public class AdminAccountService {
 	}
 
 	private Role findOrCreateAdminRole() {
-		return roles.findByName(AuthService.ADMIN_ROLE)
-				.orElseGet(() -> roles.save(Role.create(AuthService.ADMIN_ROLE, ADMIN_PERMISSIONS)));
+		return roleService.findOrCreateRole(AuthService.ADMIN_ROLE, ADMIN_PERMISSIONS);
 	}
 
 	private static AdminSummary summary(User user) {

@@ -10,7 +10,6 @@ import com.fitness.procoach.audit.application.AuditData;
 import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.security.domain.Permission;
 import com.fitness.procoach.security.domain.Role;
-import com.fitness.procoach.security.domain.RoleRepository;
 import com.fitness.procoach.security.domain.User;
 import com.fitness.procoach.security.domain.UserRepository;
 
@@ -30,14 +29,14 @@ public class AdminBootstrapService {
 			Permission.MANAGE_USERS, Permission.MANAGE_ROLES);
 
 	private final UserRepository userRepository;
-	private final RoleRepository roleRepository;
+	private final RoleService roleService;
 	private final PasswordEncoder passwordEncoder;
 	private final AuditService auditService;
 
-	public AdminBootstrapService(UserRepository userRepository, RoleRepository roleRepository,
+	public AdminBootstrapService(UserRepository userRepository, RoleService roleService,
 			PasswordEncoder passwordEncoder, AuditService auditService) {
 		this.userRepository = userRepository;
-		this.roleRepository = roleRepository;
+		this.roleService = roleService;
 		this.passwordEncoder = passwordEncoder;
 		this.auditService = auditService;
 	}
@@ -48,8 +47,7 @@ public class AdminBootstrapService {
 	 */
 	@Transactional
 	public boolean ensureDefaultAdmin(String username, String email, String rawPassword) {
-		Role adminRole = roleRepository.findByName(AuthService.ADMIN_ROLE)
-				.orElseGet(() -> roleRepository.save(Role.create(AuthService.ADMIN_ROLE, ADMIN_PERMISSIONS)));
+		Role adminRole = roleService.findOrCreateRole(AuthService.ADMIN_ROLE, ADMIN_PERMISSIONS);
 		if (userRepository.existsByRoleId(adminRole.getId())) {
 			return false;
 		}
