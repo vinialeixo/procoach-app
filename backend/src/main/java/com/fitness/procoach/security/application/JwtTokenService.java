@@ -2,6 +2,7 @@ package com.fitness.procoach.security.application;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -32,6 +33,7 @@ import com.fitness.procoach.security.domain.User;
 public class JwtTokenService {
 
 	static final String CLAIM_TYPE = "type";
+	static final String CLAIM_FAMILY_ID = "fid";
 	public static final String TYPE_ACCESS = "access";
 	static final String TYPE_REFRESH = "refresh";
 	static final String TYPE_MFA_CHALLENGE = "mfa_challenge";
@@ -66,7 +68,19 @@ public class JwtTokenService {
 	}
 
 	public String issueRefreshToken(User user) {
-		return encode(baseClaims(user, refreshTokenTtl).claim(CLAIM_TYPE, TYPE_REFRESH).build());
+		return issueRefreshToken(user, UUID.randomUUID(), UUID.randomUUID());
+	}
+
+	public String issueRefreshToken(User user, UUID jti, UUID familyId) {
+		return encode(baseClaims(user, refreshTokenTtl)
+				.id(jti.toString())
+				.claim(CLAIM_TYPE, TYPE_REFRESH)
+				.claim(CLAIM_FAMILY_ID, familyId.toString())
+				.build());
+	}
+
+	public Duration refreshTokenTtl() {
+		return refreshTokenTtl;
 	}
 
 	public String issueMfaChallenge(User user) {

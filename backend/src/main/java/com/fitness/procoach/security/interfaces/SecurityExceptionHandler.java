@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -23,6 +24,7 @@ import com.fitness.procoach.security.application.InvalidPasswordException;
 import com.fitness.procoach.security.application.InvalidTokenException;
 import com.fitness.procoach.security.application.MfaSetupException;
 import com.fitness.procoach.security.application.SelfPasswordResetException;
+import com.fitness.procoach.security.application.TooManyRequestsException;
 import com.fitness.procoach.security.application.UsernameAlreadyInUseException;
 
 /**
@@ -36,6 +38,17 @@ public class SecurityExceptionHandler {
 	@ExceptionHandler(InvalidCredentialsException.class)
 	public ResponseEntity<Map<String, Object>> invalidCredentials(InvalidCredentialsException ex) {
 		return error(HttpStatus.UNAUTHORIZED, ex.getMessage());
+	}
+
+	@ExceptionHandler(TooManyRequestsException.class)
+	public ResponseEntity<Map<String, Object>> tooManyRequests(TooManyRequestsException ex) {
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("code", ex.getCode());
+		body.put("message", ex.getMessage());
+		body.put("retryAfterSeconds", ex.getRetryAfterSeconds());
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+				.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+				.body(body);
 	}
 
 	@ExceptionHandler(InvalidTokenException.class)

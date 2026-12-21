@@ -54,7 +54,8 @@ public class SecurityConfig {
 						// (desafio de MFA / refresh token no corpo). O cadastro público de
 						// coach foi removido (T-102/US-043): coach só entra por convite.
 						// Já /api/v1/auth/mfa/setup e /setup/confirm exigem Bearer válido.
-						.requestMatchers("/api/v1/auth/login", "/api/v1/auth/mfa/verify", "/api/v1/auth/refresh")
+						.requestMatchers("/api/v1/auth/login", "/api/v1/auth/mfa/verify", "/api/v1/auth/refresh",
+								"/api/v1/auth/logout")
 						.permitAll()
 						// Painel administrativo (T-102/T-104): exclusivo do papel ADMIN.
 						.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
