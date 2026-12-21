@@ -6,7 +6,7 @@ import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
 @SpringBootApplication
-@EntityScan(basePackages = "com.fitness.procoach")
+@EntityScan(basePackages = { "com.fitness.procoach", "org.springframework.modulith.events.jpa" })
 @EnableJpaRepositories(basePackages = "com.fitness.procoach")
 public class ProcoachApplication {
 

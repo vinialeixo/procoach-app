@@ -5,7 +5,7 @@ import com.fitness.procoach.coach.application.CoachApplicationService;
 import com.fitness.procoach.coach.domain.CoachId;
 import com.fitness.procoach.assessment.application.AssessmentApplicationService;
 import com.fitness.procoach.audit.application.AuditData;
-import com.fitness.procoach.notification.application.NotificationService;
+import org.springframework.context.ApplicationEventPublisher;
 import com.fitness.procoach.training.application.TrainingEnergyQuery;
 import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.nutrition.domain.AiPlanProposal;
@@ -55,28 +55,28 @@ public class DietApplicationService {
 	private final AssessmentApplicationService assessmentService;
 	private final TrainingEnergyQuery trainingEnergyQuery;
 	private final AuditService auditService;
-	private final NotificationService notificationService;
+	private final ApplicationEventPublisher eventPublisher;
 
 	public DietApplicationService(DietRepository repository, CoachApplicationService coachService,
 			AthleteAccessService athleteAccessService, AssessmentApplicationService assessmentService,
-			AuditService auditService, NotificationService notificationService) {
+			AuditService auditService, ApplicationEventPublisher eventPublisher) {
 		this(repository, null, coachService, athleteAccessService, assessmentService, null, auditService,
-				notificationService);
+				eventPublisher);
 	}
 
 	public DietApplicationService(DietRepository repository, CoachApplicationService coachService,
 			AthleteAccessService athleteAccessService, AssessmentApplicationService assessmentService,
 			TrainingEnergyQuery trainingEnergyQuery, AuditService auditService,
-			NotificationService notificationService) {
+			ApplicationEventPublisher eventPublisher) {
 		this(repository, null, coachService, athleteAccessService, assessmentService, trainingEnergyQuery,
-				auditService, notificationService);
+				auditService, eventPublisher);
 	}
 
 	public DietApplicationService(DietRepository repository, FoodRepository foodRepository,
 			CoachApplicationService coachService, AthleteAccessService athleteAccessService,
 			AssessmentApplicationService assessmentService, TrainingEnergyQuery trainingEnergyQuery,
-			AuditService auditService, NotificationService notificationService) {
-		this.notificationService = notificationService;
+			AuditService auditService, ApplicationEventPublisher eventPublisher) {
+		this.eventPublisher = eventPublisher;
 		this.auditService = auditService;
 		this.assessmentService = assessmentService;
 		this.trainingEnergyQuery = trainingEnergyQuery;
@@ -239,12 +239,9 @@ public class DietApplicationService {
 									"version", other.version(), "supersededBy", saved.id().value()));
 				}
 			}
-			// Aprovada: é o que o atleta passa a enxergar. Avisa na mesma transação.
-			notificationService.notifyAthlete(saved.athleteId().value(), "DIET_APPROVED",
-					saved.version() > 1
-							? "Seu coach atualizou sua dieta (versão " + saved.version() + "). Confira as novas metas."
-							: "Sua dieta está disponível.",
-					"Diet", saved.id().value());
+			// Aprovada: é o que o atleta passa a enxergar. Publica evento para o módulo notification.
+			eventPublisher.publishEvent(
+					new DietApprovedEvent(saved.id().value(), saved.athleteId().value(), saved.version()));
 		}
 		return saved;
 	}

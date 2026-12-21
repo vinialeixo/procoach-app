@@ -2,7 +2,6 @@ package com.fitness.procoach.training.application;
 
 import java.util.UUID;
 
-import com.fitness.procoach.training.domain.event.TrainingStatusChangedEvent;
 import com.fitness.procoach.audit.application.AuditData;
 import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.training.domain.model.Training;
@@ -11,7 +10,6 @@ import com.fitness.procoach.training.domain.model.TrainingStatus;
 import com.fitness.procoach.training.domain.repository.TrainingPlanRepository;
 import com.fitness.procoach.training.domain.repository.TrainingRepository;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,8 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class TransitionTrainingPlanStatusUseCase {
 
 	private final TrainingPlanRepository trainingPlanRepository;
-
-	private final ApplicationEventPublisher eventPublisher;
 
 	private final TrainingOwnershipGuard ownershipGuard;
 
@@ -32,10 +28,9 @@ public class TransitionTrainingPlanStatusUseCase {
 	private final TrainingNotifier notifier;
 
 	public TransitionTrainingPlanStatusUseCase(TrainingPlanRepository trainingPlanRepository,
-			ApplicationEventPublisher eventPublisher, TrainingOwnershipGuard ownershipGuard,
-			AuditService auditService, TrainingRepository trainingRepository, TrainingNotifier notifier) {
+			TrainingOwnershipGuard ownershipGuard, AuditService auditService, TrainingRepository trainingRepository,
+			TrainingNotifier notifier) {
 		this.trainingPlanRepository = trainingPlanRepository;
-		this.eventPublisher = eventPublisher;
 		this.ownershipGuard = ownershipGuard;
 		this.auditService = auditService;
 		this.trainingRepository = trainingRepository;
@@ -59,8 +54,6 @@ public class TransitionTrainingPlanStatusUseCase {
 		if (saved.getStatus() == TrainingStatus.ACTIVE) {
 			publish(saved, userId);
 		}
-		this.eventPublisher.publishEvent(TrainingStatusChangedEvent.forTrainingPlan(saved.getId(),
-				saved.getAthleteId(), saved.getCoachId(), previousStatus, saved.getStatus()));
 
 		return saved;
 	}

@@ -1,17 +1,16 @@
 package com.fitness.procoach.security.infrastructure;
 
-import com.fitness.procoach.notification.application.AthleteContactProvider;
+import com.fitness.procoach.security.application.AthleteEmailQuery;
 import com.fitness.procoach.security.domain.UserRepository;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Entrega ao módulo de avisos o e-mail de acesso do atleta (o mesmo do convite), sem que o módulo
- * de avisos dependa de security.
+ * Entrega o e-mail de acesso do atleta (o mesmo do convite) via porta pública {@link AthleteEmailQuery}.
  */
 @Component
-public class UserContactProvider implements AthleteContactProvider {
+public class UserContactProvider implements AthleteEmailQuery {
 
 	private final UserRepository users;
 
