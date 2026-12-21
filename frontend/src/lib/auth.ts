@@ -52,12 +52,56 @@ async function login(credentials: LoginCredentials): Promise<LoginResult> {
   return { token, refreshToken };
 }
 
+export type ForgotPasswordResponse = {
+  message: string;
+};
+
+export type ResetPasswordPayload = {
+  token: string;
+  newPassword: string;
+};
+
+export type ChangePasswordPayload = {
+  currentPassword: string;
+  newPassword: string;
+};
+
+async function forgotPassword(email: string): Promise<ForgotPasswordResponse> {
+  const { data } = await apiClient.post("/auth/forgot-password", { email });
+  return {
+    message:
+      typeof data?.message === "string"
+        ? data.message
+        : "Se o e-mail estiver cadastrado, enviaremos instruções para redefinir sua senha.",
+  };
+}
+
+async function resetPassword(payload: ResetPasswordPayload): Promise<void> {
+  await apiClient.post("/auth/reset-password", payload);
+}
+
+async function changePassword(payload: ChangePasswordPayload): Promise<void> {
+  await apiClient.post("/auth/change-password", payload);
+}
+
 // ============================================================================
 // React Query Hooks
 // ============================================================================
 
 export function useLogin() {
   return useMutation({ mutationFn: login });
+}
+
+export function useForgotPassword() {
+  return useMutation({ mutationFn: forgotPassword });
+}
+
+export function useResetPassword() {
+  return useMutation({ mutationFn: resetPassword });
+}
+
+export function useChangePassword() {
+  return useMutation({ mutationFn: changePassword });
 }
 
 // ============================================================================
