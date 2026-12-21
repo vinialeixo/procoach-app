@@ -179,6 +179,7 @@ public class CoachInviteService {
 	@Transactional
 	public AuthTokens accept(String token, String password) {
 		requirePassword(password);
+		PasswordPolicy.validateBcryptLimit(password);
 		Instant now = Instant.now();
 		CoachInvite invite = invites.findByTokenHashForUpdate(hash(token))
 				.filter(i -> i.isUsable(now))

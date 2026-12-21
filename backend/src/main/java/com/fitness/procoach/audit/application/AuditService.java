@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fitness.procoach.audit.domain.AuditLog;
@@ -31,6 +32,18 @@ public class AuditService {
 	@Transactional
 	public AuditLog record(String aggregateType, UUID aggregateId, UUID athleteId, String eventType, UUID actorId,
 			String data) {
+		return auditLogRepository.append(AuditLog.record(aggregateType, aggregateId, athleteId, eventType, actorId,
+				data));
+	}
+
+	/**
+	 * Registro em transação independente ({@code REQUIRES_NEW}), usado para
+	 * auditar falhas de segurança (ex.: {@code USER_LOGIN_FAILED} ou reuso de
+	 * refresh token) que lançam exceção e revertem a transação chamadora.
+	 */
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	public AuditLog recordIndependent(String aggregateType, UUID aggregateId, UUID athleteId, String eventType,
+			UUID actorId, String data) {
 		return auditLogRepository.append(AuditLog.record(aggregateType, aggregateId, athleteId, eventType, actorId,
 				data));
 	}

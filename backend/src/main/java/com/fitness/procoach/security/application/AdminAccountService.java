@@ -201,6 +201,7 @@ public class AdminAccountService {
 		if (password == null || password.isBlank() || password.length() < 8 || password.length() > 72) {
 			throw new InvalidPasswordException("Senha deve ter entre 8 e 72 caracteres");
 		}
+		PasswordPolicy.validateBcryptLimit(password);
 		if (rejectDefault && DEFAULT_ADMIN_PASSWORD.equalsIgnoreCase(password)) {
 			throw new InvalidPasswordException("A senha padrão procoach não pode ser reutilizada");
 		}

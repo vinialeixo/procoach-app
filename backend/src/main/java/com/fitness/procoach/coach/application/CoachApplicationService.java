@@ -52,6 +52,14 @@ public class CoachApplicationService {
 	}
 
 	/**
+	 * Resolve o UUID do Coach vinculado ao usuário (sem lançar exceção quando
+	 * o usuário não é coach). Usado por {@code GET /api/v1/auth/me}.
+	 */
+	public Optional<UUID> findCoachIdByUserId(UUID userId) {
+		return repository.findByUserId(userId).map(coach -> coach.id().value());
+	}
+
+	/**
 	 * Resolve o agregado Coach ACTIVE vinculado ao usuário autenticado.
 	 * Mesma semântica de {@link #requireCoachIdByUserId}, mas devolve o agregado
 	 * para operações que precisam dos invariantes de domínio (ex.: carteira).
