@@ -90,6 +90,12 @@ public class Training {
 	public static Training create(UUID periodizationId, UUID planId, UUID athleteId, UUID coachId, String name,
 			String description, int weekNumber, int dayOfWeek) {
 		Objects.requireNonNull(planId, "planId must not be null — training must belong to a plan version");
+		if (weekNumber < 1) {
+			throw new IllegalArgumentException("weekNumber must be >= 1, got: " + weekNumber);
+		}
+		if (dayOfWeek < 1 || dayOfWeek > 7) {
+			throw new IllegalArgumentException("dayOfWeek must be between 1 and 7, got: " + dayOfWeek);
+		}
 		Instant now = Instant.now();
 		return new Training(UUID.randomUUID(), periodizationId, planId, athleteId, coachId, name, description, weekNumber,
 				dayOfWeek, TrainingStatus.DRAFT, false, null, List.of(), now, now, false, null);
@@ -276,7 +282,16 @@ public class Training {
 		return false;
 	}
 
-	/** Encerra a sessão quando o plano a que ela pertence é substituído; só atua em sessão ACTIVE. */
+	/** Substitui a sessão quando uma nova versão do plano é publicada; só atua em sessão ACTIVE. */
+	public boolean supersedeIfActive() {
+		if (!this.deleted && this.status == TrainingStatus.ACTIVE) {
+			transitionTo(TrainingStatus.SUPERSEDED);
+			return true;
+		}
+		return false;
+	}
+
+	/** Encerra a sessão como concluída ao término da periodização; só atua em sessão ACTIVE. */
 	public boolean finishIfActive() {
 		if (!this.deleted && this.status == TrainingStatus.ACTIVE) {
 			transitionTo(TrainingStatus.FINISHED);
@@ -287,6 +302,12 @@ public class Training {
 
 	public void updateDetails(String name, String description, int weekNumber, int dayOfWeek) {
 		ensureEditable();
+		if (!this.template && weekNumber < 1) {
+			throw new IllegalArgumentException("weekNumber must be >= 1, got: " + weekNumber);
+		}
+		if (dayOfWeek < 1 || dayOfWeek > 7) {
+			throw new IllegalArgumentException("dayOfWeek must be between 1 and 7, got: " + dayOfWeek);
+		}
 		this.name = requireText(name, "name");
 		this.description = description;
 		this.weekNumber = weekNumber;
@@ -313,11 +334,10 @@ public class Training {
 
 	private void ensureEditable() {
 		ensureNotDeleted();
-		// ACTIVE também é editável: o coach ajusta o treino em andamento e o atleta é avisado.
-		if (this.status != TrainingStatus.DRAFT && this.status != TrainingStatus.IN_REVIEW
-				&& this.status != TrainingStatus.ACTIVE) {
+		if (this.status != TrainingStatus.DRAFT && this.status != TrainingStatus.IN_REVIEW) {
 			throw new IllegalStateException(
-					"Training can only be edited in DRAFT, IN_REVIEW or ACTIVE status, current: " + this.status);
+					"Training can only be edited in DRAFT or IN_REVIEW status, current: " + this.status
+							+ ". Create a new TrainingPlan version to modify an ACTIVE training.");
 		}
 	}
 

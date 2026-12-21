@@ -306,16 +306,16 @@ class VersioningNoOverwriteTest {
         String v2 = newVersion(coach, v1);
         activatePlan(coach, v2);
 
-        // v1 vira histórico (FINISHED)
+        // v1 vira histórico (SUPERSEDED)
         mockMvc.perform(get("/api/training/plans/{id}", v1).header("Authorization", bearer(coach)))
-                .andExpect(jsonPath("$.status").value("FINISHED"));
+                .andExpect(jsonPath("$.status").value("SUPERSEDED"));
         // v2 passa a valer (ACTIVE)
         mockMvc.perform(get("/api/training/plans/{id}", v2).header("Authorization", bearer(coach)))
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
-        // Sessões da v1 FINISHED
+        // Sessões da v1 SUPERSEDED
         mockMvc.perform(get("/api/training/trainings/athlete/{id}", athleteId).param("planId", v1)
                         .header("Authorization", bearer(athlete)))
-                .andExpect(jsonPath("$[*].status").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("FINISHED"))));
+                .andExpect(jsonPath("$[*].status").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("SUPERSEDED"))));
         // Sessões da v2 ACTIVE
         mockMvc.perform(get("/api/training/trainings/athlete/{id}", athleteId).param("planId", v2)
                         .header("Authorization", bearer(athlete)))

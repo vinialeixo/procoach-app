@@ -21,6 +21,7 @@ import com.fitness.procoach.security.application.InvalidInviteException;
 import com.fitness.procoach.security.application.InvalidCredentialsException;
 import com.fitness.procoach.security.application.InvalidMfaCodeException;
 import com.fitness.procoach.security.application.InvalidPasswordException;
+import com.fitness.procoach.security.application.InvalidPasswordResetTokenException;
 import com.fitness.procoach.security.application.InvalidTokenException;
 import com.fitness.procoach.security.application.MfaSetupException;
 import com.fitness.procoach.security.application.SelfPasswordResetException;
@@ -82,6 +83,12 @@ public class SecurityExceptionHandler {
 	@ExceptionHandler(InvalidPasswordException.class)
 	public ResponseEntity<Map<String, Object>> invalidPassword(InvalidPasswordException ex) {
 		return error(HttpStatus.BAD_REQUEST, ex.getMessage(), InvalidPasswordException.CODE);
+	}
+
+	/** Issue #146: token de recuperação de senha inválido, expirado ou já utilizado. */
+	@ExceptionHandler(InvalidPasswordResetTokenException.class)
+	public ResponseEntity<Map<String, Object>> invalidPasswordResetToken(InvalidPasswordResetTokenException ex) {
+		return error(HttpStatus.BAD_REQUEST, ex.getMessage(), InvalidPasswordResetTokenException.CODE);
 	}
 
 	/** T-106: username duplicado na criação de admin. */

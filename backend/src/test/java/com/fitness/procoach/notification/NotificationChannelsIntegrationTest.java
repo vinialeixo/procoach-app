@@ -207,21 +207,46 @@ class NotificationChannelsIntegrationTest {
 		return JsonPath.read(result.getResponse().getContentAsString(), "$[0].id");
 	}
 
+	private ResultActions publishNewPlan(String coach, String athleteId) throws Exception {
+		String periodizationId = id(mockMvc.perform(post("/api/training/periodizations")
+						.header("Authorization", bearer(coach))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{ \"athleteId\": \"%s\", \"name\": \"Macrociclo\", \"startDate\": \"2026-09-07\", \"endDate\": \"2026-11-29\" }"
+								.formatted(athleteId)))
+				.andExpect(status().isCreated())
+				.andReturn());
+		String planId = id(mockMvc.perform(post("/api/training/plans")
+						.header("Authorization", bearer(coach))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{ \"athleteId\": \"%s\", \"periodizationId\": \"%s\", \"name\": \"Plano 1\" }"
+								.formatted(athleteId, periodizationId)))
+				.andExpect(status().isCreated())
+				.andReturn());
+		mockMvc.perform(post("/api/training/plans/{id}/transition", planId)
+						.header("Authorization", bearer(coach))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{ \"targetStatus\": \"IN_REVIEW\" }"))
+				.andExpect(status().isOk());
+		return mockMvc.perform(post("/api/training/plans/{id}/transition", planId)
+				.header("Authorization", bearer(coach))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{ \"targetStatus\": \"ACTIVE\" }"));
+	}
+
 	// ---- entrega ----
 
 	@Test
-	void editarTreinoAtivoEntregaOAvisoPorEmailEPushEGravaARastroDeEntrega() throws Exception {
+	void publicarPlanoEntregaOAvisoPorEmailEPushEGravaARastroDeEntrega() throws Exception {
 		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
 		String athleteId = registerAthlete(mockMvc, coach);
 		String athlete = athleteToken(athleteId);
-		String[] training = activeTraining(coach, athleteId);
 		recordingEmail.reset();
 		recordingPush.reset();
 
-		edit(coach, training, 5).andExpect(status().isOk());
+		publishNewPlan(coach, athleteId).andExpect(status().isOk());
 
 		assertThat(recordingEmail.messages).hasSize(1);
-		assertThat(recordingEmail.messages.get(0)).contains("séries 4 → 5");
+		assertThat(recordingEmail.messages.get(0)).contains("Plano 1");
 		assertThat(recordingPush.messages).hasSize(1);
 		UUID notificationId = UUID.fromString(latestNotificationId(athlete, athleteId));
 		assertThat(deliveries.find(notificationId, NotificationChannelType.EMAIL))
@@ -304,18 +329,17 @@ class NotificationChannelsIntegrationTest {
 		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
 		String athleteId = registerAthlete(mockMvc, coach);
 		String athlete = athleteToken(athleteId);
-		String[] training = activeTraining(coach, athleteId);
 		setPreferences(athlete, false, true).andExpect(status().isOk());
 		recordingEmail.reset();
 		recordingPush.reset();
 
-		edit(coach, training, 5).andExpect(status().isOk());
+		publishNewPlan(coach, athleteId).andExpect(status().isOk());
 
 		assertThat(recordingEmail.messages).isEmpty();
 		assertThat(recordingPush.messages).hasSize(1);
 		mockMvc.perform(get("/api/v1/notifications").param("athleteId", athleteId).param("unreadOnly", "true")
 						.header("Authorization", bearer(athlete)))
-				.andExpect(jsonPath("$[0].message").value(containsString("séries 4 → 5")));
+				.andExpect(jsonPath("$[0].message").value(containsString("Plano 1")));
 	}
 
 	@Test
@@ -323,18 +347,17 @@ class NotificationChannelsIntegrationTest {
 		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
 		String athleteId = registerAthlete(mockMvc, coach);
 		String athlete = athleteToken(athleteId);
-		String[] training = activeTraining(coach, athleteId);
 		setPreferences(athlete, false, false).andExpect(status().isOk());
 		recordingEmail.reset();
 		recordingPush.reset();
 
-		edit(coach, training, 5).andExpect(status().isOk());
+		publishNewPlan(coach, athleteId).andExpect(status().isOk());
 
 		assertThat(recordingEmail.messages).isEmpty();
 		assertThat(recordingPush.messages).isEmpty();
 		mockMvc.perform(get("/api/v1/notifications").param("athleteId", athleteId)
 						.header("Authorization", bearer(athlete)))
-				.andExpect(jsonPath("$[0].type").value("TRAINING_CHANGED"));
+				.andExpect(jsonPath("$[0].type").value("TRAINING_PLAN_PUBLISHED"));
 	}
 
 	@Test
@@ -429,13 +452,12 @@ class NotificationChannelsIntegrationTest {
 		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
 		String athleteId = registerAthlete(mockMvc, coach);
 		String athlete = athleteToken(athleteId);
-		String[] training = activeTraining(coach, athleteId);
 		recordingEmail.reset();
 		recordingPush.reset();
 		recordingPush.failures = 1;
 
-		// O push falha, mas a edição do coach dá certo e o e-mail sai.
-		edit(coach, training, 5).andExpect(status().isOk());
+		// O push falha, mas a publicação do plano dá certo e o e-mail sai.
+		publishNewPlan(coach, athleteId).andExpect(status().isOk());
 
 		assertThat(recordingEmail.messages).hasSize(1);
 		assertThat(recordingPush.messages).isEmpty();

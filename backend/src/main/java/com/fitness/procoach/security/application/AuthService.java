@@ -55,6 +55,7 @@ public class AuthService {
 
 	private final UserRepository userRepository;
 	private final RoleRepository roleRepository;
+	private final RoleService roleService;
 	private final RefreshTokenRepository refreshTokenRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtTokenService tokenService;
@@ -74,7 +75,7 @@ public class AuthService {
 	private final AuditService auditService;
 
 	public AuthService(UserRepository userRepository, RoleRepository roleRepository,
-			RefreshTokenRepository refreshTokenRepository, PasswordEncoder passwordEncoder,
+			RoleService roleService, RefreshTokenRepository refreshTokenRepository, PasswordEncoder passwordEncoder,
 			JwtTokenService tokenService, TotpService totpService, CoachApplicationService coachService,
 			AthleteAccessService athleteAccessService, LoginAttemptTracker loginAttemptTracker,
 			PlatformTransactionManager transactionManager,
@@ -84,6 +85,7 @@ public class AuthService {
 		this.mfaEnabled = mfaEnabled;
 		this.userRepository = userRepository;
 		this.roleRepository = roleRepository;
+		this.roleService = roleService;
 		this.refreshTokenRepository = refreshTokenRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.tokenService = tokenService;
@@ -463,6 +465,6 @@ public class AuthService {
 	}
 
 	private Role findOrCreateRole(String name, Set<Permission> permissions) {
-		return roleRepository.findByName(name).orElseGet(() -> roleRepository.save(Role.create(name, permissions)));
+		return roleService.findOrCreateRole(name, permissions);
 	}
 }

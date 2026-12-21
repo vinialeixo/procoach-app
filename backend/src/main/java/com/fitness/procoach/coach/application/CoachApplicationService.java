@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Fachada pública do módulo coach (T-058). É o único ponto pelo qual os demais
@@ -21,9 +22,17 @@ import java.util.UUID;
 public class CoachApplicationService {
 
 	private final CoachRepository repository;
+	private final Consumer<UUID> onCoachRegistered;
 
 	public CoachApplicationService(CoachRepository repository) {
+		this(repository, userId -> {
+		});
+	}
+
+	public CoachApplicationService(CoachRepository repository, Consumer<UUID> onCoachRegistered) {
 		this.repository = repository;
+		this.onCoachRegistered = onCoachRegistered == null ? userId -> {
+		} : onCoachRegistered;
 	}
 
 	/**
@@ -91,7 +100,9 @@ public class CoachApplicationService {
 			return repository.findByUserId(userId).orElseThrow().id();
 		}
 		Coach coach = Coach.register(CoachId.generate(), userId, name);
-		return repository.save(coach).id();
+		CoachId savedId = repository.save(coach).id();
+		onCoachRegistered.accept(userId);
+		return savedId;
 	}
 
 	/**

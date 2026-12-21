@@ -12,6 +12,10 @@ public interface ExerciseRepository {
 
 	Exercise save(Exercise exercise);
 
+	List<Exercise> saveAll(List<Exercise> exercises);
+
+	boolean existsByCreatedBy(UUID coachUserId);
+
 	Optional<Exercise> findById(UUID id);
 
 	List<Exercise> findAll();

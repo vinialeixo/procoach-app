@@ -29,6 +29,19 @@ public class ExerciseRepositoryAdapter implements ExerciseRepository {
 	}
 
 	@Override
+	@Transactional
+	public List<Exercise> saveAll(List<Exercise> exercises) {
+		List<ExerciseJpaEntity> entities = exercises.stream().map(this::toJpa).toList();
+		return jpaRepository.saveAll(entities).stream().map(this::toDomain).toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public boolean existsByCreatedBy(UUID coachUserId) {
+		return jpaRepository.existsByCreatedBy(coachUserId);
+	}
+
+	@Override
 	@Transactional(readOnly = true)
 	public Optional<Exercise> findById(UUID id) {
 		return jpaRepository.findByIdAndDeletedFalse(id).map(this::toDomain);

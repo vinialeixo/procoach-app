@@ -185,14 +185,14 @@ class TrainingTest {
 	}
 
 	@Test
-	void allowsEditWhenActive() {
+	void blocksEditWhenActive() {
 		Training t = Training.create(this.periodizationId, this.planId, this.athleteId, this.coachId, "Treino A", null, 1, 1);
 		t.transitionTo(TrainingStatus.IN_REVIEW);
 		t.transitionTo(TrainingStatus.ACTIVE);
 
-		t.addExercise(createPrescription("Supino", 0));
-
-		assertThat(t.getExercises()).hasSize(1);
+		assertThatThrownBy(() -> t.addExercise(createPrescription("Supino", 0)))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("DRAFT or IN_REVIEW");
 	}
 
 	@Test
@@ -204,7 +204,19 @@ class TrainingTest {
 
 		assertThatThrownBy(() -> t.addExercise(createPrescription("Supino", 0)))
 			.isInstanceOf(IllegalStateException.class)
-			.hasMessageContaining("DRAFT, IN_REVIEW or ACTIVE");
+			.hasMessageContaining("DRAFT or IN_REVIEW");
+	}
+
+	@Test
+	void blocksEditWhenSuperseded() {
+		Training t = Training.create(this.periodizationId, this.planId, this.athleteId, this.coachId, "Treino A", null, 1, 1);
+		t.transitionTo(TrainingStatus.IN_REVIEW);
+		t.transitionTo(TrainingStatus.ACTIVE);
+		t.transitionTo(TrainingStatus.SUPERSEDED);
+
+		assertThatThrownBy(() -> t.addExercise(createPrescription("Supino", 0)))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("DRAFT or IN_REVIEW");
 	}
 
 	@Test
@@ -293,15 +305,15 @@ class TrainingTest {
 	}
 
 	@Test
-	void updateAllowedWhenActive() {
+	void updateBlockedWhenActive() {
 		ExercisePrescription ex = createPrescription("Supino", 0);
 		Training t = trainingWith(ex);
 		t.transitionTo(TrainingStatus.IN_REVIEW);
 		t.transitionTo(TrainingStatus.ACTIVE);
 
-		update(t, ex, null, 6, 8);
-
-		assertThat(t.getExercises().get(0).getSets()).isEqualTo(6);
+		assertThatThrownBy(() -> update(t, ex, null, 6, 8))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("DRAFT or IN_REVIEW");
 	}
 
 	@Test
@@ -451,6 +463,19 @@ class TrainingTest {
 		assertThat(finished.publish()).isFalse();
 		assertThat(removed.publish()).isFalse();
 		assertThat(finished.getStatus()).isEqualTo(TrainingStatus.FINISHED);
+	}
+
+	@Test
+	void supersedeIfActiveOnlyActsOnActiveSessions() {
+		Training active = Training.create(this.periodizationId, this.planId, this.athleteId, this.coachId, "A", null, 1, 1);
+		active.publish();
+		Training draft = Training.create(this.periodizationId, this.planId, this.athleteId, this.coachId, "B", null, 1, 2);
+
+		assertThat(active.supersedeIfActive()).isTrue();
+		assertThat(draft.supersedeIfActive()).isFalse();
+
+		assertThat(active.getStatus()).isEqualTo(TrainingStatus.SUPERSEDED);
+		assertThat(draft.getStatus()).isEqualTo(TrainingStatus.DRAFT);
 	}
 
 	@Test

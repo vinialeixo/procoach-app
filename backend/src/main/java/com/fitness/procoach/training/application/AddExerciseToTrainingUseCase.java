@@ -3,7 +3,6 @@ package com.fitness.procoach.training.application;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-import com.fitness.procoach.training.domain.event.ExerciseAddedEvent;
 import com.fitness.procoach.audit.application.AuditData;
 import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.training.domain.model.ExercisePrescription;
@@ -12,7 +11,6 @@ import com.fitness.procoach.training.domain.model.Training;
 import com.fitness.procoach.training.domain.model.TrainingTechnique;
 import com.fitness.procoach.training.domain.repository.TrainingRepository;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,8 +20,6 @@ public class AddExerciseToTrainingUseCase {
 
 	private final TrainingRepository trainingRepository;
 
-	private final ApplicationEventPublisher eventPublisher;
-
 	private final TrainingOwnershipGuard ownershipGuard;
 
 	private final AuditService auditService;
@@ -31,10 +27,8 @@ public class AddExerciseToTrainingUseCase {
 	private final TrainingNotifier notifier;
 
 	public AddExerciseToTrainingUseCase(TrainingRepository trainingRepository,
-			ApplicationEventPublisher eventPublisher, TrainingOwnershipGuard ownershipGuard,
-			AuditService auditService, TrainingNotifier notifier) {
+			TrainingOwnershipGuard ownershipGuard, AuditService auditService, TrainingNotifier notifier) {
 		this.trainingRepository = trainingRepository;
-		this.eventPublisher = eventPublisher;
 		this.ownershipGuard = ownershipGuard;
 		this.auditService = auditService;
 		this.notifier = notifier;
@@ -76,9 +70,6 @@ public class AddExerciseToTrainingUseCase {
 						prescription.getIntensityValue(), "restSeconds", prescription.getRestSeconds()));
 		this.notifier.trainingChanged(saved, "Seu coach adicionou \"" + prescription.getExerciseName()
 				+ "\" ao treino \"" + saved.getName() + "\".");
-		this.eventPublisher.publishEvent(new ExerciseAddedEvent(saved.getId(), prescription.getId(),
-				prescription.getExerciseId(), prescription.getExerciseName(), prescription.isCustomExercise(),
-				prescription.getSets(), prescription.getRepetitions()));
 
 		return saved;
 	}

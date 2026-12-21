@@ -27,7 +27,7 @@ public class JpaAuditLogRepository implements AuditLogRepository {
 	@Override
 	@Transactional(readOnly = true)
 	public List<AuditLog> findByAggregate(UUID aggregateId) {
-		return jpaRepository.findByAggregateIdOrderByOccurredAtAsc(aggregateId).stream()
+		return jpaRepository.findByAggregateIdOrderByOccurredAtAscSequenceAsc(aggregateId).stream()
 				.map(AuditLogMapper::toDomain)
 				.toList();
 	}
@@ -35,7 +35,7 @@ public class JpaAuditLogRepository implements AuditLogRepository {
 	@Override
 	@Transactional(readOnly = true)
 	public List<AuditLog> findByAthlete(UUID athleteId) {
-		return jpaRepository.findByAthleteIdOrderByOccurredAtDesc(athleteId).stream()
+		return jpaRepository.findByAthleteIdOrderByOccurredAtDescSequenceDesc(athleteId).stream()
 				.map(AuditLogMapper::toDomain)
 				.toList();
 	}
@@ -43,7 +43,7 @@ public class JpaAuditLogRepository implements AuditLogRepository {
 	@Override
 	@Transactional(readOnly = true)
 	public List<AuditLog> findAll() {
-		return jpaRepository.findAllByOrderByOccurredAtAsc().stream()
+		return jpaRepository.findAllByOrderByOccurredAtAscSequenceAsc().stream()
 				.map(AuditLogMapper::toDomain)
 				.toList();
 	}
