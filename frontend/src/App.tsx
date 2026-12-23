@@ -105,63 +105,27 @@ const TrainingPage = lazy(() =>
 function RouteLoadingFallback() {
   return (
     <div
+      className="route-fallback"
       role="status"
       aria-busy="true"
       aria-live="polite"
-      style={{
-        minHeight: "100vh",
-        display: "grid",
-        gridTemplateColumns: "256px minmax(0, 1fr)",
-        background: "var(--color-bg)",
-      }}
     >
       <span className="sr-only">Carregando…</span>
-      <div
-        aria-hidden="true"
-        style={{
-          background: "var(--color-surface-dark)",
-          borderRight: "1px solid var(--color-border-on-dark)",
-          padding: "var(--space-5) var(--space-4)",
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-5)",
-        }}
-      >
-        <Skeleton variant="dark" width="65%" height={28} />
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+      <div className="route-fallback__rail" aria-hidden="true">
+        <Skeleton variant="dark" width="62%" height={28} />
+        <div className="route-fallback__nav">
           <Skeleton variant="dark" height={40} />
           <Skeleton variant="dark" height={40} />
           <Skeleton variant="dark" height={40} />
         </div>
       </div>
-      <div
-        aria-hidden="true"
-        style={{
-          maxWidth: "1140px",
-          width: "100%",
-          margin: "0 auto",
-          padding: "var(--space-8) var(--space-6)",
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-5)",
-        }}
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-          <Skeleton width={220} height={28} />
-          <Skeleton width={320} height={16} />
+      <div className="route-fallback__main" aria-hidden="true">
+        <div className="route-fallback__header">
+          <Skeleton width="42%" height={28} />
+          <Skeleton width="64%" height={16} />
         </div>
-        <div
-          style={{
-            padding: "var(--space-5)",
-            background: "var(--color-surface)",
-            border: "1px solid var(--color-border)",
-            borderRadius: "var(--radius-lg)",
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--space-3)",
-          }}
-        >
-          <Skeleton width="40%" height={18} />
+        <div className="route-fallback__card">
+          <Skeleton width="38%" height={18} />
           <Skeleton height={44} />
           <Skeleton height={44} />
           <Skeleton height={44} />

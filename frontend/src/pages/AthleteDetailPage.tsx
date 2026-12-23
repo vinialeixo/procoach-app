@@ -101,14 +101,21 @@ export function AthleteDetailPage() {
   useLayoutEffect(() => {
     const container = tabsRef.current;
     if (!container) return;
-    const activeButton = container.querySelector<HTMLButtonElement>(
-      `[aria-selected="true"]`
-    );
-    if (!activeButton) return;
-    setTabIndicator({
-      left: activeButton.offsetLeft,
-      width: activeButton.offsetWidth,
-    });
+    const update = () => {
+      const activeButton = container.querySelector<HTMLButtonElement>(
+        `[aria-selected="true"]`
+      );
+      if (!activeButton) return;
+      setTabIndicator({
+        left: activeButton.offsetLeft,
+        width: activeButton.offsetWidth,
+      });
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(container);
+    return () => observer.disconnect();
   }, [activeTab, athlete]);
 
   function selectTab(tabId: string) {

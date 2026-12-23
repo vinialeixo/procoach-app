@@ -29,21 +29,23 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  overflow: hidden;
+  overflow-x: auto;
   box-shadow: var(--shadow-card);
 }
 
 .pc-skel-table__head {
   display: grid;
   gap: var(--space-4);
+  min-width: 32rem;
   padding: 14px var(--space-4);
-  background: var(--color-surface-sunken);
+  background: var(--color-surface-table-head);
   border-bottom: 1px solid var(--color-border);
 }
 
 .pc-skel-table__row {
   display: grid;
   gap: var(--space-4);
+  min-width: 32rem;
   align-items: center;
   padding: 16px var(--space-4);
   border-bottom: 1px solid rgba(215, 220, 211, 0.65);

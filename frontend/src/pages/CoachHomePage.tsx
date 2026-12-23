@@ -186,7 +186,8 @@ export function CoachHomePage() {
           onRetry={() => refetch()}
         />
       ) : isLoading ? (
-        <div className="coach-home__workspace">
+        <div className="coach-home__workspace" role="status" aria-busy="true">
+          <span className="sr-only">Carregando resumo da carteira…</span>
           <section className="coach-home__panel" aria-hidden="true">
             <Skeleton width={160} height={20} />
             <div className="coach-home__skeleton-stack">
@@ -288,6 +289,11 @@ export function CoachHomePage() {
                         <span className="coach-home__athlete-name">{athlete.name}</span>
                         <span className="coach-home__athlete-goal">
                           {GOAL_LABEL[athlete.goal] ?? athlete.goal ?? "Sem objetivo registrado"}
+                          {getAthleteAccessStatus(athlete) === "INVITE_PENDING"
+                            ? " · Convite pendente"
+                            : getAthleteAccessStatus(athlete) === "NO_ACCESS"
+                              ? " · Sem acesso"
+                              : ""}
                         </span>
                       </span>
                       <StatusBadge status={athlete.status} />

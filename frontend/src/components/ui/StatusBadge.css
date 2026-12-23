@@ -28,6 +28,12 @@
   border-color: rgba(21, 115, 71, 0.2);
 }
 
+.pc-badge--warning {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  border-color: rgba(161, 82, 7, 0.24);
+}
+
 .pc-badge--muted {
   background: var(--color-accent-soft);
   color: var(--color-accent-ink);

@@ -35,6 +35,7 @@ export function useAnimatedNumber(target: number, durationMs = 420): number {
       const progress = Math.min(1, (now - start) / durationMs);
       const eased = 1 - Math.pow(1 - progress, 3);
       const next = Math.round(startValue + delta * eased);
+      fromRef.current = next;
       setDisplay(next);
 
       if (progress < 1) {

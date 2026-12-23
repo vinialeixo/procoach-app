@@ -200,6 +200,11 @@
   transition: background-color var(--duration-fast) var(--ease-out);
 }
 
+.coach-home__athlete-list li:first-child .coach-home__inbox-row,
+.coach-home__athlete-list li:first-child .coach-home__athlete-row {
+  border-top: none;
+}
+
 .coach-home__inbox-row:hover,
 .coach-home__athlete-row:hover {
   background: var(--color-bg);
@@ -459,7 +464,11 @@
     padding: var(--space-4);
   }
 
+  .coach-home__inbox-row {
+    flex-wrap: wrap;
+  }
+
   .coach-home__inbox-cta {
-    display: none;
+    margin-left: auto;
   }
 }

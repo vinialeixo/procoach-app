@@ -11,13 +11,14 @@
   --color-bg: #f5f6f2;
   --color-surface: #ffffff;
   --color-surface-sunken: #ebeee7;
+  --color-surface-table-head: #fafbf8;
   --color-surface-dark: #0f1b2d;
   --color-surface-dark-raised: #172740;
   --color-surface-dark-inset: #0b1422;
 
   --color-ink: #0f1b2d;
   --color-ink-muted: #4b5a6c;
-  --color-ink-subtle: #667587;
+  --color-ink-subtle: #59687a;
   --color-ink-on-dark: #f4f6f9;
   --color-ink-on-dark-muted: #a6b7ce;
 

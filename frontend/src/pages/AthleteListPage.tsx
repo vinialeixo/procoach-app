@@ -82,9 +82,7 @@ export function AthleteListPage() {
           const accessStatus = getAthleteAccessStatus(a);
           if (accessStatus === "HAS_ACCESS") {
             return (
-              <span className="athlete-list__no-action" aria-hidden="true">
-                —
-              </span>
+              <span className="athlete-list__open-hint">Abrir ficha &rarr;</span>
             );
           }
           if (accessStatus === "INVITE_PENDING") {

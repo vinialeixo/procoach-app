@@ -32,6 +32,7 @@
 
 .athlete-list__search {
   flex: 1;
+  min-width: 0;
   height: 44px;
   padding: 0 var(--space-3) 0 40px;
   border-radius: var(--radius-sm);
@@ -84,17 +85,6 @@
     box-shadow var(--duration-fast) var(--ease-out);
 }
 
-.athlete-list__loading,
-.athlete-list__error {
-  padding: var(--space-8);
-  text-align: center;
-  color: var(--color-ink-muted);
-}
-
-.athlete-list__error {
-  color: var(--color-danger);
-}
-
 .athlete-list__count {
   display: inline-flex;
   align-items: center;
@@ -133,21 +123,38 @@
   color: var(--color-ink);
 }
 
+.athlete-list__open-hint {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.pc-table__row--clickable:hover .athlete-list__open-hint {
+  color: var(--color-primary);
+}
+
 .athlete-list__row-action {
   width: auto;
-  min-height: 34px;
+  min-height: 36px;
   padding: 0 var(--space-3);
   font-size: var(--text-xs);
   border-color: var(--color-border);
   background: var(--color-surface);
 }
 
-.athlete-list__no-action {
-  color: var(--color-ink-subtle);
-}
-
 @media (max-width: 640px) {
   .athlete-list__toolbar {
     flex-direction: column;
+  }
+
+  .athlete-list__search,
+  .athlete-list__filter {
+    font-size: var(--text-base);
+  }
+
+  .athlete-list__row-action {
+    min-height: 44px;
   }
 }

@@ -86,7 +86,10 @@ export function AthleteInvitesSection({ athlete, onOpenInviteModal }: Props) {
   }
 
   return (
-    <section className="athlete-invites" aria-labelledby="athlete-invites-title">
+    <section
+      className={`athlete-invites${athlete.hasCredential ? " athlete-invites--compact" : ""}`}
+      aria-labelledby="athlete-invites-title"
+    >
       <div className="athlete-invites__header">
         <div className="athlete-invites__title-wrap">
           <h2 id="athlete-invites-title" className="athlete-invites__title">
