@@ -95,7 +95,7 @@ export function AthleteInvitesSection({ athlete, onOpenInviteModal }: Props) {
           <h2 id="athlete-invites-title" className="athlete-invites__title">
             Acesso ao aplicativo
           </h2>
-          <AthleteAccessBadge athlete={athlete} />
+          {!athlete.hasCredential && <AthleteAccessBadge athlete={athlete} />}
         </div>
         {!athlete.hasCredential && (
           <Button

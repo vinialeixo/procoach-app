@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { AppShell } from "@/layouts/AppShell";
 import { ButtonLink } from "@/components/ui/ButtonLink";
-import { Icon, type IconName } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/Icon";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { StateMessage } from "@/components/ui/StateMessage";
@@ -14,32 +14,6 @@ import {
 import { useAnimatedNumber } from "@/lib/useAnimatedNumber";
 import { COACH_NAV } from "@/lib/coach-nav";
 import "./HomeCards.css";
-
-const SHORTCUTS: {
-  to: string;
-  title: string;
-  text: string;
-  icon: IconName;
-}[] = [
-  {
-    to: "/coach/athletes",
-    title: "Atletas",
-    text: "Veja a carteira, abra fichas, avaliações e dietas.",
-    icon: "users",
-  },
-  {
-    to: "/coach/athletes/new",
-    title: "Novo atleta",
-    text: "Cadastre um atleta e convide-o para o app.",
-    icon: "user-plus",
-  },
-  {
-    to: "/coach/training",
-    title: "Treinos e biblioteca",
-    text: "Monte planos, sessões e prescrições.",
-    icon: "dumbbell",
-  },
-];
 
 type AttentionItem = {
   athlete: Athlete;
@@ -305,23 +279,6 @@ export function CoachHomePage() {
           )}
         </div>
       )}
-
-      <ul className="home-cards">
-        {SHORTCUTS.map((item) => (
-          <li key={item.to}>
-            <Link to={item.to} className="home-cards__card">
-              <span className="home-cards__icon">
-                <Icon name={item.icon} size={18} />
-              </span>
-              <span className="home-cards__body">
-                <span className="home-cards__title">{item.title}</span>
-                <span className="home-cards__text">{item.text}</span>
-              </span>
-              <Icon name="chevron-right" size={16} className="home-cards__arrow" />
-            </Link>
-          </li>
-        ))}
-      </ul>
     </AppShell>
   );
 }

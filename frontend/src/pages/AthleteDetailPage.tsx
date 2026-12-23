@@ -141,10 +141,22 @@ export function AthleteDetailPage() {
       await changeStatus.mutateAsync(values);
       setStatusModalOpen(false);
       reset();
-    } catch {
-      // Atleta finalizado não aceita novo protocolo etc. — o backend bloqueia
-      // (409/422); aqui só refletimos a rejeição.
-      setError("root", { message: "Alteração recusada. Verifique a transição de status." });
+    } catch (error) {
+      // Reflete a mensagem real da API quando disponível, ou explica as transições válidas.
+      const apiMessage =
+        typeof error === "object" &&
+        error !== null &&
+        "response" in error &&
+        typeof (error as { response?: { data?: { message?: unknown } } }).response?.data
+          ?.message === "string"
+          ? ((error as { response?: { data?: { message?: string } } }).response?.data
+              ?.message as string)
+          : null;
+      setError("root", {
+        message:
+          apiMessage ??
+          "Alteração recusada. Verifique a transição (ex.: atletas finalizados não podem voltar para ativo).",
+      });
     }
   }
 
@@ -363,6 +375,7 @@ export function AthleteDetailPage() {
           <SelectField
             label="Novo status"
             placeholder="Selecione"
+            hint="Pausado preserva o histórico para retorno futuro. Finalizado encerra o acompanhamento (somente leitura; sem exclusão física)."
             error={errors.status?.message}
             options={[
               { value: "ACTIVE", label: "Ativo" },
@@ -373,6 +386,7 @@ export function AthleteDetailPage() {
           />
           <TextareaField
             label="Motivo"
+            hint="Registrado de forma imutável no AuditLog do atleta."
             error={errors.reason?.message}
             {...register("reason")}
           />
