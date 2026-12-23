@@ -18,11 +18,9 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(
-    circle at 15% 15%,
-    var(--color-surface-dark-raised) 0%,
-    transparent 55%
-  );
+  background:
+    radial-gradient(520px 320px at 14% 12%, rgba(200, 75, 34, 0.2), transparent 60%),
+    radial-gradient(460px 300px at 88% 88%, rgba(21, 115, 71, 0.16), transparent 62%);
   pointer-events: none;
 }
 
@@ -32,10 +30,13 @@
 }
 
 .auth-layout__wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
   font-family: var(--font-display);
   font-size: var(--text-2xl);
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .auth-layout__tagline {
@@ -64,7 +65,7 @@
 }
 
 .auth-layout__ledger-v {
-  color: var(--color-accent);
+  color: var(--color-accent-on-dark);
   flex-shrink: 0;
 }
 

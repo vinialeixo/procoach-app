@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { CopyableIdBadge } from "@/components/ui/CopyableIdBadge";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
+import { DetailSkeleton } from "@/components/ui/Skeleton";
 import { useAthlete } from "@/lib/athletes";
 import { useAssessments } from "@/lib/assessments";
 import {
@@ -97,7 +98,7 @@ export function DietDetailPage() {
   if (dietQuery.isLoading || !diet) {
     return (
       <AppShell navItems={COACH_NAV}>
-        <p className="diets__loading">Carregando detalhes da dieta...</p>
+        <DetailSkeleton label="Carregando detalhes da dieta..." />
       </AppShell>
     );
   }

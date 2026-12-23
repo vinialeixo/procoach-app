@@ -9,6 +9,7 @@ import { ButtonLink } from "@/components/ui/ButtonLink";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Modal } from "@/components/ui/Modal";
 import { StateMessage } from "@/components/ui/StateMessage";
+import { DetailSkeleton } from "@/components/ui/Skeleton";
 import { CoachAccessBadge, StatusBadge } from "@/components/ui/StatusBadge";
 import { TextareaField } from "@/components/ui/TextareaField";
 import { ADMIN_NAV } from "@/lib/admin-nav";
@@ -303,11 +304,7 @@ export function AdminCoachDetailPage() {
   if (isLoading) {
     return (
       <AppShell navItems={ADMIN_NAV}>
-        <StateMessage
-          kind="info"
-          title="Carregando coach…"
-          description="Buscando os dados do coach e a carteira de atletas."
-        />
+        <DetailSkeleton label="Carregando coach…" />
       </AppShell>
     );
   }

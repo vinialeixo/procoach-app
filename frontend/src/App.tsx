@@ -4,6 +4,7 @@ import { NotFoundPage } from "@/pages/NotFoundPage";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { RoleRedirect } from "@/components/RoleRedirect";
 import { GlobalForbiddenBanner } from "@/components/GlobalForbiddenBanner";
+import { Skeleton } from "@/components/ui/Skeleton";
 import {
   setPasswordChangeRequiredHandler,
   setSessionExpiredHandler,
@@ -119,16 +120,32 @@ const TrainingPage = lazy(() =>
 function RouteLoadingFallback() {
   return (
     <div
+      className="route-fallback"
       role="status"
+      aria-busy="true"
       aria-live="polite"
-      style={{
-        padding: "2rem",
-        textAlign: "center",
-        color: "var(--color-ink-muted)",
-        fontFamily: "var(--font-body)",
-      }}
     >
-      Carregando…
+      <span className="sr-only">Carregando…</span>
+      <div className="route-fallback__rail" aria-hidden="true">
+        <Skeleton variant="dark" width="62%" height={28} />
+        <div className="route-fallback__nav">
+          <Skeleton variant="dark" height={40} />
+          <Skeleton variant="dark" height={40} />
+          <Skeleton variant="dark" height={40} />
+        </div>
+      </div>
+      <div className="route-fallback__main" aria-hidden="true">
+        <div className="route-fallback__header">
+          <Skeleton width="42%" height={28} />
+          <Skeleton width="64%" height={16} />
+        </div>
+        <div className="route-fallback__card">
+          <Skeleton width="38%" height={18} />
+          <Skeleton height={44} />
+          <Skeleton height={44} />
+          <Skeleton height={44} />
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { AppShell } from "@/layouts/AppShell";
 import { COACH_NAV } from "@/lib/coach-nav";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Modal } from "@/components/ui/Modal";
 import { StateMessage } from "@/components/ui/StateMessage";
+import { TableSkeleton } from "@/components/ui/Skeleton";
 import {
   getAthleteAccessStatus,
   GOAL_LABEL,
@@ -31,15 +32,39 @@ const STATUS_OPTIONS: { value: "" | AthleteStatus; label: string }[] = [
   { value: "FINISHED", label: "Finalizado" },
 ];
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function AthleteListPage() {
   const navigate = useNavigate();
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [statusFilter, setStatusFilter] = useState<"" | AthleteStatus>("");
   const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<"name-asc" | "name-desc" | "status" | "goal">("name-asc");
   const [inviteAthleteId, setInviteAthleteId] = useState<string | null>(null);
   const [manageInvitesAthleteId, setManageInvitesAthleteId] = useState<string | null>(null);
   const { data: athletes, isLoading, isError, refetch } = useAthletes(
     statusFilter || undefined
   );
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
+        return;
+      }
+      event.preventDefault();
+      searchInputRef.current?.focus();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const inviteAthlete = useMemo(
     () => (athletes ?? []).find((a) => a.id === inviteAthleteId) ?? null,
@@ -52,7 +77,18 @@ export function AthleteListPage() {
 
   const columns: Column<Athlete>[] = useMemo(
     () => [
-      { key: "name", header: "Nome", render: (a) => a.name },
+      {
+        key: "name",
+        header: "Nome",
+        render: (a) => (
+          <span className="athlete-list__person">
+            <span className="athlete-list__avatar" aria-hidden="true">
+              {getInitials(a.name)}
+            </span>
+            <span className="athlete-list__person-name">{a.name}</span>
+          </span>
+        ),
+      },
       { key: "status", header: "Status", render: (a) => <StatusBadge status={a.status} /> },
       { key: "access", header: "Acesso", render: (a) => <AthleteAccessBadge athlete={a} /> },
       { key: "goal", header: "Objetivo", render: (a) => GOAL_LABEL[a.goal] },
@@ -63,9 +99,7 @@ export function AthleteListPage() {
           const accessStatus = getAthleteAccessStatus(a);
           if (accessStatus === "HAS_ACCESS") {
             return (
-              <span className="athlete-list__no-action" aria-hidden="true">
-                —
-              </span>
+              <span className="athlete-list__open-hint">Abrir ficha &rarr;</span>
             );
           }
           if (accessStatus === "INVITE_PENDING") {
@@ -103,9 +137,21 @@ export function AthleteListPage() {
   );
 
   const hasFilters = search.trim() !== "" || statusFilter !== "";
-  const filtered = (athletes ?? []).filter((a) =>
-    a.name.toLowerCase().includes(search.trim().toLowerCase())
-  );
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const list = (athletes ?? []).filter((a) => a.name.toLowerCase().includes(query));
+    return [...list].sort((a, b) => {
+      if (sortBy === "name-desc") return b.name.localeCompare(a.name, "pt-BR");
+      if (sortBy === "status") return a.status.localeCompare(b.status);
+      if (sortBy === "goal") {
+        return (GOAL_LABEL[a.goal] ?? a.goal).localeCompare(
+          GOAL_LABEL[b.goal] ?? b.goal,
+          "pt-BR"
+        );
+      }
+      return a.name.localeCompare(b.name, "pt-BR");
+    });
+  }, [athletes, search, sortBy]);
 
   return (
     <AppShell navItems={COACH_NAV}>
@@ -116,14 +162,36 @@ export function AthleteListPage() {
         </div>
 
         <div className="athlete-list__toolbar">
-          <input
-            type="search"
-            className="athlete-list__search"
-            placeholder="Buscar por nome"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Buscar por nome"
-          />
+          <div className="athlete-list__search-wrap">
+            <input
+              ref={searchInputRef}
+              type="search"
+              className="athlete-list__search"
+              placeholder="Buscar por nome (pressione /)"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && search !== "") {
+                  e.stopPropagation();
+                  setSearch("");
+                }
+              }}
+              aria-label="Buscar por nome"
+            />
+            {search !== "" && (
+              <button
+                type="button"
+                className="athlete-list__search-clear"
+                onClick={() => {
+                  setSearch("");
+                  searchInputRef.current?.focus();
+                }}
+                aria-label="Limpar busca"
+              >
+                ×
+              </button>
+            )}
+          </div>
           <select
             className="athlete-list__filter"
             value={statusFilter}
@@ -135,6 +203,19 @@ export function AthleteListPage() {
                 {opt.label}
               </option>
             ))}
+          </select>
+          <select
+            className="athlete-list__filter"
+            value={sortBy}
+            onChange={(e) =>
+              setSortBy(e.target.value as "name-asc" | "name-desc" | "status" | "goal")
+            }
+            aria-label="Ordenar atletas"
+          >
+            <option value="name-asc">Nome (A–Z)</option>
+            <option value="name-desc">Nome (Z–A)</option>
+            <option value="status">Status</option>
+            <option value="goal">Objetivo</option>
           </select>
           {hasFilters && (
             <Button
@@ -158,7 +239,7 @@ export function AthleteListPage() {
         {isError ? (
           <StateMessage kind="error" description="Não foi possível carregar os atletas." onRetry={() => refetch()} />
         ) : isLoading ? (
-          <StateMessage kind="info" description="Carregando atletas…" />
+          <TableSkeleton rows={6} columns={5} label="Carregando atletas…" />
         ) : (
           <DataTable
             columns={columns}

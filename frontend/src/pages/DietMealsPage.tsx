@@ -14,6 +14,7 @@ import { ProtocolLineageBar } from "@/components/ui/ProtocolLineageBar";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { DietWarningsPanel } from "@/components/ui/DietWarningsPanel";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
+import { CardsSkeleton } from "@/components/ui/Skeleton";
 import { useAthlete } from "@/lib/athletes";
 import { useAssessments } from "@/lib/assessments";
 import {
@@ -1110,7 +1111,7 @@ export function DietMealsPage() {
         </header>
 
         {loading ? (
-          <p>Carregando...</p>
+          <CardsSkeleton count={3} label="Carregando..." />
         ) : loadFailed || !diet ? (
           <div className="diet-editor__blocked" role="alert">
             <p>Não foi possível carregar a dieta. Tente novamente.</p>

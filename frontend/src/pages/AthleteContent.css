@@ -2,9 +2,10 @@
 .athlete-content h1, .athlete-content h2, .athlete-content p { margin: 0; }
 .athlete-content__card {
   display: grid; gap: var(--space-3); padding: var(--space-5);
-  border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
+  animation: pc-enter var(--duration-base) var(--ease-out) both;
 }
 .athlete-content__eyebrow, .athlete-content__metrics dt, .athlete-content__exercise-list span {
   color: var(--color-ink-muted); font-size: var(--text-sm);
@@ -27,19 +28,32 @@
 .athlete-content__day-btn {
   min-height: 44px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
   background: var(--color-surface);
   color: var(--color-ink-muted);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 500;
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+.athlete-content__day-btn:hover:not(.athlete-content__day-btn--active) {
+  background: var(--color-surface-sunken);
+  color: var(--color-ink);
+}
+.athlete-content__day-btn:active {
+  transform: scale(0.97);
 }
 .athlete-content__day-btn--active {
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: var(--color-surface);
+  font-weight: 600;
 }
 .athlete-content__sessions { display: grid; gap: 1rem; }
 .athlete-content__exercise-list { display: grid; gap: 0.9rem; padding-left: 1.25rem; }
@@ -55,9 +69,13 @@
 }
 .athlete-content__history { display: grid; gap: 0.75rem; margin-top: 0.5rem; }
 .athlete-content__history-item {
-  border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+.athlete-content__history-item:hover {
+  border-color: var(--color-border-strong);
 }
 .athlete-content__history-item > summary {
   display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; justify-content: space-between;
@@ -82,6 +100,13 @@
   display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.9rem 1rem;
   border: 1px solid var(--color-border); border-radius: var(--radius-md);
   background: var(--color-surface); cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+.athlete-content__channel:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-bg);
 }
 .athlete-content__channel input {
   width: 1.15rem; height: 1.15rem; margin: 0.15rem 0 0; flex: none;

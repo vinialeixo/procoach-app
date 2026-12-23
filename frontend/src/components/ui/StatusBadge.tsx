@@ -3,7 +3,7 @@ import type { CoachAccessStatus } from "@/lib/admin";
 import { formatInviteExpiration } from "@/lib/invites";
 import "./StatusBadge.css";
 
-type Tone = "success" | "muted" | "neutral" | "dark";
+type Tone = "success" | "warning" | "muted" | "neutral" | "dark";
 
 // Rótulos/cores por estado. Atleta: Ativo/Pausado/Finalizado (US-005).
 // Dieta (T-034): Rascunho/Em revisão/Aprovada/Arquivada (US-017) — o fluxo
@@ -13,21 +13,21 @@ type Tone = "success" | "muted" | "neutral" | "dark";
 // Coach / Admin (T-108): Ativo / Suspenso / Arquivado; Acesso ativo / Desabilitado.
 const VARIANTS: Record<string, { label: string; tone: Tone }> = {
   ACTIVE: { label: "Ativo", tone: "success" },
-  PAUSED: { label: "Pausado", tone: "muted" },
+  PAUSED: { label: "Pausado", tone: "neutral" },
   FINISHED: { label: "Finalizado", tone: "neutral" },
   SUSPENDED: { label: "Suspenso", tone: "muted" },
   CANCELLED: { label: "Arquivado", tone: "neutral" },
   DRAFT: { label: "Rascunho", tone: "neutral" },
-  IN_REVIEW: { label: "Em revisão", tone: "muted" },
+  IN_REVIEW: { label: "Em revisão", tone: "warning" },
   APPROVED: { label: "Aprovada", tone: "success" },
   ARCHIVED: { label: "Arquivada", tone: "dark" },
   HAS_ACCESS: { label: "Tem acesso", tone: "success" },
   ACCESS_ACTIVE: { label: "Acesso ativo", tone: "success" },
-  INVITE_PENDING: { label: "Convite pendente", tone: "muted" },
+  INVITE_PENDING: { label: "Convite pendente", tone: "warning" },
   NO_ACCESS: { label: "Sem acesso", tone: "neutral" },
   DISABLED: { label: "Desabilitado", tone: "neutral" },
   PASSWORD_SET: { label: "Senha definida", tone: "success" },
-  PASSWORD_CHANGE_PENDING: { label: "Troca pendente", tone: "muted" },
+  PASSWORD_CHANGE_PENDING: { label: "Troca pendente", tone: "warning" },
 };
 
 export function StatusBadge({ status, title }: { status: string; title?: string }) {

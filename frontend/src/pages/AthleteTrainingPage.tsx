@@ -2,6 +2,7 @@ import { useState } from "react";
 import { getAthleteId } from "@/lib/auth";
 import { AthleteShell } from "@/layouts/AthleteShell";
 import { StateMessage } from "@/components/ui/StateMessage";
+import { CardsSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import {
   TrainingPlan,
   TrainingSession,
@@ -71,7 +72,7 @@ export function AthleteTrainingPage() {
         {!athleteId ? (
           <StateMessage kind="error" description="Não foi possível identificar sua conta. Entre novamente." />
         ) : plansQuery.isPending || (plan && sessionsQuery.isPending) ? (
-          <StateMessage kind="info" description="Carregando seu treino…" />
+          <CardsSkeleton count={3} label="Carregando seu treino…" />
         ) : error ? (
           <StateMessage
             kind="error"
@@ -244,7 +245,11 @@ function AthletePlanHistoryItem({
         {sessionsQuery.isError ? (
           <p role="alert">Não foi possível carregar as sessões desta versão.</p>
         ) : sessionsQuery.isPending ? (
-          <p role="status">Carregando sessões…</p>
+          <div role="status" aria-busy="true" style={{ display: "grid", gap: "var(--space-2)" }}>
+            <span className="sr-only">Carregando sessões…</span>
+            <Skeleton height={18} width="45%" />
+            <Skeleton height={40} />
+          </div>
         ) : sessions.length === 0 ? (
           <p>
             {plan.status === "FINISHED"
