@@ -3,7 +3,7 @@ package com.fitness.procoach.nutrition.infrastructure;
 import com.fitness.procoach.athlete.application.AthleteAccessService;
 import com.fitness.procoach.assessment.application.AssessmentApplicationService;
 import com.fitness.procoach.audit.application.AuditService;
-import com.fitness.procoach.notification.application.NotificationService;
+import org.springframework.context.ApplicationEventPublisher;
 import com.fitness.procoach.training.application.TrainingEnergyQuery;
 import com.fitness.procoach.coach.application.CoachApplicationService;
 import com.fitness.procoach.nutrition.application.DietApplicationService;
@@ -24,9 +24,9 @@ public class NutritionConfiguration {
 			FoodRepository foodRepository,
 			CoachApplicationService coachService, AthleteAccessService athleteAccessService,
 			AssessmentApplicationService assessmentService, TrainingEnergyQuery trainingEnergyQuery,
-			AuditService auditService, NotificationService notificationService) {
+			AuditService auditService, ApplicationEventPublisher eventPublisher) {
 		return new DietApplicationService(repository, foodRepository, coachService, athleteAccessService,
-				assessmentService, trainingEnergyQuery, auditService, notificationService);
+				assessmentService, trainingEnergyQuery, auditService, eventPublisher);
 	}
 
 	@Bean

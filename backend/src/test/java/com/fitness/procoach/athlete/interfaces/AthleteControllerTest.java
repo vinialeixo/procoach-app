@@ -6,6 +6,8 @@ import static com.fitness.procoach.CoachAthleteTestSupport.registerCoach;
 import static com.fitness.procoach.CoachAthleteTestSupport.uniqueEmail;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -188,5 +190,92 @@ class AthleteControllerTest {
 		UUID id = UUID.fromString(location.substring(location.lastIndexOf('/') + 1));
 		// O atleta pertence ao coach A (autenticado), não ao coachId forjado.
 		assertThat(repository.findById(AthleteId.of(id)).get().coachId().toString()).isNotEqualTo(forgedCoachId);
+	}
+
+	// ---- Issue #151: PATCH /api/v1/athletes/{id} com auditoria ----
+
+	@Test
+	void atualizaDadosDoAtletaERegistraAuditLogComDiff() throws Exception {
+		String coachToken = registerCoach(mockMvc, uniqueEmail("coach-patch"));
+		String athleteId = registerAthlete(mockMvc, coachToken);
+		String newEmail = uniqueEmail("athlete-updated");
+
+		String patchBody = """
+				{
+				  "name": "Ana Maria Souza",
+				  "height": 170.5,
+				  "weight": 63.0,
+				  "goal": "CUTTING",
+				  "email": "%s"
+				}
+				""".formatted(newEmail);
+
+		mockMvc.perform(patch("/api/v1/athletes/{id}", athleteId)
+						.header("Authorization", bearer(coachToken))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(patchBody))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.name").value("Ana Maria Souza"))
+				.andExpect(jsonPath("$.height").value(170.5))
+				.andExpect(jsonPath("$.weight").value(63.0))
+				.andExpect(jsonPath("$.goal").value("CUTTING"))
+				.andExpect(jsonPath("$.email").value(newEmail));
+
+		// Verifica registro ATHLETE_UPDATED no histórico de auditoria com diff before/after
+		mockMvc.perform(get("/api/v1/athletes/{id}/history", athleteId)
+						.header("Authorization", bearer(coachToken)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].eventType").value("ATHLETE_UPDATED"))
+				.andExpect(jsonPath("$[0].data", org.hamcrest.Matchers.containsString("\"changes\"")))
+				.andExpect(jsonPath("$[0].data", org.hamcrest.Matchers.containsString("Ana Maria Souza")))
+				.andExpect(jsonPath("$[0].data", org.hamcrest.Matchers.containsString("CUTTING")));
+	}
+
+	@Test
+	void coachNaoAtualizaAtletaDeOutroCoach() throws Exception {
+		String coachA = registerCoach(mockMvc, uniqueEmail("coach-patch-a"));
+		String coachB = registerCoach(mockMvc, uniqueEmail("coach-patch-b"));
+		String athleteOfA = registerAthlete(mockMvc, coachA);
+
+		mockMvc.perform(patch("/api/v1/athletes/{id}", athleteOfA)
+						.header("Authorization", bearer(coachB))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name": "Hack"}
+								"""))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void patchRejeitaAlturaForaDaFaixaEDataFutura() throws Exception {
+		String coachToken = registerCoach(mockMvc, uniqueEmail("coach-patch-val"));
+		String athleteId = registerAthlete(mockMvc, coachToken);
+
+		mockMvc.perform(patch("/api/v1/athletes/{id}", athleteId)
+						.header("Authorization", bearer(coachToken))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"height": 30.0, "birthDate": "%s"}
+								""".formatted(LocalDate.now().plusDays(1))))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields.height").exists())
+				.andExpect(jsonPath("$.fields.birthDate").exists());
+	}
+
+	@Test
+	void patchRejeitaEmailJaCadastradoComoUsuario() throws Exception {
+		String existingUserEmail = uniqueEmail("existing-coach-user");
+		registerCoach(mockMvc, existingUserEmail);
+		String coachToken = registerCoach(mockMvc, uniqueEmail("coach-patch-dup"));
+		String athleteId = registerAthlete(mockMvc, coachToken);
+
+		mockMvc.perform(patch("/api/v1/athletes/{id}", athleteId)
+						.header("Authorization", bearer(coachToken))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email": "%s"}
+								""".formatted(existingUserEmail)))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("EMAIL_ALREADY_REGISTERED"));
 	}
 }

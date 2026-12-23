@@ -1,7 +1,9 @@
 package com.fitness.procoach.security.application;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -12,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -21,6 +24,8 @@ import com.fitness.procoach.audit.application.AuditData;
 import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.coach.application.CoachApplicationService;
 import com.fitness.procoach.security.domain.Permission;
+import com.fitness.procoach.security.domain.RefreshToken;
+import com.fitness.procoach.security.domain.RefreshTokenRepository;
 import com.fitness.procoach.security.domain.Role;
 import com.fitness.procoach.security.domain.RoleRepository;
 import com.fitness.procoach.security.domain.User;
@@ -40,6 +45,7 @@ public class AuthService {
 	public static final String ATHLETE_ROLE = "ATHLETE";
 
 	private static final String TOTP_ISSUER = "ProCoach";
+	private static final UUID UNKNOWN_USER_AGGREGATE_ID = new UUID(0L, 0L);
 
 	/**
 	 * Máximo de tentativas para gravações na conta do usuário que perderam uma
@@ -49,12 +55,16 @@ public class AuthService {
 
 	private final UserRepository userRepository;
 	private final RoleRepository roleRepository;
+	private final RoleService roleService;
+	private final RefreshTokenRepository refreshTokenRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtTokenService tokenService;
 	private final TotpService totpService;
 	private final CoachApplicationService coachService;
 	private final AthleteAccessService athleteAccessService;
+	private final LoginAttemptTracker loginAttemptTracker;
 	private final TransactionTemplate transactionTemplate;
+	private final TransactionTemplate requiresNewTransactionTemplate;
 
 	/**
 	 * MFA/TOTP desligado por padrão (ver backlog T-059). Com a flag desligada o
@@ -64,21 +74,28 @@ public class AuthService {
 
 	private final AuditService auditService;
 
-	public AuthService(UserRepository userRepository, RoleRepository roleRepository, PasswordEncoder passwordEncoder,
+	public AuthService(UserRepository userRepository, RoleRepository roleRepository,
+			RoleService roleService, RefreshTokenRepository refreshTokenRepository, PasswordEncoder passwordEncoder,
 			JwtTokenService tokenService, TotpService totpService, CoachApplicationService coachService,
-			AthleteAccessService athleteAccessService, PlatformTransactionManager transactionManager,
+			AthleteAccessService athleteAccessService, LoginAttemptTracker loginAttemptTracker,
+			PlatformTransactionManager transactionManager,
 			@Value("${procoach.security.mfa.enabled:false}") boolean mfaEnabled,
 			AuditService auditService) {
 		this.auditService = auditService;
 		this.mfaEnabled = mfaEnabled;
 		this.userRepository = userRepository;
 		this.roleRepository = roleRepository;
+		this.roleService = roleService;
+		this.refreshTokenRepository = refreshTokenRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.tokenService = tokenService;
 		this.totpService = totpService;
 		this.coachService = coachService;
 		this.athleteAccessService = athleteAccessService;
+		this.loginAttemptTracker = loginAttemptTracker;
 		this.transactionTemplate = new TransactionTemplate(transactionManager);
+		this.requiresNewTransactionTemplate = new TransactionTemplate(transactionManager);
+		this.requiresNewTransactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 	}
 
 	/** Resultado do login: ou o usuário já está autenticado, ou falta o segundo fator. */
@@ -97,8 +114,19 @@ public class AuthService {
 	public record CoachRegistration(UUID userId, AuthTokens tokens) {
 	}
 
+	/** Perfil do usuário autenticado retornado por {@code GET /api/v1/auth/me}. */
+	public record CurrentUserProfile(UUID userId, String username, String email, String role, UUID coachId,
+			UUID athleteId, boolean active, boolean mustChangePassword) {
+	}
+
+	/**
+	 * Cadastro programático de coach (o endpoint público {@code /register} foi
+	 * removido em T-102: coaches entram apenas por convite do admin, eliminando
+	 * enumeração pública de e-mails). Valida o limite de 72 bytes UTF-8 do BCrypt.
+	 */
 	@Transactional
 	public CoachRegistration registerCoach(String name, String email, String rawPassword) {
+		PasswordPolicy.validateBcryptLimit(rawPassword);
 		if (userRepository.findByEmail(email).isPresent()) {
 			throw new EmailAlreadyRegisteredException(email);
 		}
@@ -119,6 +147,7 @@ public class AuthService {
 	 */
 	@Transactional
 	public CoachRegistration registerAthleteCredential(String email, String rawPassword, UUID athleteId) {
+		PasswordPolicy.validateBcryptLimit(rawPassword);
 		if (userRepository.findByEmail(email).isPresent()) {
 			throw new EmailAlreadyRegisteredException(email);
 		}
@@ -133,22 +162,35 @@ public class AuthService {
 
 	/**
 	 * Etapa 1 do login. O identificador aceita e-mail (qualquer papel) ou
-	 * username (ex.: {@code admin}), conforme US-043.
+	 * username (ex.: {@code admin}), conforme US-043. Aplica lockout progressivo
+	 * após falhas consecutivas e registra {@code USER_LOGIN_FAILED} no
+	 * {@code AuditLog} (sem nunca logar a senha).
 	 */
 	@Transactional
 	public LoginResult login(String login, String rawPassword) {
-		User user = findByLogin(login)
-				.filter(User::isEnabled)
-				.orElseThrow(InvalidCredentialsException::new);
-		if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
+		loginAttemptTracker.checkNotLocked(login);
+		Optional<User> candidate = findByLogin(login);
+		if (candidate.isEmpty() || !candidate.get().isEnabled()) {
+			recordLoginFailure(candidate.orElse(null), login,
+					candidate.isEmpty() ? "USER_NOT_FOUND" : "USER_DISABLED");
+			throw new InvalidCredentialsException();
+		}
+		User user = candidate.get();
+		if (rawPassword == null
+				|| rawPassword.getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.BCRYPT_MAX_UTF8_BYTES
+				|| !passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
+			recordLoginFailure(user, login, "INVALID_PASSWORD");
 			throw new InvalidCredentialsException();
 		}
 		if (user.getAthleteId() != null && !athleteAccessService.isAccessAllowed(user.getAthleteId())) {
+			recordLoginFailure(user, login, "ATHLETE_ACCESS_REVOKED");
 			throw new InvalidCredentialsException();
 		}
 		if (isCoach(user) && !coachService.isCoachAccessAllowed(user.getId())) {
+			recordLoginFailure(user, login, "COACH_ACCESS_REVOKED");
 			throw new InvalidCredentialsException();
 		}
+		loginAttemptTracker.recordSuccess(login);
 		if (mfaEnabled && user.isMfaEnabled()) {
 			return LoginResult.mfaRequired(tokenService.issueMfaChallenge(user));
 		}
@@ -214,10 +256,28 @@ public class AuthService {
 		userRepository.save(user);
 	}
 
-	@Transactional(readOnly = true)
+	/**
+	 * Renova a sessão com rotação obrigatória de refresh token (issue #145).
+	 * Cada refresh token tem {@code jti} único e pertence a uma família ({@code fid}).
+	 * Se um token já utilizado for reapresentado, toda a família é revogada em
+	 * transação independente e o evento {@code REFRESH_TOKEN_REUSE_DETECTED} é auditado.
+	 */
+	@Transactional
 	public AuthTokens refresh(String refreshToken) {
 		Jwt jwt = tokenService.parse(refreshToken);
 		tokenService.requireType(jwt, JwtTokenService.TYPE_REFRESH);
+		UUID jti = parseUuidClaim(jwt.getId(), "Refresh token sem jti válido");
+		UUID familyId = parseUuidClaim(jwt.getClaimAsString(JwtTokenService.CLAIM_FAMILY_ID),
+				"Refresh token sem família válida");
+		RefreshToken stored = refreshTokenRepository.findByJti(jti)
+				.orElseThrow(() -> new InvalidTokenException("Refresh token desconhecido ou revogado"));
+		if (stored.isRevoked()) {
+			throw new InvalidTokenException("Refresh token revogado");
+		}
+		if (stored.isUsed()) {
+			revokeFamilyIndependently(familyId, stored.getUserId());
+			throw new InvalidTokenException("Reuso de refresh token detectado; sessão revogada");
+		}
 		User user = loadEnabledUser(jwt.getSubject());
 		requireTokenIssuedAfterPasswordChange(jwt, user);
 		if (user.getAthleteId() != null && !athleteAccessService.isAccessAllowed(user.getAthleteId())) {
@@ -226,7 +286,73 @@ public class AuthService {
 		if (isCoach(user) && !coachService.isCoachAccessAllowed(user.getId())) {
 			throw new InvalidTokenException("Acesso do coach revogado");
 		}
-		return issueTokens(user);
+		stored.markUsed(Instant.now());
+		refreshTokenRepository.save(stored);
+		return issueTokensInFamily(user, familyId);
+	}
+
+	/**
+	 * Encerra a sessão invalidando toda a família do refresh token informado
+	 * (issue #145). Operação idempotente para tokens já revogados.
+	 */
+	@Transactional
+	public void logout(String refreshToken) {
+		Jwt jwt = tokenService.parse(refreshToken);
+		tokenService.requireType(jwt, JwtTokenService.TYPE_REFRESH);
+		UUID jti = parseUuidClaim(jwt.getId(), "Refresh token sem jti válido");
+		UUID familyId = parseUuidClaim(jwt.getClaimAsString(JwtTokenService.CLAIM_FAMILY_ID),
+				"Refresh token sem família válida");
+		Instant now = Instant.now();
+		refreshTokenRepository.revokeFamily(familyId, now);
+		UUID userId = parseUuidClaim(jwt.getSubject(), "Refresh token sem subject válido");
+		userRepository.findById(userId).ifPresent(user -> auditService.record("User", user.getId(),
+				user.getAthleteId(), "USER_LOGGED_OUT", user.getId(),
+				AuditData.of("jti", jti.toString(), "familyId", familyId.toString())));
+	}
+
+	/**
+	 * Retorna o perfil atual do usuário autenticado ({@code GET /api/v1/auth/me}):
+	 * papel principal, {@code coachId}/{@code athleteId} e status ativo.
+	 */
+	@Transactional(readOnly = true)
+	public CurrentUserProfile me(UUID userId) {
+		User user = loadEnabledUser(userId.toString());
+		String role = primaryRole(user);
+		UUID coachId = COACH_ROLE.equals(role) ? coachService.findCoachIdByUserId(userId).orElse(null) : null;
+		UUID athleteId = user.getAthleteId();
+		boolean active = user.isEnabled()
+				&& (athleteId == null || athleteAccessService.isAccessAllowed(athleteId))
+				&& (!COACH_ROLE.equals(role) || coachService.isCoachAccessAllowed(userId));
+		return new CurrentUserProfile(user.getId(), user.getUsername(), user.getEmail(), role, coachId, athleteId,
+				active, user.isMustChangePassword());
+	}
+
+	private void revokeFamilyIndependently(UUID familyId, UUID userId) {
+		requiresNewTransactionTemplate.executeWithoutResult(status -> refreshTokenRepository.revokeFamily(familyId,
+				Instant.now()));
+		auditService.recordIndependent("User", userId, null, "REFRESH_TOKEN_REUSE_DETECTED", userId,
+				AuditData.of("familyId", familyId.toString()));
+	}
+
+	private void recordLoginFailure(User user, String login, String reason) {
+		loginAttemptTracker.recordFailure(login);
+		String normalizedLogin = login == null ? "" : login.trim().toLowerCase(Locale.ROOT);
+		UUID aggregateId = user != null ? user.getId() : UNKNOWN_USER_AGGREGATE_ID;
+		UUID athleteId = user != null ? user.getAthleteId() : null;
+		UUID actorId = user != null ? user.getId() : null;
+		auditService.recordIndependent("User", aggregateId, athleteId, "USER_LOGIN_FAILED", actorId,
+				AuditData.of("login", normalizedLogin, "reason", reason));
+	}
+
+	private static UUID parseUuidClaim(String value, String errorMessage) {
+		if (value == null || value.isBlank()) {
+			throw new InvalidTokenException(errorMessage);
+		}
+		try {
+			return UUID.fromString(value);
+		} catch (IllegalArgumentException ex) {
+			throw new InvalidTokenException(errorMessage);
+		}
 	}
 
 	/**
@@ -255,8 +381,17 @@ public class AuthService {
 	}
 
 	private AuthTokens issueTokens(User user) {
+		return issueTokensInFamily(user, UUID.randomUUID());
+	}
+
+	private AuthTokens issueTokensInFamily(User user, UUID familyId) {
 		String role = primaryRole(user);
-		return new AuthTokens(tokenService.issueAccessToken(user, role), tokenService.issueRefreshToken(user),
+		UUID jti = UUID.randomUUID();
+		Instant now = Instant.now();
+		refreshTokenRepository.save(RefreshToken.issue(jti, familyId, user.getId(), now,
+				now.plus(tokenService.refreshTokenTtl())));
+		return new AuthTokens(tokenService.issueAccessToken(user, role),
+				tokenService.issueRefreshToken(user, jti, familyId),
 				"Bearer", tokenService.accessTokenExpiresInSeconds(), role, user.getAthleteId(),
 				user.isMustChangePassword());
 	}
@@ -330,6 +465,6 @@ public class AuthService {
 	}
 
 	private Role findOrCreateRole(String name, Set<Permission> permissions) {
-		return roleRepository.findByName(name).orElseGet(() -> roleRepository.save(Role.create(name, permissions)));
+		return roleService.findOrCreateRole(name, permissions);
 	}
 }

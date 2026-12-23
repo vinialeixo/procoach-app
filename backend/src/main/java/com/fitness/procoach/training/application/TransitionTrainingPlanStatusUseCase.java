@@ -2,7 +2,6 @@ package com.fitness.procoach.training.application;
 
 import java.util.UUID;
 
-import com.fitness.procoach.training.domain.event.TrainingStatusChangedEvent;
 import com.fitness.procoach.audit.application.AuditData;
 import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.training.domain.model.Training;
@@ -11,7 +10,6 @@ import com.fitness.procoach.training.domain.model.TrainingStatus;
 import com.fitness.procoach.training.domain.repository.TrainingPlanRepository;
 import com.fitness.procoach.training.domain.repository.TrainingRepository;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,8 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class TransitionTrainingPlanStatusUseCase {
 
 	private final TrainingPlanRepository trainingPlanRepository;
-
-	private final ApplicationEventPublisher eventPublisher;
 
 	private final TrainingOwnershipGuard ownershipGuard;
 
@@ -32,10 +28,9 @@ public class TransitionTrainingPlanStatusUseCase {
 	private final TrainingNotifier notifier;
 
 	public TransitionTrainingPlanStatusUseCase(TrainingPlanRepository trainingPlanRepository,
-			ApplicationEventPublisher eventPublisher, TrainingOwnershipGuard ownershipGuard,
-			AuditService auditService, TrainingRepository trainingRepository, TrainingNotifier notifier) {
+			TrainingOwnershipGuard ownershipGuard, AuditService auditService, TrainingRepository trainingRepository,
+			TrainingNotifier notifier) {
 		this.trainingPlanRepository = trainingPlanRepository;
-		this.eventPublisher = eventPublisher;
 		this.ownershipGuard = ownershipGuard;
 		this.auditService = auditService;
 		this.trainingRepository = trainingRepository;
@@ -59,8 +54,6 @@ public class TransitionTrainingPlanStatusUseCase {
 		if (saved.getStatus() == TrainingStatus.ACTIVE) {
 			publish(saved, userId);
 		}
-		this.eventPublisher.publishEvent(TrainingStatusChangedEvent.forTrainingPlan(saved.getId(),
-				saved.getAthleteId(), saved.getCoachId(), previousStatus, saved.getStatus()));
 
 		return saved;
 	}
@@ -87,16 +80,16 @@ public class TransitionTrainingPlanStatusUseCase {
 				break;
 			}
 			if (!previous.isDeleted() && previous.getStatus() == TrainingStatus.ACTIVE) {
-				previous.transitionTo(TrainingStatus.FINISHED);
-				TrainingPlan finished = this.trainingPlanRepository.save(previous);
-				this.auditService.record("TrainingPlan", finished.getId(), finished.getAthleteId(),
-						"TRAINING_PLAN_STATUS_CHANGED", userId, AuditData.of("from", "ACTIVE", "to", "FINISHED",
+				previous.transitionTo(TrainingStatus.SUPERSEDED);
+				TrainingPlan superseded = this.trainingPlanRepository.save(previous);
+				this.auditService.record("TrainingPlan", superseded.getId(), superseded.getAthleteId(),
+						"TRAINING_PLAN_STATUS_CHANGED", userId, AuditData.of("from", "ACTIVE", "to", "SUPERSEDED",
 								"cause", "new_version_published"));
-				for (Training session : this.trainingRepository.findByPlanIdAndDeletedFalse(finished.getId())) {
-					if (session.finishIfActive()) {
+				for (Training session : this.trainingRepository.findByPlanIdAndDeletedFalse(superseded.getId())) {
+					if (session.supersedeIfActive()) {
 						Training saved = this.trainingRepository.save(session);
 						this.auditService.record("Training", saved.getId(), saved.getAthleteId(),
-								"TRAINING_STATUS_CHANGED", userId, AuditData.of("from", "ACTIVE", "to", "FINISHED",
+								"TRAINING_STATUS_CHANGED", userId, AuditData.of("from", "ACTIVE", "to", "SUPERSEDED",
 										"cause", "new_version_published"));
 					}
 				}

@@ -7,6 +7,7 @@ import { AppShell } from "@/layouts/AppShell";
 import { COACH_NAV } from "@/lib/coach-nav";
 import { AthleteAccessBadge, StatusBadge } from "@/components/ui/StatusBadge";
 import { Modal } from "@/components/ui/Modal";
+import { Field } from "@/components/ui/Field";
 import { SelectField } from "@/components/ui/SelectField";
 import { TextareaField } from "@/components/ui/TextareaField";
 import { Button } from "@/components/ui/Button";
@@ -14,7 +15,15 @@ import { CopyableIdBadge } from "@/components/ui/CopyableIdBadge";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { StateMessage } from "@/components/ui/StateMessage";
 import { DetailSkeleton, CardsSkeleton } from "@/components/ui/Skeleton";
-import { GOAL_LABEL, SEX_LABEL, useAthlete, useChangeAthleteStatus } from "@/lib/athletes";
+import {
+  GOALS,
+  GOAL_LABEL,
+  SEXES,
+  SEX_LABEL,
+  useAthlete,
+  useChangeAthleteStatus,
+  useUpdateAthlete,
+} from "@/lib/athletes";
 import { currentPlanVersion, usePeriodizations, useTrainingPlans } from "@/lib/training";
 import { AthleteAssessmentsPanel } from "./AthleteAssessmentsPanel";
 import { AthleteDietsPanel } from "./AthleteDietsPanel";
@@ -36,6 +45,33 @@ const statusSchema = z.object({
   reason: z.string().min(3, "Informe o motivo da alteração"),
 });
 type StatusForm = z.infer<typeof statusSchema>;
+
+const editAthleteSchema = z.object({
+  name: z.string().trim().min(1, "Informe o nome").max(150, "Máximo de 150 caracteres"),
+  email: z
+    .string()
+    .trim()
+    .email("E-mail inválido")
+    .optional()
+    .or(z.literal("")),
+  sex: z.enum(SEXES, { error: "Selecione o sexo" }),
+  birthDate: z
+    .string()
+    .min(1, "Informe a data de nascimento")
+    .refine((value) => value >= "1900-01-01" && value <= new Date().toISOString().slice(0, 10), {
+      message: "Data de nascimento inválida",
+    }),
+  heightCm: z.coerce
+    .number({ error: "Altura inválida" })
+    .min(50, "Altura deve estar entre 50 e 300 cm")
+    .max(300, "Altura deve estar entre 50 e 300 cm"),
+  weightKg: z.coerce
+    .number({ error: "Peso inválido" })
+    .positive("Peso deve ser positivo"),
+  goal: z.enum(GOALS, { error: "Selecione o objetivo" }),
+});
+type EditAthleteFormInput = z.input<typeof editAthleteSchema>;
+type EditAthleteFormValues = z.output<typeof editAthleteSchema>;
 
 function formatBirthDateWithAge(isoDate: string): string {
   const parts = isoDate.split("-");
@@ -85,9 +121,12 @@ export function AthleteDetailPage() {
     ? (periodizations ?? []).find((p) => p.id === activePlan.periodizationId)
     : (periodizations ?? [])[0];
   const changeStatus = useChangeAthleteStatus(id);
+  const updateAthlete = useUpdateAthlete(id);
 
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [profileUpdated, setProfileUpdated] = useState(false);
   const tabsRef = useRef<HTMLDivElement | null>(null);
   const [tabIndicator, setTabIndicator] = useState<{ left: number; width: number } | null>(null);
 
@@ -129,6 +168,53 @@ export function AthleteDetailPage() {
     setError,
     formState: { errors },
   } = useForm<StatusForm>({ resolver: zodResolver(statusSchema) });
+
+  const editForm = useForm<EditAthleteFormInput, unknown, EditAthleteFormValues>({
+    resolver: zodResolver(editAthleteSchema),
+  });
+
+  function openEditModal() {
+    if (!athlete) return;
+    editForm.reset({
+      name: athlete.name,
+      email: athlete.email ?? "",
+      sex: athlete.sex,
+      birthDate: athlete.birthDate,
+      heightCm: athlete.heightCm,
+      weightKg: athlete.weightKg,
+      goal: athlete.goal,
+    });
+    setEditModalOpen(true);
+  }
+
+  function closeEditModal() {
+    setEditModalOpen(false);
+    editForm.clearErrors();
+  }
+
+  async function onUpdateAthlete(values: EditAthleteFormValues) {
+    try {
+      await updateAthlete.mutateAsync(values);
+      setEditModalOpen(false);
+      setProfileUpdated(true);
+    } catch (error) {
+      const err = error as {
+        response?: { status?: number; data?: { code?: string; error?: string } };
+      };
+      if (
+        err.response?.status === 409 ||
+        err.response?.data?.code === "EMAIL_ALREADY_REGISTERED"
+      ) {
+        editForm.setError("email", {
+          message: "Este e-mail já pertence a um usuário cadastrado.",
+        });
+      } else {
+        editForm.setError("root", {
+          message: "Não foi possível salvar as alterações. Verifique os dados informados.",
+        });
+      }
+    }
+  }
 
   // Ao fechar sem salvar, descarta o que foi digitado e o erro anterior.
   function closeStatusModal() {
@@ -206,6 +292,11 @@ export function AthleteDetailPage() {
               : `Nova versão v${dietVersionCreated} criada — as anteriores ficaram somente leitura.`}
           </p>
         )}
+        {profileUpdated && (
+          <p className="athlete-detail__created" role="status">
+            Dados cadastrais atualizados com sucesso.
+          </p>
+        )}
 
         <div className="athlete-detail__head">
           <div>
@@ -226,6 +317,9 @@ export function AthleteDetailPage() {
               title={athlete.hasCredential ? "Atleta já possui credencial de acesso" : undefined}
             >
               Convidar para o app
+            </Button>
+            <Button variant="ghost" onClick={openEditModal}>
+              Editar dados
             </Button>
             <Button variant="ghost" onClick={() => setStatusModalOpen(true)}>
               Alterar status
@@ -405,6 +499,80 @@ export function AthleteDetailPage() {
             </Button>
             <Button type="submit" loading={changeStatus.isPending}>
               Confirmar
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={editModalOpen}
+        title="Editar dados cadastrais"
+        onClose={closeEditModal}
+      >
+        <form onSubmit={editForm.handleSubmit(onUpdateAthlete)} noValidate>
+          <Field
+            label="Nome"
+            error={editForm.formState.errors.name?.message}
+            {...editForm.register("name")}
+          />
+          <Field
+            label="E-mail"
+            type="email"
+            placeholder="atleta@exemplo.com"
+            error={editForm.formState.errors.email?.message}
+            {...editForm.register("email")}
+          />
+          <SelectField
+            label="Sexo"
+            placeholder="Selecione"
+            error={editForm.formState.errors.sex?.message}
+            options={SEXES.map((s) => ({ value: s, label: SEX_LABEL[s] }))}
+            {...editForm.register("sex")}
+          />
+          <Field
+            label="Data de nascimento"
+            type="date"
+            error={editForm.formState.errors.birthDate?.message}
+            {...editForm.register("birthDate")}
+          />
+          <Field
+            label="Altura (cm)"
+            type="number"
+            inputMode="decimal"
+            step="0.1"
+            error={editForm.formState.errors.heightCm?.message}
+            {...editForm.register("heightCm")}
+          />
+          <Field
+            label="Peso (kg)"
+            type="number"
+            inputMode="decimal"
+            step="0.1"
+            error={editForm.formState.errors.weightKg?.message}
+            {...editForm.register("weightKg")}
+          />
+          <SelectField
+            label="Objetivo"
+            placeholder="Selecione"
+            error={editForm.formState.errors.goal?.message}
+            options={GOALS.map((g) => ({ value: g, label: GOAL_LABEL[g] }))}
+            {...editForm.register("goal")}
+          />
+          {editForm.formState.errors.root && (
+            <p className="athlete-detail__error" role="alert">
+              {editForm.formState.errors.root.message}
+            </p>
+          )}
+          <div className="pc-modal__actions">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={closeEditModal}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" loading={updateAthlete.isPending}>
+              Salvar alterações
             </Button>
           </div>
         </form>

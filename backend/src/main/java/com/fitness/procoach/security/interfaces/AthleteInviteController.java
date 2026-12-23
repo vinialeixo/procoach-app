@@ -1,10 +1,12 @@
 package com.fitness.procoach.security.interfaces;
 
 import com.fitness.procoach.security.application.AthleteInviteService;
+import com.fitness.procoach.security.application.AuthRateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -31,9 +33,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AthleteInviteController {
 
 	private final AthleteInviteService inviteService;
+	private final AuthRateLimiter rateLimiter;
 
-	public AthleteInviteController(AthleteInviteService inviteService) {
+	public AthleteInviteController(AthleteInviteService inviteService, AuthRateLimiter rateLimiter) {
 		this.inviteService = inviteService;
+		this.rateLimiter = rateLimiter;
 	}
 
 	@Operation(summary = "Gerar convite para um atleta",
@@ -62,7 +66,8 @@ public class AthleteInviteController {
 			@ApiResponse(responseCode = "200", description = "Convite válido"),
 			@ApiResponse(responseCode = "404", description = "Convite inválido ou expirado") })
 	@GetMapping("/{token}")
-	public InvitePreviewResponse preview(@PathVariable String token) {
+	public InvitePreviewResponse preview(@PathVariable String token, HttpServletRequest httpRequest) {
+		rateLimiter.checkAllowed("invite-preview:ip:" + ClientIpResolver.resolve(httpRequest));
 		AthleteInviteService.InvitePreview preview = inviteService.preview(token);
 		return new InvitePreviewResponse(preview.athleteName(), preview.email(), preview.expiresAt());
 	}
@@ -74,9 +79,12 @@ public class AthleteInviteController {
 			@ApiResponse(responseCode = "200", description = "Credencial criada; sessão aberta"),
 			@ApiResponse(responseCode = "400", description = "Senha inválida"),
 			@ApiResponse(responseCode = "404", description = "Convite inválido ou expirado"),
-			@ApiResponse(responseCode = "409", description = "Atleta já tem acesso, ou e-mail já cadastrado") })
+			@ApiResponse(responseCode = "409", description = "Atleta já tem acesso, ou e-mail já cadastrado"),
+			@ApiResponse(responseCode = "429", description = "Limite de taxa atingido") })
 	@PostMapping("/{token}/accept")
-	public TokenResponse accept(@PathVariable String token, @Valid @RequestBody AcceptInviteRequest request) {
+	public TokenResponse accept(@PathVariable String token, @Valid @RequestBody AcceptInviteRequest request,
+			HttpServletRequest httpRequest) {
+		rateLimiter.checkAllowed("invite-accept:ip:" + ClientIpResolver.resolve(httpRequest));
 		return TokenResponse.from(inviteService.accept(token, request.password()));
 	}
 }

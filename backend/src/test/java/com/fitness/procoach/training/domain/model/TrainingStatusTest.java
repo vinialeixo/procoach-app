@@ -28,10 +28,21 @@ class TrainingStatusTest {
 		assertThat(TrainingStatus.ACTIVE.canTransitionTo(TrainingStatus.FINISHED)).isTrue();
 	}
 
+	@Test
+	void activeCanTransitionToSuperseded() {
+		assertThat(TrainingStatus.ACTIVE.canTransitionTo(TrainingStatus.SUPERSEDED)).isTrue();
+	}
+
 	@ParameterizedTest
 	@EnumSource(TrainingStatus.class)
 	void finishedCannotTransitionToAny(TrainingStatus target) {
 		assertThat(TrainingStatus.FINISHED.canTransitionTo(target)).isFalse();
+	}
+
+	@ParameterizedTest
+	@EnumSource(TrainingStatus.class)
+	void supersededCannotTransitionToAny(TrainingStatus target) {
+		assertThat(TrainingStatus.SUPERSEDED.canTransitionTo(target)).isFalse();
 	}
 
 	@Test

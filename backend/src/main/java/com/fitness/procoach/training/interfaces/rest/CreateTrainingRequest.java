@@ -3,6 +3,8 @@ package com.fitness.procoach.training.interfaces.rest;
 import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -22,9 +24,10 @@ public record CreateTrainingRequest(
 		@Schema(description = "Descrição do treino", example = "Ênfase em força, foco em membros superiores.")
 		String description,
 		@Schema(description = "Semana da periodização em que o treino ocorre", example = "1")
-		int weekNumber,
+		@Min(value = 1, message = "weekNumber deve ser >= 1") int weekNumber,
 		@Schema(description = "Dia da semana do treino (1 = segunda-feira, 7 = domingo)", example = "1")
-		int dayOfWeek,
+		@Min(value = 1, message = "dayOfWeek deve estar entre 1 e 7")
+		@Max(value = 7, message = "dayOfWeek deve estar entre 1 e 7") int dayOfWeek,
 		@Schema(description = "true quando a sessão é um template para geração automática de semanas (T-119)",
 				example = "false")
 		Boolean template) {

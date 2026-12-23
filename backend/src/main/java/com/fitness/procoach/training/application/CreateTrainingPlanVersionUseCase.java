@@ -3,7 +3,6 @@ package com.fitness.procoach.training.application;
 import java.util.List;
 import java.util.UUID;
 
-import com.fitness.procoach.training.domain.event.TrainingPlanCreatedEvent;
 import com.fitness.procoach.audit.application.AuditData;
 import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.training.domain.model.Training;
@@ -11,7 +10,6 @@ import com.fitness.procoach.training.domain.model.TrainingPlan;
 import com.fitness.procoach.training.domain.repository.TrainingPlanRepository;
 import com.fitness.procoach.training.domain.repository.TrainingRepository;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,8 +19,6 @@ public class CreateTrainingPlanVersionUseCase {
 
 	private final TrainingPlanRepository trainingPlanRepository;
 
-	private final ApplicationEventPublisher eventPublisher;
-
 	private final TrainingOwnershipGuard ownershipGuard;
 
 	private final AuditService auditService;
@@ -30,10 +26,9 @@ public class CreateTrainingPlanVersionUseCase {
 	private final TrainingRepository trainingRepository;
 
 	public CreateTrainingPlanVersionUseCase(TrainingPlanRepository trainingPlanRepository,
-			ApplicationEventPublisher eventPublisher, TrainingOwnershipGuard ownershipGuard,
-			AuditService auditService, TrainingRepository trainingRepository) {
+			TrainingOwnershipGuard ownershipGuard, AuditService auditService,
+			TrainingRepository trainingRepository) {
 		this.trainingPlanRepository = trainingPlanRepository;
-		this.eventPublisher = eventPublisher;
 		this.ownershipGuard = ownershipGuard;
 		this.auditService = auditService;
 		this.trainingRepository = trainingRepository;
@@ -68,9 +63,6 @@ public class CreateTrainingPlanVersionUseCase {
 		this.auditService.record("TrainingPlan", saved.getId(), saved.getAthleteId(), "TRAINING_PLAN_VERSIONED", userId,
 				AuditData.of("version", saved.getVersion(), "previousVersionId", saved.getPreviousVersionId(),
 						"copySessions", copySessions, "copiedTrainings", copiedTrainings));
-		this.eventPublisher.publishEvent(new TrainingPlanCreatedEvent(saved.getId(), saved.getPeriodizationId(),
-				saved.getAthleteId(), saved.getCoachId(), saved.getName(), saved.getVersion(),
-				saved.getPreviousVersionId()));
 
 		return saved;
 	}

@@ -26,7 +26,7 @@ class NotificationDeliveryListener {
 		this.executor = executor;
 	}
 
-	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	void on(NotificationCreatedEvent event) {
 		executor.execute(() -> {
 			try {

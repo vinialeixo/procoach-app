@@ -13,7 +13,7 @@ import com.fitness.procoach.athlete.application.AthleteAccessService;
 import com.fitness.procoach.audit.application.AuditService;
 import com.fitness.procoach.coach.application.CoachApplicationService;
 import com.fitness.procoach.coach.domain.CoachId;
-import com.fitness.procoach.notification.application.NotificationService;
+import org.springframework.context.ApplicationEventPublisher;
 import com.fitness.procoach.nutrition.domain.AthleteId;
 import com.fitness.procoach.nutrition.domain.Diet;
 import com.fitness.procoach.nutrition.domain.DietId;
@@ -52,7 +52,7 @@ class MealItemUnitsAndDuplicateMealTest {
     private AthleteAccessService athleteAccessService;
     private AssessmentApplicationService assessmentService;
     private AuditService auditService;
-    private NotificationService notificationService;
+    private ApplicationEventPublisher eventPublisher;
     private DietApplicationService service;
 
     private UUID userId;
@@ -69,10 +69,10 @@ class MealItemUnitsAndDuplicateMealTest {
         athleteAccessService = mock(AthleteAccessService.class);
         assessmentService = mock(AssessmentApplicationService.class);
         auditService = mock(AuditService.class);
-        notificationService = mock(NotificationService.class);
+        eventPublisher = mock(ApplicationEventPublisher.class);
 
         service = new DietApplicationService(dietRepository, foodRepository, coachService,
-                athleteAccessService, assessmentService, null, auditService, notificationService);
+                athleteAccessService, assessmentService, null, auditService, eventPublisher);
 
         userId = UUID.randomUUID();
         coachId = CoachId.of(UUID.randomUUID());

@@ -52,15 +52,15 @@ class ExerciseLibraryApiIntegrationTest {
 	@Test
 	void buscaExercicioPeloNomeEGrupoMuscularComCamposDaBiblioteca() throws Exception {
 		String coach = registerCoach(mockMvc, uniqueEmail("training-library"));
-		String exerciseId = createExercise(coach, "Supino reto com barra");
+		String exerciseId = createExercise(coach, "Supino customizado T040");
 
 		mockMvc.perform(get("/api/library/exercises")
 					.header("Authorization", bearer(coach))
-					.param("name", "supino")
+					.param("name", "customizado T040")
 					.param("muscleGroup", "PEITO"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].id").value(exerciseId))
-				.andExpect(jsonPath("$[0].name").value("Supino reto com barra"))
+				.andExpect(jsonPath("$[0].name").value("Supino customizado T040"))
 				.andExpect(jsonPath("$[0].muscleGroups[0]").value("PEITO"))
 				.andExpect(jsonPath("$[0].equipment").value("BARRA_LIVRE"))
 				.andExpect(jsonPath("$[0].execution").isNotEmpty())

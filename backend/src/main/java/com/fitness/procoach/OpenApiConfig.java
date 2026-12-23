@@ -2,6 +2,7 @@ package com.fitness.procoach;
 
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -9,8 +10,10 @@ import org.springframework.context.annotation.Configuration;
  * Configuração do OpenAPI/Swagger: contrato oficial de integração do front-end
  * com o núcleo transacional do ProCoach. A UI interativa fica em
  * {@code /swagger-ui.html} e o spec OpenAPI 3 em {@code /v3/api-docs}.
+ * Habilitado apenas quando {@code app.swagger.enabled=true} (perfis local/dev).
  */
 @Configuration
+@ConditionalOnProperty(name = "app.swagger.enabled", havingValue = "true")
 public class OpenApiConfig {
 
 	@Bean

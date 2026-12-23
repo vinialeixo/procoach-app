@@ -90,7 +90,14 @@ export function AthleteTrainingPage() {
               {!plan || !sessionsQuery.data?.length ? <p>Ainda não há um treino ativo disponível.</p>
                 : <>
                     <article className="athlete-content__card">
-                      <p className="athlete-content__eyebrow">Versão corrente · v{plan.version} · {plan.status === "ACTIVE" ? "ativa" : "finalizada"}</p>
+                      <p className="athlete-content__eyebrow">
+                        Versão corrente · v{plan.version} ·{" "}
+                        {plan.status === "ACTIVE"
+                          ? "ativa"
+                          : plan.status === "SUPERSEDED"
+                            ? "substituída"
+                            : "finalizada"}
+                      </p>
                       <h2>{plan.name}</h2>
                       {plan.description && <p>{plan.description}</p>}
                     </article>
@@ -124,7 +131,11 @@ export function AthleteTrainingPage() {
                           <p className="athlete-content__eyebrow">
                             Semana {session.weekNumber} · {DAY_LABELS[session.dayOfWeek] ?? `Dia ${session.dayOfWeek}`}
                             {session.dayOfWeek === todayDayOfWeek ? " · Hoje" : ""}
-                            {session.status === "FINISHED" ? " · concluído" : " · ativo"}
+                            {session.status === "FINISHED"
+                              ? " · concluído"
+                              : session.status === "SUPERSEDED"
+                                ? " · substituído"
+                                : " · ativo"}
                           </p>
                           <h2>{session.name}</h2>
                           {session.description && <p>{session.description}</p>}
@@ -218,7 +229,11 @@ function AthletePlanHistoryItem({
           Versão {plan.version} · {plan.name}
         </span>
         <span className="athlete-content__eyebrow">
-          {plan.status === "FINISHED" ? "Finalizada" : "Ativa"}
+          {plan.status === "FINISHED"
+            ? "Finalizada"
+            : plan.status === "SUPERSEDED"
+              ? "Substituída"
+              : "Ativa"}
           {sessionsQuery.isPending
             ? " · carregando sessões…"
             : sessionsQuery.isError
@@ -239,7 +254,9 @@ function AthletePlanHistoryItem({
           <p>
             {plan.status === "FINISHED"
               ? "Nenhuma sessão registrada nesta versão finalizada."
-              : "Nenhuma sessão liberada nesta versão."}
+              : plan.status === "SUPERSEDED"
+                ? "Nenhuma sessão registrada nesta versão substituída."
+                : "Nenhuma sessão liberada nesta versão."}
           </p>
         ) : (
           sessions.map((session) => (

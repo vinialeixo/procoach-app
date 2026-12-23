@@ -21,6 +21,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -98,6 +99,24 @@ public class AthleteController {
 	@GetMapping("/{id}")
 	public AthleteResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
 		return withAccessState(service.get(UUID.fromString(jwt.getSubject()), id));
+	}
+
+	@Operation(summary = "Atualizar dados cadastrais do atleta",
+			description = "Atualiza parcialmente os dados cadastrais do atleta (PATCH). Valida posse do coach, "
+					+ "regras de domínio (faixa de altura/data de nascimento) e unicidade de e-mail se alterado. "
+					+ "Registra evento ATHLETE_UPDATED no AuditLog com diff dos campos alterados.")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Atleta atualizado com sucesso"),
+			@ApiResponse(responseCode = "400", description = "Campos inválidos ou fora da faixa permitida"),
+			@ApiResponse(responseCode = "404", description = "Atleta não encontrado, removido ou de outro coach"),
+			@ApiResponse(responseCode = "409", description = "E-mail já pertence a um usuário cadastrado") })
+	@PreAuthorize("hasRole('COACH')")
+	@PatchMapping("/{id}")
+	public AthleteResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+			@Valid @RequestBody UpdateAthleteRequest request) {
+		return withAccessState(service.update(new AthleteApplicationService.UpdateAthleteCommand(
+				UUID.fromString(jwt.getSubject()), id, request.name(), request.sex(), request.birthDate(),
+				request.height(), request.weight(), request.goal(), request.email())));
 	}
 
 	@Operation(summary = "Histórico de auditoria do atleta",
