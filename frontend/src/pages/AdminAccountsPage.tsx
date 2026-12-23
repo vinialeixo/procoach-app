@@ -6,6 +6,7 @@ import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Field } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
 import { StateMessage } from "@/components/ui/StateMessage";
+import { TableSkeleton } from "@/components/ui/Skeleton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ADMIN_NAV } from "@/lib/admin-nav";
 import {
@@ -178,11 +179,7 @@ export function AdminAccountsPage() {
 
       <div style={{ marginTop: "var(--space-5)" }}>
         {isLoading ? (
-          <StateMessage
-            kind="info"
-            title="Carregando administradores…"
-            description="Buscando as contas administrativas."
-          />
+          <TableSkeleton rows={4} columns={4} label="Carregando administradores…" />
         ) : isError ? (
           <StateMessage
             kind="error"

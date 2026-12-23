@@ -4,6 +4,7 @@ import { AthleteAccessBadge } from "@/components/ui/StatusBadge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { StateMessage } from "@/components/ui/StateMessage";
+import { Skeleton } from "@/components/ui/Skeleton";
 import {
   formatInviteExpiration,
   getCachedInvitePath,
@@ -110,7 +111,10 @@ export function AthleteInvitesSection({ athlete, onOpenInviteModal }: Props) {
             Atleta possui credencial ativa e acesso liberado ao aplicativo.
           </p>
         ) : isLoading ? (
-          <p>Carregando estado de convites…</p>
+          <div role="status" aria-busy="true">
+            <span className="sr-only">Carregando estado de convites…</span>
+            <Skeleton height={38} width="60%" />
+          </div>
         ) : pendingInvites.length > 0 ? (
           <div className="athlete-invites__list">
             {hasPendingInviteButNoLink && (

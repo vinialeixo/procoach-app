@@ -1,5 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { getRole, homeForRole, isAuthenticated, mustChangePassword } from "@/lib/auth";
 import "./LandingPage.css";
 
@@ -121,7 +122,7 @@ export function LandingPage() {
       <header className="lp-nav">
         <div className="lp-container lp-nav__inner">
           <a className="lp-brand" href="#topo">
-            <span className="lp-brand__dot" aria-hidden="true" />
+            <BrandMark size={26} variant="on-dark" />
             ProCoach
           </a>
 

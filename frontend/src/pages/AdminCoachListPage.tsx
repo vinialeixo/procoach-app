@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/ui/ButtonLink";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Modal } from "@/components/ui/Modal";
 import { StateMessage } from "@/components/ui/StateMessage";
+import { TableSkeleton } from "@/components/ui/Skeleton";
 import { CoachAccessBadge, StatusBadge } from "@/components/ui/StatusBadge";
 import { ADMIN_NAV } from "@/lib/admin-nav";
 import {
@@ -246,11 +247,7 @@ export function AdminCoachListPage() {
       </div>
 
       {isLoading ? (
-        <StateMessage
-          kind="info"
-          title="Carregando coaches…"
-          description="Buscando a lista de coaches cadastrados."
-        />
+        <TableSkeleton rows={5} columns={5} label="Carregando coaches…" />
       ) : isError ? (
         <StateMessage
           kind="error"

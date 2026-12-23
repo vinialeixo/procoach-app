@@ -2,6 +2,8 @@ import { useState } from "react";
 import { BMR_EQUATION_LABEL, type BmrEquation } from "@/lib/assessments";
 import type { EnergyClassification } from "@/lib/diets";
 import { ButtonLink } from "./ButtonLink";
+import { Icon } from "./Icon";
+import { Skeleton } from "./Skeleton";
 import { StateMessage } from "./StateMessage";
 import "./MetabolicPanel.css";
 
@@ -74,8 +76,20 @@ export function MetabolicPanel({
 
   if (isLoading) {
     return (
-      <section className="pc-metabolic" aria-label={title}>
-        <StateMessage kind="info" description="Carregando cálculos metabólicos…" />
+      <section className="pc-metabolic" aria-label={title} role="status" aria-busy="true">
+        <span className="sr-only">Carregando cálculos metabólicos…</span>
+        <div className="pc-metabolic__head">
+          <Skeleton width={180} height={18} />
+          <Skeleton width={140} height={36} />
+        </div>
+        <div className="pc-metabolic__kpis">
+          {Array.from({ length: 5 }).map((_, idx) => (
+            <div key={idx} className="pc-metabolic__kpi">
+              <Skeleton width="55%" height={10} />
+              <Skeleton width="75%" height={18} />
+            </div>
+          ))}
+        </div>
       </section>
     );
   }
@@ -140,7 +154,12 @@ export function MetabolicPanel({
           aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
         >
-          {expanded ? "Ocultar decomposição" : "Ver decomposição do GCDT"}
+          <span>{expanded ? "Ocultar decomposição" : "Ver decomposição do GCDT"}</span>
+          <Icon
+            name="chevron-right"
+            size={14}
+            className={`pc-metabolic__chevron${expanded ? " pc-metabolic__chevron--open" : ""}`}
+          />
         </button>
       </div>
 

@@ -1,44 +1,55 @@
 /*
-  ProCoach — Design Tokens ("Dossiê de Federação" / Track & Field Federation Dossier)
-  Sistema visual de alta legibilidade: papel calcário, superfícies puras,
-  rail naval profundo e acento terracota restrito a linhagem e estados ativos.
+  ProCoach — Design Tokens ("Dossiê de Federação" v2 — Vivo & Preciso)
+  Sistema visual unificado entre Landing (Persuade) e Produto (Operate):
+  - Superfícies em 3 planos + âncora naval escura com brilho atmosférico sutil
+  - Tipografia humanista de precisão: Instrument Sans + Inter + JetBrains Mono
+  - Semântica clínica viva (WCAG AA) e motion exponencial suave
 */
 
 :root {
   /* Cor — Superfícies & Tinta */
-  --color-bg: #f3f4f0;
+  --color-bg: #f5f6f2;
   --color-surface: #ffffff;
+  --color-surface-sunken: #ebeee7;
   --color-surface-dark: #0f1b2d;
-  --color-surface-dark-raised: #192a44;
+  --color-surface-dark-raised: #172740;
+  --color-surface-dark-inset: #0b1422;
 
   --color-ink: #0f1b2d;
-  --color-ink-muted: #526071;
-  --color-ink-on-dark: #f3f4f0;
-  --color-ink-on-dark-muted: #9fb0c7;
+  --color-ink-muted: #4b5a6c;
+  --color-ink-subtle: #667587;
+  --color-ink-on-dark: #f4f6f9;
+  --color-ink-on-dark-muted: #a6b7ce;
 
   /* Cor — Ação & Linhagem */
   --color-primary: #0f1b2d;
-  --color-primary-hover: #192a44;
-  --color-primary-soft: #e7ecf3;
-  --color-accent: #b84a27;
-  --color-accent-soft: #f7eae4;
-  --color-accent-ink: #8d371b;
+  --color-primary-hover: #1b2f4d;
+  --color-primary-soft: #e6ecf5;
+  --color-accent: #c84b22;
+  --color-accent-hover: #ab3d19;
+  --color-accent-soft: #fcece5;
+  --color-accent-ink: #923214;
+  --color-accent-on-dark: #f09574;
 
   /* Cor — Bordas */
-  --color-border: #d8dcd3;
-  --color-border-on-dark: #2a3b55;
+  --color-border: #d7dcd3;
+  --color-border-strong: #bfc7ba;
+  --color-border-on-dark: #283b56;
 
   /* Cor — Semânticas (WCAG AA) */
-  --color-success: #1f6e4a;
-  --color-success-soft: #e3f1ea;
-  --color-warning: #8d371b;
-  --color-warning-soft: #f7eae4;
-  --color-danger: #b3261e;
-  --color-danger-soft: #fce8e6;
+  --color-success: #157347;
+  --color-success-soft: #e3f4ea;
+  --color-success-on-dark: #7ed9ab;
+  --color-warning: #a15207;
+  --color-warning-soft: #fef3dc;
+  --color-warning-on-dark: #f6c473;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdebe9;
+  --color-danger-on-dark: #f9968c;
 
   /* Tipografia */
-  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
 
   --text-xs: 0.75rem;
@@ -58,11 +69,21 @@
   --space-8: 48px;
   --space-10: 64px;
 
-  /* Forma */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --shadow-card: 0 1px 2px rgba(15, 27, 45, 0.05), 0 6px 18px rgba(15, 27, 45, 0.04);
+  /* Forma & Elevação */
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-card: 0 1px 2px rgba(15, 27, 45, 0.04), 0 4px 14px rgba(15, 27, 45, 0.04);
+  --shadow-card-hover: 0 2px 6px rgba(15, 27, 45, 0.07), 0 10px 24px rgba(15, 27, 45, 0.07);
+  --shadow-dark-anchor: 0 16px 36px rgba(11, 20, 34, 0.22);
 
-  --focus-ring: 0 0 0 3px rgba(15, 27, 45, 0.25);
-  --focus-ring-accent: 0 0 0 3px rgba(184, 74, 39, 0.3);
+  /* Foco */
+  --focus-ring: 0 0 0 3px rgba(15, 27, 45, 0.22);
+  --focus-ring-accent: 0 0 0 3px rgba(200, 75, 34, 0.28);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 140ms;
+  --duration-base: 220ms;
+  --duration-slow: 420ms;
 }

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { AthleteShell } from "@/layouts/AthleteShell";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { getAthleteId } from "@/lib/auth";
 import { Meal, OBJECTIVE_LABEL, useCurrentAthleteDiet } from "@/lib/diets";
 import { useAthleteNotifications } from "@/lib/notifications";
@@ -96,11 +97,16 @@ export function AthleteHomePage() {
                 : "Plano de treino"}
             </span>
             <strong className="athlete-home__hero-title">
-              {plansQuery.isPending
-                ? "Carregando treino…"
-                : primarySession
-                  ? primarySession.name
-                  : "Nenhum treino ativo"}
+              {plansQuery.isPending ? (
+                <>
+                  <span className="sr-only">Carregando treino…</span>
+                  <Skeleton width="68%" height={22} />
+                </>
+              ) : primarySession ? (
+                primarySession.name
+              ) : (
+                "Nenhum treino ativo"
+              )}
             </strong>
             <span className="athlete-home__hero-meta">
               {primarySession
@@ -116,13 +122,18 @@ export function AthleteHomePage() {
                 : "Dieta aprovada"}
             </span>
             <strong className="athlete-home__hero-title">
-              {dietQuery.isPending
-                ? "Carregando dieta…"
-                : nextMeal
-                  ? nextMeal.name
-                  : diet
-                    ? `${OBJECTIVE_LABEL[diet.objective] ?? diet.objective} · v${diet.version}`
-                    : "Sem dieta aprovada"}
+              {dietQuery.isPending ? (
+                <>
+                  <span className="sr-only">Carregando dieta…</span>
+                  <Skeleton width="68%" height={22} />
+                </>
+              ) : nextMeal ? (
+                nextMeal.name
+              ) : diet ? (
+                `${OBJECTIVE_LABEL[diet.objective] ?? diet.objective} · v${diet.version}`
+              ) : (
+                "Sem dieta aprovada"
+              )}
             </strong>
             <span className="athlete-home__hero-meta">
               {dietMacros

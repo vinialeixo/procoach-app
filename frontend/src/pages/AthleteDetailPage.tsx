@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useParams, Link, useLocation, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { CopyableIdBadge } from "@/components/ui/CopyableIdBadge";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { StateMessage } from "@/components/ui/StateMessage";
+import { DetailSkeleton, CardsSkeleton } from "@/components/ui/Skeleton";
 import { GOAL_LABEL, SEX_LABEL, useAthlete, useChangeAthleteStatus } from "@/lib/athletes";
 import { currentPlanVersion, usePeriodizations, useTrainingPlans } from "@/lib/training";
 import { AthleteAssessmentsPanel } from "./AthleteAssessmentsPanel";
@@ -87,6 +88,8 @@ export function AthleteDetailPage() {
 
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+  const [tabIndicator, setTabIndicator] = useState<{ left: number; width: number } | null>(null);
 
   // Aba ativa derivada da URL (?tab=): quem volta do editor de dieta cai
   // direto na aba Dietas, sem estado efêmero entre rotas.
@@ -94,6 +97,19 @@ export function AthleteDetailPage() {
   const activeTab = TABS.some((t) => t.id === requestedTab)
     ? (requestedTab as string)
     : TABS[0].id;
+
+  useLayoutEffect(() => {
+    const container = tabsRef.current;
+    if (!container) return;
+    const activeButton = container.querySelector<HTMLButtonElement>(
+      `[aria-selected="true"]`
+    );
+    if (!activeButton) return;
+    setTabIndicator({
+      left: activeButton.offsetLeft,
+      width: activeButton.offsetWidth,
+    });
+  }, [activeTab, athlete]);
 
   function selectTab(tabId: string) {
     setSearchParams({ tab: tabId });
@@ -142,7 +158,7 @@ export function AthleteDetailPage() {
   if (isLoading || !athlete) {
     return (
       <AppShell navItems={COACH_NAV}>
-        <StateMessage kind="info" description="Carregando ficha…" />
+        <DetailSkeleton label="Carregando ficha…" />
       </AppShell>
     );
   }
@@ -212,10 +228,21 @@ export function AthleteDetailPage() {
         />
 
         <div
+          ref={tabsRef}
           className="athlete-detail__tabs"
           role="tablist"
           aria-label="Seções do atleta"
         >
+          {tabIndicator && (
+            <span
+              className="athlete-detail__tab-indicator"
+              aria-hidden="true"
+              style={{
+                width: `${tabIndicator.width}px`,
+                transform: `translateX(${tabIndicator.left}px)`,
+              }}
+            />
+          )}
           {TABS.map((tab) => (
             <button
               key={tab.id}
@@ -247,6 +274,7 @@ export function AthleteDetailPage() {
         </div>
 
         <section
+          key={activeTab}
           className="athlete-detail__panel"
           role="tabpanel"
           id="athlete-detail-panel"
@@ -259,7 +287,7 @@ export function AthleteDetailPage() {
           ) : activeTab === "treinos" ? (
             <div className="athlete-detail__training-summary">
               {periodizationsQuery.isLoading || trainingPlansQuery.isLoading ? (
-                <StateMessage kind="info" description="Carregando planos de treino…" />
+                <CardsSkeleton count={2} label="Carregando planos de treino…" />
               ) : periodizationsQuery.isError || trainingPlansQuery.isError ? (
                 <StateMessage
                   kind="error"

@@ -1,10 +1,22 @@
 import { ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { logout } from "@/lib/auth";
 import "./AppShell.css";
 
-type NavItem = { label: string; href: string };
+type NavItem = { label: string; href: string; icon?: IconName };
+
+function inferNavIcon(href: string): IconName {
+  if (href.includes("athletes") || href.includes("coaches")) return "users";
+  if (href.includes("admins")) return "shield";
+  if (href.includes("training") || href.includes("treino")) return "dumbbell";
+  if (href.includes("dieta")) return "utensils";
+  if (href.includes("avaliacoes")) return "activity";
+  if (href.includes("avisos")) return "bell";
+  return "home";
+}
 
 export function AppShell({
   navItems,
@@ -42,6 +54,7 @@ export function AppShell({
       <aside className="app-shell__rail">
         <div className="app-shell__brand-row">
           <Link to={resolvedHomeHref} className="app-shell__wordmark">
+            <BrandMark size={24} variant="on-dark" />
             ProCoach
           </Link>
           <span className="app-shell__edition">DOSSIÊ</span>
@@ -49,25 +62,31 @@ export function AppShell({
 
         {navItems.length > 0 && (
           <nav className="app-shell__nav" aria-label="Principal">
-            {navItems.map((item) => (
-              <NavLink
-                key={item.href}
-                to={item.href}
-                end={
-                  item.href === "/coach" ||
-                  item.href === "/athlete" ||
-                  item.href === "/admin"
-                }
-                className={({ isActive }) =>
-                  isActive
-                    ? "app-shell__nav-link app-shell__nav-link--active"
-                    : "app-shell__nav-link"
-                }
-              >
-                <span className="app-shell__nav-label">{item.label}</span>
-                <span className="app-shell__nav-dot" aria-hidden="true" />
-              </NavLink>
-            ))}
+            {navItems.map((item) => {
+              const iconName = item.icon ?? inferNavIcon(item.href);
+              return (
+                <NavLink
+                  key={item.href}
+                  to={item.href}
+                  end={
+                    item.href === "/coach" ||
+                    item.href === "/athlete" ||
+                    item.href === "/admin"
+                  }
+                  className={({ isActive }) =>
+                    isActive
+                      ? "app-shell__nav-link app-shell__nav-link--active"
+                      : "app-shell__nav-link"
+                  }
+                >
+                  <span className="app-shell__nav-main">
+                    <Icon name={iconName} size={17} className="app-shell__nav-icon" />
+                    <span className="app-shell__nav-label">{item.label}</span>
+                  </span>
+                  <span className="app-shell__nav-dot" aria-hidden="true" />
+                </NavLink>
+              );
+            })}
           </nav>
         )}
 
@@ -79,6 +98,7 @@ export function AppShell({
             className="app-shell__logout"
             onClick={handleLogout}
           >
+            <Icon name="log-out" size={16} />
             Sair
           </Button>
         </div>

@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import { BrandMark } from "@/components/ui/BrandMark";
 import "./AuthLayout.css";
 
 // Entradas ilustrativas — refletem o próprio mecanismo do produto
@@ -18,7 +19,10 @@ export function AuthLayout({ children }: { children: ReactNode }) {
     <div className="auth-layout">
       <aside className="auth-layout__brand" aria-hidden="true">
         <div className="auth-layout__brand-content">
-          <span className="auth-layout__wordmark">ProCoach</span>
+          <span className="auth-layout__wordmark">
+            <BrandMark size={34} variant="on-dark" />
+            ProCoach
+          </span>
           <p className="auth-layout__tagline">
             Cada decisão registrada. Cada versão rastreável.
           </p>

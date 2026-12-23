@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
 import { StateMessage } from "@/components/ui/StateMessage";
+import { CardsSkeleton } from "@/components/ui/Skeleton";
 import { Assessment, useAssessments } from "@/lib/assessments";
 import { useEnergyBalance } from "@/lib/diets";
 import "./AthleteAssessments.css";
@@ -299,7 +300,7 @@ export function AthleteAssessmentsPanel({
           }}
         />
       ) : isLoading ? (
-        <StateMessage kind="info" description="Carregando avaliações..." />
+        <CardsSkeleton count={2} label="Carregando avaliações..." />
       ) : (
         <>
           {latest && (

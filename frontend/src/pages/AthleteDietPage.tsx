@@ -12,6 +12,7 @@ import {
 import { AthleteShell } from "@/layouts/AthleteShell";
 import { Button } from "@/components/ui/Button";
 import { StateMessage } from "@/components/ui/StateMessage";
+import { CardsSkeleton } from "@/components/ui/Skeleton";
 import "./AthleteContent.css";
 
 function RequestError({
@@ -192,7 +193,7 @@ export function AthleteDietPage() {
             description="Não foi possível identificar sua conta. Entre novamente."
           />
         ) : query.isPending ? (
-          <StateMessage kind="info" description="Carregando sua dieta…" />
+          <CardsSkeleton count={3} label="Carregando sua dieta…" />
         ) : query.isError ? (
           <RequestError
             status={status}

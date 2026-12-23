@@ -9,6 +9,7 @@ import { SelectField } from "@/components/ui/SelectField";
 import { Button } from "@/components/ui/Button";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
 import { ProtocolLineageBar } from "@/components/ui/ProtocolLineageBar";
+import { FormSkeleton } from "@/components/ui/Skeleton";
 import { StateMessage } from "@/components/ui/StateMessage";
 import { useAthlete } from "@/lib/athletes";
 import {
@@ -201,7 +202,7 @@ export function AssessmentCreatePage() {
         )}
 
         {isLoading ? (
-          <p>Carregando atleta...</p>
+          <FormSkeleton fields={5} label="Carregando atleta..." />
         ) : (
           <form
             className="athlete-form__form"

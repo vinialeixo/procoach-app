@@ -3,49 +3,55 @@ name: ProCoach
 description: Track & Field Federation Dossier visual system for coach-led sports training and nutrition.
 colors:
   pavilion-navy: "#0f1b2d"
-  pavilion-navy-raised: "#192a44"
-  pavilion-navy-soft: "#e7ecf3"
-  track-rust: "#b84a27"
-  track-rust-soft: "#f7eae4"
-  track-rust-ink: "#8d371b"
-  limestone: "#f3f4f0"
+  pavilion-navy-raised: "#172740"
+  pavilion-navy-inset: "#0b1422"
+  pavilion-navy-soft: "#e6ecf5"
+  track-rust: "#c84b22"
+  track-rust-soft: "#fcece5"
+  track-rust-ink: "#923214"
+  track-rust-on-dark: "#f09574"
+  limestone: "#f5f6f2"
+  limestone-sunken: "#ebeee7"
   pure-chalk: "#ffffff"
-  slate-muted: "#526071"
-  chalk-ink: "#f3f4f0"
-  rail-muted: "#9fb0c7"
-  hairline-border: "#d8dcd3"
-  rail-border: "#2a3b55"
-  clinical-emerald: "#1f6e4a"
-  clinical-emerald-soft: "#e3f1ea"
-  clinical-crimson: "#b3261e"
-  clinical-crimson-soft: "#fce8e6"
+  slate-muted: "#4b5a6c"
+  chalk-ink: "#f4f6f9"
+  rail-muted: "#a6b7ce"
+  hairline-border: "#d7dcd3"
+  rail-border: "#283b56"
+  clinical-emerald: "#157347"
+  clinical-emerald-soft: "#e3f4ea"
+  clinical-emerald-on-dark: "#7ed9ab"
+  clinical-amber: "#a15207"
+  clinical-amber-soft: "#fef3dc"
+  clinical-crimson: "#b42318"
+  clinical-crimson-soft: "#fdebe9"
 typography:
   display:
-    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Instrument Sans, ui-sans-serif, system-ui, sans-serif"
     fontSize: "2rem"
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: "-0.025em"
+  headline:
+    fontFamily: "Instrument Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.5rem"
     fontWeight: 700
     lineHeight: 1.2
     letterSpacing: "-0.02em"
-  headline:
-    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.5rem"
-    fontWeight: 700
-    lineHeight: 1.25
-    letterSpacing: "-0.01em"
   title:
-    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Instrument Sans, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.125rem"
     fontWeight: 600
-    lineHeight: 1.35
-    letterSpacing: "-0.01em"
+    lineHeight: 1.3
+    letterSpacing: "-0.015em"
   body:
-    fontFamily: "Public Sans, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.5
     letterSpacing: "0em"
   label:
-    fontFamily: "Public Sans, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 600
     lineHeight: 1.4
@@ -57,8 +63,9 @@ typography:
     lineHeight: 1.4
     letterSpacing: "0em"
 rounded:
-  sm: "4px"
-  md: "6px"
+  sm: "5px"
+  md: "8px"
+  lg: "12px"
 spacing:
   "1": "4px"
   "2": "8px"
@@ -203,3 +210,12 @@ Tight two-step architectural radius scale: `4px` (`--radius-sm`) for buttons, in
 ## Decisions log
 
 - **2026-12-16 — `MetabolicPanel` (T-118 / #260):** Painel de cálculos metabólicos reutilizado na aba *Avaliações* da ficha e nas telas de *Dieta* (*Editor*, *Refeições*, *Detalhe*). Linha compacta sempre visível (`Peso`, `Altura`, `IMC`, `TMB`, `Treino (METs)`, `GET integrado`) com decomposição expansível (`TMB + NEAT + TEF + Treino = GET`) e tag `Track Rust` para equação/fator ativos; na `AssessmentCreatePage`, presets de fator de atividade (`1.2`, `1.375`, `1.55`, `1.725`) sincronizados com campo numérico editável (`>= 1.0`).
+- **2026-12-20 — Handoffs de Inteligência Clínica & Mesa de Comando (`#313`–`#316`):** Prototipados em `explorations/clinical-insights/` mantendo estritamente os tokens de *Dossiê de Federação*: (1) 3 raias de triagem deduplicadas (1 linha por atleta com badge `+N`) na Mesa de Comando e colunas tabulares em `JetBrains Mono` na Carteira Viva (`#313`); (2) faixa de `Sinais Clínicos` com ciência justificada, `Briefing` em 3 colunas, `Dossiê Longitudinal` com marcadores circulares de `8px` (evitando `border-left > 1px`), notas privadas isoladas e card verde de racional ao atleta (`#314`); (3) marcos verticais tracejados (`1.5px`) de `Dieta`/`Plano` sobre a curva temporal e grade de `Particionamento Corporal` (`#316`); (4) sandbox efêmero `What-If` comparando `Atual vs. Simulado` com state sheet de borda para carboidrato zerado (`#315`).
+- **2026-12-20 — Landing Page Unificada (`explorations/landing-page/unified-landing-v1.html`):** Escolhida a mistura **A + C + B** (Hero editorial em `Pavilion Navy` com card técnico de linhagem, contraste *Antes × Depois*, cadeia imutável `v1 → v2 → v3`, switcher interativo `Coach ↔ Atleta` e pilares *100% Coach-Led*) com animações sutis respeitando `prefers-reduced-motion: reduce` e zero provas sociais inventadas (`PRODUCT.md`).
+- **2026-12-22 — Evolução Visual v2 "Vivo & Preciso" (Épico `#309`):** Para eliminar o aspecto "cru/robótico" e aproximar o produto (`Operate`) da energia da Landing (`Persuade`) sem perder precisão clínica:
+  1. **Tipografia:** `Archivo` + `Public Sans` substituídas por **`Instrument Sans`** (display/títulos) + **`Inter`** (corpo/UI); **`JetBrains Mono`** restrita estritamente a métricas reais, versões e timestamps (nunca em legendas descritivas).
+  2. **Superfícies & Cor:** 3 planos (`limestone`, `pure-chalk`, `limestone-sunken`) + **card-âncora escuro** (`pavilion-navy` com brilho radial sutil e valores em `clinical-emerald-on-dark`) para contexto vivo no topo do painel/ficha. Tokens semânticos mais nítidos para os `Sinais Clínicos` (`#310`/`#313`): **Crítico** (`clinical-crimson`), **Atenção/Deriva** (`clinical-amber` / `track-rust`), **Saudável/Aprovado** (`clinical-emerald`).
+  3. **Motion & Estados:** Curva única `--ease-out: cubic-bezier(0.22, 1, 0.36, 1)`, feedback tátil nos botões/cards, entrada discreta (`pc-enter`) e skeletons estruturais (`Skeleton`) no lugar de carregamentos em texto puro, sempre respeitando `prefers-reduced-motion: reduce`.
+  4. **Iconografia interna:** Primitivo `Icon` (`src/components/ui/Icon.tsx`, SVGs em traço `1.75px`, zero UI kit externo) aplicado à rail lateral, atalhos e pendências.
+  5. **Gráficos Causa × Efeito & Simulação What-If (`#315`–`#316`):** Séries de avaliação em `pavilion-navy` (`2px`), projeções/simulações em `track-rust` tracejado, marcos de mudança de protocolo em `1.5px` tracejado com tooltip tabular (`JetBrains Mono`), e preenchimento de área muito sutil (`<= 10%` de opacidade).
+- **2026-12-22 — Brand Mark Oficial (`01 · Linhagem / Pista`):** Substituído o `icon.svg` anterior por um `P` contínuo em traço de pista com ponto terracota (`#c84b22`) marcando a versão/foco ativo. Exposto pelo primitivo `BrandMark` (`src/components/ui/BrandMark.tsx`) e aplicado na `AppShell`, `LandingPage` e `AuthLayout`.

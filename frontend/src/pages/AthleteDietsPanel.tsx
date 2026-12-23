@@ -6,6 +6,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
+import { CardsSkeleton } from "@/components/ui/Skeleton";
 import { useAssessments } from "@/lib/assessments";
 import {
   DietStatus,
@@ -350,7 +351,7 @@ export function AthleteDietsPanel({ athleteId }: { athleteId: string }) {
       )}
 
       {isLoading ? (
-        <p className="diets__loading">Carregando dieta...</p>
+        <CardsSkeleton count={2} label="Carregando dieta..." />
       ) : active.length === 0 ? (
         <div className="diets__empty">
           <p>Nenhuma dieta registrada para este atleta.</p>
