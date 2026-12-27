@@ -163,9 +163,10 @@
 .assessments__legend-chip {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
   font-size: var(--text-xs);
   font-weight: 500;
   border: 1px solid var(--color-border);
@@ -175,6 +176,7 @@
 
 .assessments__legend-chip strong {
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .assessments__legend-dot {
