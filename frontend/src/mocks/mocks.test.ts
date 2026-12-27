@@ -315,7 +315,7 @@ describe("MSW mock layer", () => {
     expect(assess.data.metrics.weightChangeKg).toBe(1.5);
 
     const clonedPlan = await jsonFetch<{ id: string; version: number }>(
-      "/api/training/plans/plan-lucas-v2/versions",
+      "/api/v1/training/plans/plan-lucas-v2/versions",
       {
         method: "POST",
         body: JSON.stringify({
@@ -329,12 +329,12 @@ describe("MSW mock layer", () => {
     expect(clonedPlan.data.version).toBe(3);
 
     const sessions = await jsonFetch<Array<{ id: string }>>(
-      `/api/training/trainings/athlete/${lucasId}?planId=${clonedPlan.data.id}`
+      `/api/v1/training/trainings/athlete/${lucasId}?planId=${clonedPlan.data.id}`
     );
     expect(sessions.data).toHaveLength(2);
 
     const scheduleUpdate = await jsonFetch<{ microcycles: Array<{ weekNumber: number }> }>(
-      "/api/training/periodizations/per-lucas-1/schedule",
+      "/api/v1/training/periodizations/per-lucas-1/schedule",
       {
         method: "PUT",
         body: JSON.stringify({
@@ -347,7 +347,7 @@ describe("MSW mock layer", () => {
     expect(scheduleUpdate.data.microcycles).toHaveLength(1);
 
     const generated = await jsonFetch<Array<{ id: string }>>(
-      `/api/training/plans/${clonedPlan.data.id}/generate-weeks`,
+      `/api/v1/training/plans/${clonedPlan.data.id}/generate-weeks`,
       {
         method: "POST",
         body: JSON.stringify({ fromWeek: 1, toWeek: 3 }),
@@ -395,7 +395,7 @@ describe("MSW mock layer", () => {
     );
 
     const createdExercise = await jsonFetch<{ id: string; version: number; name: string }>(
-      "/api/library/exercises",
+      "/api/v1/library/exercises",
       {
         method: "POST",
         body: JSON.stringify({
@@ -411,7 +411,7 @@ describe("MSW mock layer", () => {
     expect(createdExercise.data.version).toBe(1);
 
     const updatedExercise = await jsonFetch<{ id: string; version: number }>(
-      `/api/library/exercises/${createdExercise.data.id}`,
+      `/api/v1/library/exercises/${createdExercise.data.id}`,
       {
         method: "PUT",
         body: JSON.stringify({

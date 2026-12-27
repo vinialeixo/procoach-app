@@ -36,7 +36,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 				+ "inegociável de nunca sobrescrever: alterações geram uma nova versão encadeada e exclusões são "
 				+ "sempre soft-delete.")
 @RestController
-@RequestMapping("/api/training/periodizations")
+@RequestMapping("/api/v1/training/periodizations")
 public class PeriodizationController {
 
 	private final CreatePeriodizationUseCase createPeriodizationUseCase;

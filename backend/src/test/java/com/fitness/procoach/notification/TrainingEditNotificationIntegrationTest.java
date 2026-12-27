@@ -56,21 +56,21 @@ class TrainingEditNotificationIntegrationTest {
 	}
 
 	private String createTraining(String coach, String athleteId) throws Exception {
-		String periodizationId = id(mockMvc.perform(post("/api/training/periodizations")
+		String periodizationId = id(mockMvc.perform(post("/api/v1/training/periodizations")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"athleteId\": \"%s\", \"name\": \"Macrociclo\", \"startDate\": \"2026-09-07\", \"endDate\": \"2026-11-29\" }"
 								.formatted(athleteId)))
 				.andExpect(status().isCreated())
 				.andReturn());
-		String planId = id(mockMvc.perform(post("/api/training/plans")
+		String planId = id(mockMvc.perform(post("/api/v1/training/plans")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"athleteId\": \"%s\", \"periodizationId\": \"%s\", \"name\": \"Plano 1\" }"
 								.formatted(athleteId, periodizationId)))
 				.andExpect(status().isCreated())
 				.andReturn());
-		return id(mockMvc.perform(post("/api/training/trainings")
+		return id(mockMvc.perform(post("/api/v1/training/trainings")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -81,7 +81,7 @@ class TrainingEditNotificationIntegrationTest {
 	}
 
 	private String addCustomExercise(String coach, String trainingId, String name, int orderIndex) throws Exception {
-		MvcResult result = mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		MvcResult result = mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -97,7 +97,7 @@ class TrainingEditNotificationIntegrationTest {
 	}
 
 	private void transition(String coach, String trainingId, String target) throws Exception {
-		mockMvc.perform(post("/api/training/trainings/{id}/transition", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/transition", trainingId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"targetStatus\": \"%s\" }".formatted(target)))
@@ -111,7 +111,7 @@ class TrainingEditNotificationIntegrationTest {
 
 	private ResultActions edit(String coach, String trainingId, String prescriptionId, String name, int sets,
 			int repetitions, String load) throws Exception {
-		return mockMvc.perform(put("/api/training/trainings/{id}/exercises/{pid}", trainingId, prescriptionId)
+		return mockMvc.perform(put("/api/v1/training/trainings/{id}/exercises/{pid}", trainingId, prescriptionId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -127,14 +127,14 @@ class TrainingEditNotificationIntegrationTest {
 	}
 
 	private void publishNewPlan(String coach, String athleteId, String planName) throws Exception {
-		String periodizationId = id(mockMvc.perform(post("/api/training/periodizations")
+		String periodizationId = id(mockMvc.perform(post("/api/v1/training/periodizations")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"athleteId\": \"%s\", \"name\": \"Macrociclo\", \"startDate\": \"2026-09-07\", \"endDate\": \"2026-11-29\" }"
 								.formatted(athleteId)))
 				.andExpect(status().isCreated())
 				.andReturn());
-		String planId = id(mockMvc.perform(post("/api/training/plans")
+		String planId = id(mockMvc.perform(post("/api/v1/training/plans")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"athleteId\": \"%s\", \"periodizationId\": \"%s\", \"name\": \"%s\" }"
@@ -142,7 +142,7 @@ class TrainingEditNotificationIntegrationTest {
 				.andExpect(status().isCreated())
 				.andReturn());
 		for (String target : java.util.List.of("IN_REVIEW", "ACTIVE")) {
-			mockMvc.perform(post("/api/training/plans/{id}/transition", planId)
+			mockMvc.perform(post("/api/v1/training/plans/{id}/transition", planId)
 							.header("Authorization", bearer(coach))
 							.contentType(MediaType.APPLICATION_JSON)
 							.content("{ \"targetStatus\": \"%s\" }".formatted(target)))
@@ -202,7 +202,7 @@ class TrainingEditNotificationIntegrationTest {
 		String second = addCustomExercise(coach, trainingId, "Agachamento", 1);
 		activate(coach, trainingId);
 
-		mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -211,18 +211,18 @@ class TrainingEditNotificationIntegrationTest {
 								  "restSeconds": 90 }
 								"""))
 				.andExpect(status().isConflict());
-		mockMvc.perform(put("/api/training/trainings/{id}/exercises/reorder", trainingId)
+		mockMvc.perform(put("/api/v1/training/trainings/{id}/exercises/reorder", trainingId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"orderedPrescriptionIds\": [\"%s\", \"%s\"] }".formatted(second, first)))
 				.andExpect(status().isConflict());
-		mockMvc.perform(delete("/api/training/trainings/{id}/exercises/{pid}", trainingId, first)
+		mockMvc.perform(delete("/api/v1/training/trainings/{id}/exercises/{pid}", trainingId, first)
 						.header("Authorization", bearer(coach)))
 				.andExpect(status().isConflict());
 	}
 
 	private String findId(String coach, String trainingId, String name) throws Exception {
-		MvcResult result = mockMvc.perform(get("/api/training/trainings/{id}", trainingId)
+		MvcResult result = mockMvc.perform(get("/api/v1/training/trainings/{id}", trainingId)
 						.header("Authorization", bearer(coach)))
 				.andExpect(status().isOk())
 				.andReturn();
@@ -296,7 +296,7 @@ class TrainingEditNotificationIntegrationTest {
 		String prescriptionId = addCustomExercise(coachA, trainingId, "Supino", 0);
 
 		edit(coachB, trainingId, prescriptionId, "Supino", 5, 12, "60.0").andExpect(status().isNotFound());
-		mockMvc.perform(delete("/api/training/trainings/{id}/exercises/{pid}", trainingId, prescriptionId)
+		mockMvc.perform(delete("/api/v1/training/trainings/{id}/exercises/{pid}", trainingId, prescriptionId)
 						.header("Authorization", bearer(coachB)))
 				.andExpect(status().isNotFound());
 	}
@@ -350,7 +350,7 @@ class TrainingEditNotificationIntegrationTest {
 		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
 		String athleteId = registerAthlete(mockMvc, coach);
 		String athlete = athleteToken(athleteId);
-		String v1 = id(mockMvc.perform(post("/api/library/exercises")
+		String v1 = id(mockMvc.perform(post("/api/v1/library/exercises")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -361,7 +361,7 @@ class TrainingEditNotificationIntegrationTest {
 				.andExpect(status().isCreated())
 				.andReturn());
 		String trainingId = createTraining(coach, athleteId);
-		MvcResult added = mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		MvcResult added = mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -372,7 +372,7 @@ class TrainingEditNotificationIntegrationTest {
 				.andExpect(status().isOk())
 				.andReturn();
 		String prescriptionId = JsonPath.read(added.getResponse().getContentAsString(), "$.exercises[0].id");
-		String v2 = id(mockMvc.perform(put("/api/library/exercises/{id}", v1)
+		String v2 = id(mockMvc.perform(put("/api/v1/library/exercises/{id}", v1)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -383,12 +383,12 @@ class TrainingEditNotificationIntegrationTest {
 				.andExpect(status().isOk())
 				.andReturn());
 
-		mockMvc.perform(get("/api/training/trainings/{id}", trainingId).header("Authorization", bearer(coach)))
+		mockMvc.perform(get("/api/v1/training/trainings/{id}", trainingId).header("Authorization", bearer(coach)))
 				.andExpect(jsonPath("$.exercises[0].newerVersionAvailable").value(true))
 				.andExpect(jsonPath("$.exercises[0].currentExerciseId").value(v2));
 
 		// O coach manda o currentExerciseId e o nome da versão nova.
-		mockMvc.perform(put("/api/training/trainings/{id}/exercises/{pid}", trainingId, prescriptionId)
+		mockMvc.perform(put("/api/v1/training/trainings/{id}/exercises/{pid}", trainingId, prescriptionId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""

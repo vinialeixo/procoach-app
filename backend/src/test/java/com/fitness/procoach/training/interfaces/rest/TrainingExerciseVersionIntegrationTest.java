@@ -40,7 +40,7 @@ class TrainingExerciseVersionIntegrationTest {
 	}
 
 	private String createLibraryExercise(String coach, String name) throws Exception {
-		return id(mockMvc.perform(post("/api/library/exercises")
+		return id(mockMvc.perform(post("/api/v1/library/exercises")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -53,7 +53,7 @@ class TrainingExerciseVersionIntegrationTest {
 	}
 
 	private String editLibraryExercise(String coach, String exerciseId, String name) throws Exception {
-		return id(mockMvc.perform(put("/api/library/exercises/{id}", exerciseId)
+		return id(mockMvc.perform(put("/api/v1/library/exercises/{id}", exerciseId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -66,21 +66,21 @@ class TrainingExerciseVersionIntegrationTest {
 	}
 
 	private String createTraining(String coach, String athleteId) throws Exception {
-		String periodizationId = id(mockMvc.perform(post("/api/training/periodizations")
+		String periodizationId = id(mockMvc.perform(post("/api/v1/training/periodizations")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"athleteId\": \"%s\", \"name\": \"Macrociclo\", \"startDate\": \"2026-09-07\", \"endDate\": \"2026-11-29\" }"
 								.formatted(athleteId)))
 				.andExpect(status().isCreated())
 				.andReturn());
-		String planId = id(mockMvc.perform(post("/api/training/plans")
+		String planId = id(mockMvc.perform(post("/api/v1/training/plans")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"athleteId\": \"%s\", \"periodizationId\": \"%s\", \"name\": \"Plano 1\" }"
 								.formatted(athleteId, periodizationId)))
 				.andExpect(status().isCreated())
 				.andReturn());
-		return id(mockMvc.perform(post("/api/training/trainings")
+		return id(mockMvc.perform(post("/api/v1/training/trainings")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -92,7 +92,7 @@ class TrainingExerciseVersionIntegrationTest {
 
 	private void addLibraryExercise(String coach, String trainingId, String exerciseId, int orderIndex)
 			throws Exception {
-		mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -112,7 +112,7 @@ class TrainingExerciseVersionIntegrationTest {
 		addLibraryExercise(coach, trainingId, v1, 0);
 
 		// Versão corrente: sem aviso.
-		mockMvc.perform(get("/api/training/trainings/{id}", trainingId).header("Authorization", bearer(coach)))
+		mockMvc.perform(get("/api/v1/training/trainings/{id}", trainingId).header("Authorization", bearer(coach)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.exercises[0].exerciseVersion").value(1))
 				.andExpect(jsonPath("$.exercises[0].newerVersionAvailable").value(false))
@@ -121,7 +121,7 @@ class TrainingExerciseVersionIntegrationTest {
 		String v2 = editLibraryExercise(coach, v1, "Supino reto com halteres");
 
 		// A prescrição segue na v1, mas indica a versão corrente.
-		mockMvc.perform(get("/api/training/trainings/{id}", trainingId).header("Authorization", bearer(coach)))
+		mockMvc.perform(get("/api/v1/training/trainings/{id}", trainingId).header("Authorization", bearer(coach)))
 				.andExpect(jsonPath("$.exercises[0].exerciseId").value(v1))
 				.andExpect(jsonPath("$.exercises[0].exerciseVersion").value(1))
 				.andExpect(jsonPath("$.exercises[0].newerVersionAvailable").value(true))
@@ -139,7 +139,7 @@ class TrainingExerciseVersionIntegrationTest {
 		String v2 = editLibraryExercise(coach, v1, "Supino inclinado");
 		String v3 = editLibraryExercise(coach, v2, "Supino declinado");
 
-		mockMvc.perform(get("/api/training/trainings/{id}", trainingId).header("Authorization", bearer(coach)))
+		mockMvc.perform(get("/api/v1/training/trainings/{id}", trainingId).header("Authorization", bearer(coach)))
 				.andExpect(jsonPath("$.exercises[0].newerVersionAvailable").value(true))
 				.andExpect(jsonPath("$.exercises[0].currentExerciseId").value(v3));
 	}
@@ -149,7 +149,7 @@ class TrainingExerciseVersionIntegrationTest {
 		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
 		String athleteId = registerAthlete(mockMvc, coach);
 		String trainingId = createTraining(coach, athleteId);
-		mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -159,7 +159,7 @@ class TrainingExerciseVersionIntegrationTest {
 								"""))
 				.andExpect(status().isOk());
 
-		mockMvc.perform(get("/api/training/trainings/{id}", trainingId).header("Authorization", bearer(coach)))
+		mockMvc.perform(get("/api/v1/training/trainings/{id}", trainingId).header("Authorization", bearer(coach)))
 				.andExpect(jsonPath("$.exercises[0].newerVersionAvailable").value(false))
 				.andExpect(jsonPath("$.exercises[0].exerciseVersion").doesNotExist());
 	}
@@ -173,7 +173,7 @@ class TrainingExerciseVersionIntegrationTest {
 		addLibraryExercise(coach, trainingId, v1, 0);
 		editLibraryExercise(coach, v1, "Supino reto com halteres");
 
-		mockMvc.perform(get("/api/training/trainings/athlete/{id}", athleteId)
+		mockMvc.perform(get("/api/v1/training/trainings/athlete/{id}", athleteId)
 						.header("Authorization", bearer(coach)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].exercises[0].newerVersionAvailable").value(true));
@@ -188,11 +188,11 @@ class TrainingExerciseVersionIntegrationTest {
 		addLibraryExercise(coach, trainingId, v1, 0);
 		String v2 = editLibraryExercise(coach, v1, "Supino reto com halteres");
 
-		mockMvc.perform(delete("/api/library/exercises/{id}", v2).header("Authorization", bearer(coach)))
+		mockMvc.perform(delete("/api/v1/library/exercises/{id}", v2).header("Authorization", bearer(coach)))
 				.andExpect(status().isNoContent());
 
 		// A sucessora foi removida: não há versão corrente para sugerir.
-		mockMvc.perform(get("/api/training/trainings/{id}", trainingId).header("Authorization", bearer(coach)))
+		mockMvc.perform(get("/api/v1/training/trainings/{id}", trainingId).header("Authorization", bearer(coach)))
 				.andExpect(jsonPath("$.exercises[0].newerVersionAvailable").value(false));
 	}
 }

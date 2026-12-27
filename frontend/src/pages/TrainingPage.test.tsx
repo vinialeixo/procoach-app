@@ -74,22 +74,22 @@ function setupMocks() {
     if (url === "/athletes") {
       return Promise.resolve({ data: mockAthletes });
     }
-    if (url.includes("/api/training/periodizations/athlete/ath-1")) {
+    if (url.includes("/api/v1/training/periodizations/athlete/ath-1")) {
       return Promise.resolve({ data: mockPeriodizations });
     }
-    if (url.includes("/api/training/plans/athlete/ath-1")) {
+    if (url.includes("/api/v1/training/plans/athlete/ath-1")) {
       return Promise.resolve({ data: mockPlans });
     }
-    if (url.includes("/api/training/trainings/athlete/ath-1")) {
+    if (url.includes("/api/v1/training/trainings/athlete/ath-1")) {
       if (!requestConfig?.params?.planId || requestConfig.params.planId === "plan-1") {
         return Promise.resolve({ data: mockSessions });
       }
       return Promise.resolve({ data: [] });
     }
-    if (url.includes("/api/training/trainings/periodization/per-1")) {
+    if (url.includes("/api/v1/training/trainings/periodization/per-1")) {
       return Promise.resolve({ data: mockSessions });
     }
-    if (url.includes("/api/library/exercises")) {
+    if (url.includes("/api/v1/library/exercises")) {
       return Promise.resolve({ data: [] });
     }
     return Promise.resolve({ data: [] });
@@ -291,7 +291,7 @@ describe("TrainingPage (Issues #39, #40, #41)", () => {
 
     await waitFor(() => {
       expect(apiClient.post).toHaveBeenCalledWith(
-        "/api/training/plans/plan-1/versions",
+        "/api/v1/training/plans/plan-1/versions",
         expect.objectContaining({
           copySessions: true,
         }),
@@ -346,7 +346,7 @@ describe("TrainingPage (Issues #39, #40, #41)", () => {
 
     await waitFor(() => {
       expect(apiClient.post).toHaveBeenCalledWith(
-        "/api/training/plans/plan-1/versions",
+        "/api/v1/training/plans/plan-1/versions",
         expect.objectContaining({
           copySessions: false,
         }),
@@ -378,7 +378,7 @@ describe("TrainingPage (Issues #39, #40, #41)", () => {
 
     // Garante que a requisição de treinos foi feita diretamente por atleta e planId
     expect(apiClient.get).toHaveBeenCalledWith(
-      "/api/training/trainings/athlete/ath-1",
+      "/api/v1/training/trainings/athlete/ath-1",
       expect.objectContaining({
         params: { planId: "plan-1" },
       })
@@ -388,7 +388,7 @@ describe("TrainingPage (Issues #39, #40, #41)", () => {
     const calledUrls = vi.mocked(apiClient.get).mock.calls.map((call) => call[0]);
     expect(
       calledUrls.some((url) =>
-        url.includes("/api/training/trainings/periodization/per-1")
+        url.includes("/api/v1/training/trainings/periodization/per-1")
       )
     ).toBe(false);
   });

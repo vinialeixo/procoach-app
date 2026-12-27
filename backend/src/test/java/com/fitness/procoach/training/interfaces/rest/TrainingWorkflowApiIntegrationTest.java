@@ -60,7 +60,7 @@ class TrainingWorkflowApiIntegrationTest {
 	}
 
 	private String createPeriodization(String coach, String athleteId) throws Exception {
-		return id(mockMvc.perform(post("/api/training/periodizations")
+		return id(mockMvc.perform(post("/api/v1/training/periodizations")
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -71,7 +71,7 @@ class TrainingWorkflowApiIntegrationTest {
 	}
 
 	private String createPlan(String coach, String athleteId, String periodizationId) throws Exception {
-		return id(mockMvc.perform(post("/api/training/plans")
+		return id(mockMvc.perform(post("/api/v1/training/plans")
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"athleteId\": \"%s\", \"periodizationId\": \"%s\", \"name\": \"Plano de hipertrofia\" }"
@@ -82,7 +82,7 @@ class TrainingWorkflowApiIntegrationTest {
 
 	private String createTraining(String coach, String athleteId, String periodizationId, String planId)
 			throws Exception {
-		return id(mockMvc.perform(post("/api/training/trainings")
+		return id(mockMvc.perform(post("/api/v1/training/trainings")
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -94,7 +94,7 @@ class TrainingWorkflowApiIntegrationTest {
 	}
 
 	private String createLibraryExercise(String coach, String name) throws Exception {
-		return id(mockMvc.perform(post("/api/library/exercises")
+		return id(mockMvc.perform(post("/api/v1/library/exercises")
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -111,7 +111,7 @@ class TrainingWorkflowApiIntegrationTest {
 	private String addLibraryExercise(String coach, String trainingId, String exerciseId, int orderIndex)
 			throws Exception {
 		MvcResult result = mockMvc
-			.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+			.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -135,7 +135,7 @@ class TrainingWorkflowApiIntegrationTest {
 		String planId = createPlan(coach, athleteId, periodizationId);
 
 		// Sem periodizationId: Bean Validation bloqueia (400).
-		mockMvc.perform(post("/api/training/trainings")
+		mockMvc.perform(post("/api/v1/training/trainings")
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -145,7 +145,7 @@ class TrainingWorkflowApiIntegrationTest {
 			.andExpect(jsonPath("$.fields.periodizationId").value("periodizationId é obrigatório"));
 
 		// Sem planId (T-067): Bean Validation bloqueia (400).
-		mockMvc.perform(post("/api/training/trainings")
+		mockMvc.perform(post("/api/v1/training/trainings")
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -156,7 +156,7 @@ class TrainingWorkflowApiIntegrationTest {
 			.andExpect(jsonPath("$.fields.planId").value("planId é obrigatório"));
 
 		// Com periodização e plano: 201, vinculado e nascendo em rascunho.
-		mockMvc.perform(post("/api/training/trainings")
+		mockMvc.perform(post("/api/v1/training/trainings")
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -180,7 +180,7 @@ class TrainingWorkflowApiIntegrationTest {
 		String trainingId = createTraining(coach, athleteId, periodizationId, planId);
 		String exerciseId = createLibraryExercise(coach, "Supino reto com barra");
 
-		mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -203,7 +203,7 @@ class TrainingWorkflowApiIntegrationTest {
 			.andExpect(jsonPath("$.exercises[0].notes").value("Cadência controlada na fase excêntrica."));
 
 		// Cronograma completo: consulta por periodização...
-		mockMvc.perform(get("/api/training/trainings/periodization/{id}", periodizationId)
+		mockMvc.perform(get("/api/v1/training/trainings/periodization/{id}", periodizationId)
 				.header("Authorization", bearer(coach)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$[0].id").value(trainingId))
@@ -214,7 +214,7 @@ class TrainingWorkflowApiIntegrationTest {
 			.andExpect(jsonPath("$[0].exercises[0].exerciseId").value(exerciseId));
 
 		// ...e por atleta (visão consolidada do cronograma).
-		mockMvc.perform(get("/api/training/trainings/athlete/{id}", athleteId)
+		mockMvc.perform(get("/api/v1/training/trainings/athlete/{id}", athleteId)
 				.header("Authorization", bearer(coach)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.length()").value(1))
@@ -234,7 +234,7 @@ class TrainingWorkflowApiIntegrationTest {
 		String[][] invalidos = { { "sets", "0" }, { "repetitions", "-2" },
 				{ "intensityValue", "-1" }, { "restSeconds", "0" } };
 		for (String[] campo : invalidos) {
-			mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+			mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 					.header("Authorization", bearer(coach))
 					.contentType(MediaType.APPLICATION_JSON)
 					.content("""
@@ -247,7 +247,7 @@ class TrainingWorkflowApiIntegrationTest {
 		}
 
 		// T-113: load = 0 é válido (peso corporal), mas carga negativa continua rejeitada com 400.
-		mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -272,7 +272,7 @@ class TrainingWorkflowApiIntegrationTest {
 		String segundo = addLibraryExercise(coach, trainingId, exerciseId, 1);
 
 		// Lista vazia é rejeitada (Bean Validation).
-		mockMvc.perform(put("/api/training/trainings/{id}/exercises/reorder", trainingId)
+		mockMvc.perform(put("/api/v1/training/trainings/{id}/exercises/reorder", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"orderedPrescriptionIds\": [] }"))
@@ -280,7 +280,7 @@ class TrainingWorkflowApiIntegrationTest {
 			.andExpect(jsonPath("$.fields.orderedPrescriptionIds").exists());
 
 		// Troca a ordem de execução: B passa a vir primeiro.
-		mockMvc.perform(put("/api/training/trainings/{id}/exercises/reorder", trainingId)
+		mockMvc.perform(put("/api/v1/training/trainings/{id}/exercises/reorder", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"orderedPrescriptionIds\": [\"%s\", \"%s\"] }".formatted(segundo, primeiro)))
@@ -302,7 +302,7 @@ class TrainingWorkflowApiIntegrationTest {
 		String trainingId = createTraining(coach, athleteId, periodizationId, planId);
 
 		// AC1: coach adiciona exercício que não existe na biblioteca.
-		mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -316,7 +316,7 @@ class TrainingWorkflowApiIntegrationTest {
 			.andExpect(jsonPath("$.exercises[0].exerciseName").value("Rosca personalizada do coach"));
 
 		// AC2: mesmos campos obrigatórios — nome em branco é rejeitado.
-		mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -328,7 +328,7 @@ class TrainingWorkflowApiIntegrationTest {
 			.andExpect(jsonPath("$.error").value(containsString("exerciseName must not be blank")));
 
 		// AC3: personalizado fica no perfil do coach — não entra na biblioteca.
-		mockMvc.perform(get("/api/library/exercises")
+		mockMvc.perform(get("/api/v1/library/exercises")
 				.header("Authorization", bearer(coach))
 				.param("name", "Rosca personalizada"))
 			.andExpect(status().isOk())
@@ -346,7 +346,7 @@ class TrainingWorkflowApiIntegrationTest {
 		String trainingId = createTraining(coach, athleteId, periodizationId, planId);
 
 		// Transição inválida: DRAFT → ACTIVE é bloqueada (409).
-		mockMvc.perform(post("/api/training/trainings/{id}/transition", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/transition", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"targetStatus\": \"ACTIVE\" }"))
@@ -354,19 +354,19 @@ class TrainingWorkflowApiIntegrationTest {
 			.andExpect(jsonPath("$.error").isNotEmpty());
 
 		// Fluxo válido completo: DRAFT → IN_REVIEW → ACTIVE → FINISHED.
-		mockMvc.perform(post("/api/training/trainings/{id}/transition", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/transition", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"targetStatus\": \"IN_REVIEW\" }"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.status").value("IN_REVIEW"));
-		mockMvc.perform(post("/api/training/trainings/{id}/transition", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/transition", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"targetStatus\": \"ACTIVE\" }"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.status").value("ACTIVE"));
-		mockMvc.perform(post("/api/training/trainings/{id}/transition", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/transition", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"targetStatus\": \"FINISHED\" }"))
@@ -374,14 +374,14 @@ class TrainingWorkflowApiIntegrationTest {
 			.andExpect(jsonPath("$.status").value("FINISHED"));
 
 		// De FINALIZADO nenhuma transição é permitida...
-		mockMvc.perform(post("/api/training/trainings/{id}/transition", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/transition", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"targetStatus\": \"ACTIVE\" }"))
 			.andExpect(status().isConflict());
 
 		// ...e o treino finalizado não aceita mais edições (409).
-		mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -406,12 +406,12 @@ class TrainingWorkflowApiIntegrationTest {
 		String segundo = addLibraryExercise(coach, trainingId, exerciseId, 1);
 
 		// Reordenação e mudança de status do treino também devem ficar no histórico.
-		mockMvc.perform(put("/api/training/trainings/{id}/exercises/reorder", trainingId)
+		mockMvc.perform(put("/api/v1/training/trainings/{id}/exercises/reorder", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"orderedPrescriptionIds\": [\"%s\", \"%s\"] }".formatted(segundo, primeiro)))
 			.andExpect(status().isOk());
-		mockMvc.perform(post("/api/training/trainings/{id}/transition", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/transition", trainingId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"targetStatus\": \"IN_REVIEW\" }"))
@@ -419,7 +419,7 @@ class TrainingWorkflowApiIntegrationTest {
 
 		// Nova versão do plano: encadeada (v2 → previousVersionId = v1), nunca sobrescreve.
 		MvcResult result = mockMvc
-			.perform(post("/api/training/plans/{id}/versions", planId)
+			.perform(post("/api/v1/training/plans/{id}/versions", planId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -434,7 +434,7 @@ class TrainingWorkflowApiIntegrationTest {
 		String v2Id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
 
 		// A v1 permanece legível e intacta (somente leitura).
-		mockMvc.perform(get("/api/training/plans/{id}", planId).header("Authorization", bearer(coach)))
+		mockMvc.perform(get("/api/v1/training/plans/{id}", planId).header("Authorization", bearer(coach)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.version").value(1))
 			.andExpect(jsonPath("$.name").value("Plano de hipertrofia"))
@@ -449,7 +449,7 @@ class TrainingWorkflowApiIntegrationTest {
 
 		// Cada versão na cadeia tem id próprio — a v2 não é a v1 sobrescrita.
 		String v1Id = JsonPath.read(mockMvc
-			.perform(get("/api/training/plans/{id}", planId).header("Authorization", bearer(coach)))
+			.perform(get("/api/v1/training/plans/{id}", planId).header("Authorization", bearer(coach)))
 			.andReturn()
 			.getResponse()
 			.getContentAsString(), "$.id");

@@ -41,7 +41,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 				+ "inegociável de nunca sobrescrever: alterações geram uma nova versão encadeada e exclusões são "
 				+ "sempre soft-delete.")
 @RestController
-@RequestMapping("/api/training/plans")
+@RequestMapping("/api/v1/training/plans")
 public class TrainingPlanController {
 
 	private final CreateTrainingPlanUseCase createTrainingPlanUseCase;

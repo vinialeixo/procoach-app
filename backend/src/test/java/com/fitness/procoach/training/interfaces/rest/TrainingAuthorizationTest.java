@@ -98,7 +98,7 @@ class TrainingAuthorizationTest {
 	// ---- helpers de criação (retornam o id do recurso criado) ----
 
 	private String createPeriodization(String token, String athleteId) throws Exception {
-		MvcResult created = mockMvc.perform(post("/api/training/periodizations")
+		MvcResult created = mockMvc.perform(post("/api/v1/training/periodizations")
 						.header("Authorization", bearer(token))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(periodizationJson(athleteId)))
@@ -108,7 +108,7 @@ class TrainingAuthorizationTest {
 	}
 
 	private String createPlan(String token, String athleteId, String periodizationId) throws Exception {
-		MvcResult created = mockMvc.perform(post("/api/training/plans")
+		MvcResult created = mockMvc.perform(post("/api/v1/training/plans")
 						.header("Authorization", bearer(token))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(planJson(athleteId, periodizationId)))
@@ -123,7 +123,7 @@ class TrainingAuthorizationTest {
 
 	private String createTraining(String token, String athleteId, String periodizationId, String planId)
 			throws Exception {
-		MvcResult created = mockMvc.perform(post("/api/training/trainings")
+		MvcResult created = mockMvc.perform(post("/api/v1/training/trainings")
 						.header("Authorization", bearer(token))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(trainingJson(athleteId, periodizationId, planId)))
@@ -137,7 +137,7 @@ class TrainingAuthorizationTest {
 		String coachToken = registerCoach(mockMvc, uniqueEmail("coach"));
 		String athleteId = registerAthlete(mockMvc, coachToken);
 
-		mockMvc.perform(post("/api/training/periodizations")
+		mockMvc.perform(post("/api/v1/training/periodizations")
 						.header("Authorization", bearer(coachToken))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(periodizationJson(athleteId)))
@@ -151,7 +151,7 @@ class TrainingAuthorizationTest {
 		String athleteOfA = registerAthlete(mockMvc, coachA);
 
 		// Coach B tenta criar periodização para um atleta do coach A -> 404 (service valida posse, não vaza existência).
-		mockMvc.perform(post("/api/training/periodizations")
+		mockMvc.perform(post("/api/v1/training/periodizations")
 						.header("Authorization", bearer(coachB))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(periodizationJson(athleteOfA)))
@@ -165,7 +165,7 @@ class TrainingAuthorizationTest {
 		String athleteOfA = registerAthlete(mockMvc, coachA);
 
 		// Coach B tenta ler as periodizações de um atleta do coach A -> 403 (guard valida posse via SpEL).
-		mockMvc.perform(get("/api/training/periodizations/athlete/{athleteId}", athleteOfA)
+		mockMvc.perform(get("/api/v1/training/periodizations/athlete/{athleteId}", athleteOfA)
 						.header("Authorization", bearer(coachB)))
 				.andExpect(status().isForbidden());
 	}
@@ -180,7 +180,7 @@ class TrainingAuthorizationTest {
 		// = coach B) e o atleta não pertence a B -> 404 (service valida posse, não vaza existência).
 		String forged = periodizationJson(athleteOfA)
 				.replace("{", "{\"coachId\": \"%s\",".formatted(java.util.UUID.randomUUID().toString()));
-		mockMvc.perform(post("/api/training/periodizations")
+		mockMvc.perform(post("/api/v1/training/periodizations")
 						.header("Authorization", bearer(coachB))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(forged))
@@ -196,7 +196,7 @@ class TrainingAuthorizationTest {
 		String periodizationId = createPeriodization(coachA, athleteOfA);
 
 		// Coach A lê a própria periodização pelo id -> 200.
-		mockMvc.perform(get("/api/training/periodizations/{id}", periodizationId)
+		mockMvc.perform(get("/api/v1/training/periodizations/{id}", periodizationId)
 						.header("Authorization", bearer(coachA)))
 				.andExpect(status().isOk());
 	}
@@ -209,7 +209,7 @@ class TrainingAuthorizationTest {
 		String periodizationId = createPeriodization(coachA, athleteOfA);
 
 		// Coach B consulta a periodização do atleta do coach A pelo id -> 404 (service valida posse, não vaza existência).
-		mockMvc.perform(get("/api/training/periodizations/{id}", periodizationId)
+		mockMvc.perform(get("/api/v1/training/periodizations/{id}", periodizationId)
 						.header("Authorization", bearer(coachB)))
 				.andExpect(status().isNotFound());
 	}
@@ -223,7 +223,7 @@ class TrainingAuthorizationTest {
 		String planId = createPlan(coachA, athleteOfA, periodizationId);
 
 		// Coach B consulta o plano do atleta do coach A pelo id -> 404 (service valida posse, não vaza existência).
-		mockMvc.perform(get("/api/training/plans/{id}", planId)
+		mockMvc.perform(get("/api/v1/training/plans/{id}", planId)
 						.header("Authorization", bearer(coachB)))
 				.andExpect(status().isNotFound());
 	}
@@ -237,7 +237,7 @@ class TrainingAuthorizationTest {
 		String planId = createPlan(coachA, athleteOfA, periodizationId);
 
 		// Coach B tenta criar versão do plano do coach A pelo id -> 404 (service valida posse, não vaza existência).
-		mockMvc.perform(post("/api/training/plans/{id}/versions", planId)
+		mockMvc.perform(post("/api/v1/training/plans/{id}/versions", planId)
 						.header("Authorization", bearer(coachB))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -258,7 +258,7 @@ class TrainingAuthorizationTest {
 		String planId = createPlan(coachA, athleteOfA, periodizationId);
 
 		// Coach B tenta transicionar o plano do coach A pelo id -> 404 (service valida posse, não vaza existência).
-		mockMvc.perform(post("/api/training/plans/{id}/transition", planId)
+		mockMvc.perform(post("/api/v1/training/plans/{id}/transition", planId)
 						.header("Authorization", bearer(coachB))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -278,7 +278,7 @@ class TrainingAuthorizationTest {
 		String planId = createPlan(coachA, athleteOfA, periodizationId);
 
 		// Coach B tenta remover o plano do coach A pelo id -> 404 (service valida posse, não vaza existência).
-		mockMvc.perform(delete("/api/training/plans/{id}", planId)
+		mockMvc.perform(delete("/api/v1/training/plans/{id}", planId)
 						.header("Authorization", bearer(coachB)))
 				.andExpect(status().isNotFound());
 	}
@@ -292,7 +292,7 @@ class TrainingAuthorizationTest {
 		String trainingId = createTraining(coachA, athleteOfA, periodizationId);
 
 		// Coach B consulta o treino do atleta do coach A pelo id -> 404 (service valida posse, não vaza existência).
-		mockMvc.perform(get("/api/training/trainings/{id}", trainingId)
+		mockMvc.perform(get("/api/v1/training/trainings/{id}", trainingId)
 						.header("Authorization", bearer(coachB)))
 				.andExpect(status().isNotFound());
 	}
@@ -306,7 +306,7 @@ class TrainingAuthorizationTest {
 		createTraining(coachA, athleteOfA, periodizationId);
 
 		// Coach B lista os treinos da periodização do coach A pelo id -> 404 (service valida posse, não vaza existência).
-		mockMvc.perform(get("/api/training/trainings/periodization/{periodizationId}", periodizationId)
+		mockMvc.perform(get("/api/v1/training/trainings/periodization/{periodizationId}", periodizationId)
 						.header("Authorization", bearer(coachB)))
 				.andExpect(status().isNotFound());
 	}
@@ -320,7 +320,7 @@ class TrainingAuthorizationTest {
 		String trainingId = createTraining(coachA, athleteOfA, periodizationId);
 
 		// Coach B tenta prescrever exercício no treino do coach A pelo id -> 404 (service valida posse, não vaza existência).
-		mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 						.header("Authorization", bearer(coachB))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(exerciseJson()))
@@ -336,7 +336,7 @@ class TrainingAuthorizationTest {
 		String trainingId = createTraining(coachA, athleteOfA, periodizationId);
 
 		// Coach B tenta reordenar os exercícios do treino do coach A pelo id -> 404 (service valida posse, não vaza existência).
-		mockMvc.perform(put("/api/training/trainings/{id}/exercises/reorder", trainingId)
+		mockMvc.perform(put("/api/v1/training/trainings/{id}/exercises/reorder", trainingId)
 						.header("Authorization", bearer(coachB))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -356,7 +356,7 @@ class TrainingAuthorizationTest {
 		String trainingId = createTraining(coachA, athleteOfA, periodizationId);
 
 		// Coach B tenta transicionar o treino do coach A pelo id -> 404 (service valida posse, não vaza existência).
-		mockMvc.perform(post("/api/training/trainings/{id}/transition", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/transition", trainingId)
 						.header("Authorization", bearer(coachB))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -376,7 +376,7 @@ class TrainingAuthorizationTest {
 		String trainingId = createTraining(coachA, athleteOfA, periodizationId);
 
 		// Coach B tenta remover o treino do coach A pelo id -> 404 (service valida posse, não vaza existência).
-		mockMvc.perform(delete("/api/training/trainings/{id}", trainingId)
+		mockMvc.perform(delete("/api/v1/training/trainings/{id}", trainingId)
 						.header("Authorization", bearer(coachB)))
 				.andExpect(status().isNotFound());
 	}
@@ -394,12 +394,12 @@ class TrainingAuthorizationTest {
 		String planOfB = createPlan(coachB, athleteOfB, createPeriodization(coachB, athleteOfB));
 
 		// Coach B usa o próprio atleta e o próprio plano, mas a periodização do coach A -> 404 (service valida posse, não vaza existência).
-		mockMvc.perform(post("/api/training/trainings")
+		mockMvc.perform(post("/api/v1/training/trainings")
 						.header("Authorization", bearer(coachB))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(trainingJson(athleteOfB, periodizationOfA, planOfB)))
 				.andExpect(status().isNotFound());
-		mockMvc.perform(post("/api/training/plans")
+		mockMvc.perform(post("/api/v1/training/plans")
 						.header("Authorization", bearer(coachB))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(planJson(athleteOfB, periodizationOfA)))
@@ -410,7 +410,7 @@ class TrainingAuthorizationTest {
 	void treinoInexistenteRetorna404eNao400() throws Exception {
 		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
 
-		mockMvc.perform(post("/api/training/trainings/{id}/exercises", java.util.UUID.randomUUID())
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", java.util.UUID.randomUUID())
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(exerciseJson()))
@@ -421,7 +421,7 @@ class TrainingAuthorizationTest {
 	void corpoSemCamposObrigatoriosRetorna400() throws Exception {
 		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
 
-		mockMvc.perform(post("/api/training/periodizations")
+		mockMvc.perform(post("/api/v1/training/periodizations")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{}"))
@@ -459,22 +459,22 @@ class TrainingAuthorizationTest {
 		String planId = createPlan(coach, athleteId, createPeriodization(coach, athleteId));
 
 		// Rascunho: o coach vê, o atleta não.
-		mockMvc.perform(get("/api/training/plans/athlete/{id}", athleteId).header("Authorization", bearer(coach)))
+		mockMvc.perform(get("/api/v1/training/plans/athlete/{id}", athleteId).header("Authorization", bearer(coach)))
 				.andExpect(jsonPath("$.length()").value(1));
-		mockMvc.perform(get("/api/training/plans/athlete/{id}", athleteId)
+		mockMvc.perform(get("/api/v1/training/plans/athlete/{id}", athleteId)
 						.header("Authorization", bearer(athleteToken)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$").isEmpty());
-		mockMvc.perform(get("/api/training/plans/athlete/{id}/latest", athleteId)
+		mockMvc.perform(get("/api/v1/training/plans/athlete/{id}/latest", athleteId)
 						.header("Authorization", bearer(athleteToken)))
 				.andExpect(status().isNotFound());
 
-		activate(coach, "/api/training/plans", planId);
+		activate(coach, "/api/v1/training/plans", planId);
 
-		mockMvc.perform(get("/api/training/plans/athlete/{id}", athleteId)
+		mockMvc.perform(get("/api/v1/training/plans/athlete/{id}", athleteId)
 						.header("Authorization", bearer(athleteToken)))
 				.andExpect(jsonPath("$.length()").value(1));
-		mockMvc.perform(get("/api/training/plans/athlete/{id}/latest", athleteId)
+		mockMvc.perform(get("/api/v1/training/plans/athlete/{id}/latest", athleteId)
 						.header("Authorization", bearer(athleteToken)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(planId));
@@ -486,14 +486,14 @@ class TrainingAuthorizationTest {
 		String athleteId = registerAthlete(mockMvc, coach);
 		String athleteToken = athleteToken(athleteId);
 		String planId = createPlan(coach, athleteId, createPeriodization(coach, athleteId));
-		activate(coach, "/api/training/plans", planId);
+		activate(coach, "/api/v1/training/plans", planId);
 
-		mockMvc.perform(delete("/api/training/plans/{id}", planId).header("Authorization", bearer(coach)))
+		mockMvc.perform(delete("/api/v1/training/plans/{id}", planId).header("Authorization", bearer(coach)))
 				.andExpect(status().isNoContent());
 
-		mockMvc.perform(get("/api/training/plans/athlete/{id}", athleteId).header("Authorization", bearer(coach)))
+		mockMvc.perform(get("/api/v1/training/plans/athlete/{id}", athleteId).header("Authorization", bearer(coach)))
 				.andExpect(jsonPath("$").isEmpty());
-		mockMvc.perform(get("/api/training/plans/athlete/{id}", athleteId)
+		mockMvc.perform(get("/api/v1/training/plans/athlete/{id}", athleteId)
 						.header("Authorization", bearer(athleteToken)))
 				.andExpect(jsonPath("$").isEmpty());
 	}
@@ -505,16 +505,16 @@ class TrainingAuthorizationTest {
 		String athleteToken = athleteToken(athleteId);
 		String trainingId = createTraining(coach, athleteId, createPeriodization(coach, athleteId));
 
-		mockMvc.perform(get("/api/training/trainings/athlete/{id}", athleteId)
+		mockMvc.perform(get("/api/v1/training/trainings/athlete/{id}", athleteId)
 						.header("Authorization", bearer(coach)))
 				.andExpect(jsonPath("$.length()").value(1));
-		mockMvc.perform(get("/api/training/trainings/athlete/{id}", athleteId)
+		mockMvc.perform(get("/api/v1/training/trainings/athlete/{id}", athleteId)
 						.header("Authorization", bearer(athleteToken)))
 				.andExpect(jsonPath("$").isEmpty());
 
-		activate(coach, "/api/training/trainings", trainingId);
+		activate(coach, "/api/v1/training/trainings", trainingId);
 
-		mockMvc.perform(get("/api/training/trainings/athlete/{id}", athleteId)
+		mockMvc.perform(get("/api/v1/training/trainings/athlete/{id}", athleteId)
 						.header("Authorization", bearer(athleteToken)))
 				.andExpect(jsonPath("$.length()").value(1));
 	}

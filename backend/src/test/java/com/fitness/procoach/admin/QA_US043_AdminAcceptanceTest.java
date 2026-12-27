@@ -194,7 +194,7 @@ class QA_US043_AdminAcceptanceTest {
 		mockMvc.perform(get("/api/v1/diets").param("athleteId", randomAthleteId)
 						.header("Authorization", bearer(token)))
 				.andExpect(status().isForbidden());
-		mockMvc.perform(get("/api/training/plans/athlete/{athleteId}", randomAthleteId)
+		mockMvc.perform(get("/api/v1/training/plans/athlete/{athleteId}", randomAthleteId)
 						.header("Authorization", bearer(token)))
 				.andExpect(status().isForbidden());
 	}

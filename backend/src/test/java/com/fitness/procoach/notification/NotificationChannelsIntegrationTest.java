@@ -138,21 +138,21 @@ class NotificationChannelsIntegrationTest {
 
 	/** Treino ativo com um exercício; devolve {trainingId, prescriptionId}. */
 	private String[] activeTraining(String coach, String athleteId) throws Exception {
-		String periodizationId = id(mockMvc.perform(post("/api/training/periodizations")
+		String periodizationId = id(mockMvc.perform(post("/api/v1/training/periodizations")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"athleteId\": \"%s\", \"name\": \"Macrociclo\", \"startDate\": \"2026-09-07\", \"endDate\": \"2026-11-29\" }"
 								.formatted(athleteId)))
 				.andExpect(status().isCreated())
 				.andReturn());
-		String planId = id(mockMvc.perform(post("/api/training/plans")
+		String planId = id(mockMvc.perform(post("/api/v1/training/plans")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"athleteId\": \"%s\", \"periodizationId\": \"%s\", \"name\": \"Plano\" }"
 								.formatted(athleteId, periodizationId)))
 				.andExpect(status().isCreated())
 				.andReturn());
-		String trainingId = id(mockMvc.perform(post("/api/training/trainings")
+		String trainingId = id(mockMvc.perform(post("/api/v1/training/trainings")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -161,7 +161,7 @@ class NotificationChannelsIntegrationTest {
 								""".formatted(periodizationId, planId, athleteId)))
 				.andExpect(status().isCreated())
 				.andReturn());
-		MvcResult added = mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		MvcResult added = mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -173,7 +173,7 @@ class NotificationChannelsIntegrationTest {
 				.andReturn();
 		String prescriptionId = JsonPath.read(added.getResponse().getContentAsString(), "$.exercises[0].id");
 		for (String target : List.of("IN_REVIEW", "ACTIVE")) {
-			mockMvc.perform(post("/api/training/trainings/{id}/transition", trainingId)
+			mockMvc.perform(post("/api/v1/training/trainings/{id}/transition", trainingId)
 							.header("Authorization", bearer(coach))
 							.contentType(MediaType.APPLICATION_JSON)
 							.content("{ \"targetStatus\": \"%s\" }".formatted(target)))
@@ -183,7 +183,7 @@ class NotificationChannelsIntegrationTest {
 	}
 
 	private ResultActions edit(String coach, String[] training, int sets) throws Exception {
-		return mockMvc.perform(put("/api/training/trainings/{id}/exercises/{pid}", training[0], training[1])
+		return mockMvc.perform(put("/api/v1/training/trainings/{id}/exercises/{pid}", training[0], training[1])
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
@@ -208,26 +208,26 @@ class NotificationChannelsIntegrationTest {
 	}
 
 	private ResultActions publishNewPlan(String coach, String athleteId) throws Exception {
-		String periodizationId = id(mockMvc.perform(post("/api/training/periodizations")
+		String periodizationId = id(mockMvc.perform(post("/api/v1/training/periodizations")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"athleteId\": \"%s\", \"name\": \"Macrociclo\", \"startDate\": \"2026-09-07\", \"endDate\": \"2026-11-29\" }"
 								.formatted(athleteId)))
 				.andExpect(status().isCreated())
 				.andReturn());
-		String planId = id(mockMvc.perform(post("/api/training/plans")
+		String planId = id(mockMvc.perform(post("/api/v1/training/plans")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"athleteId\": \"%s\", \"periodizationId\": \"%s\", \"name\": \"Plano 1\" }"
 								.formatted(athleteId, periodizationId)))
 				.andExpect(status().isCreated())
 				.andReturn());
-		mockMvc.perform(post("/api/training/plans/{id}/transition", planId)
+		mockMvc.perform(post("/api/v1/training/plans/{id}/transition", planId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"targetStatus\": \"IN_REVIEW\" }"))
 				.andExpect(status().isOk());
-		return mockMvc.perform(post("/api/training/plans/{id}/transition", planId)
+		return mockMvc.perform(post("/api/v1/training/plans/{id}/transition", planId)
 				.header("Authorization", bearer(coach))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{ \"targetStatus\": \"ACTIVE\" }"));

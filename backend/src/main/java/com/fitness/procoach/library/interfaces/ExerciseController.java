@@ -32,7 +32,7 @@ import jakarta.validation.Valid;
 /** Controller REST da Biblioteca de Exercícios. */
 @Tag(name = "Library", description = "Biblioteca de exercícios com execução, erros comuns, progressões e referências científicas.")
 @RestController
-@RequestMapping("/api/library/exercises")
+@RequestMapping("/api/v1/library/exercises")
 public class ExerciseController {
 
 	private final ExerciseApplicationService service;

@@ -92,7 +92,7 @@ Referências entre agregados são feitas por **ID** (DDD), não por objeto aninh
 
 ## 7. Contratos de API (REST — estado real do código)
 
-> **Prefixos atuais:** a maior parte da API já usa `/api/v1/**`, porém os módulos `training` (`/api/training/**`) e `library` (`/api/library/**`) ainda não foram migrados para `/api/v1/**` (ver issue **#46**). O frontend hoje mantém um override de `baseURL` em `frontend/src/lib/training.ts`.
+> **Prefixos atuais:** todos os módulos REST compartilham o prefixo `/api/v1/**` (incluindo `training` e `library`, unificados pela issue **#46**).
 
 ### 7.1 Autenticação, Credenciais e Convites (`security`)
 
@@ -134,26 +134,24 @@ Referências entre agregados são feitas por **ID** (DDD), não por objeto aninh
 | POST | `/api/v1/advisory/validate` | (MVP2) Validar dieta/treino com RAG |
 | GET | `/api/v1/audit` | Consultar trilha de auditoria |
 
-### 7.3 Treinamento e Biblioteca (pendente migração para `/api/v1` — issue #46)
+### 7.3 Treinamento e Biblioteca (`/api/v1`)
 
-> Os endpoints abaixo refletem os controllers reais hoje. Ao concluir a issue **#46**, migrar para `/api/v1/training/**` e `/api/v1/library/**` e remover o override de `baseURL` em `frontend/src/lib/training.ts`.
-
-| Método | Rota atual | Controller | Descrição |
+| Método | Rota | Controller | Descrição |
 |---|---|---|---|
-| POST / GET | `/api/training/periodizations`, `/{id}`, `/athlete/{athleteId}` | `PeriodizationController` | Criar e consultar periodizações |
-| PUT | `/api/training/periodizations/{id}/schedule` | `PeriodizationController` | Atualizar cronograma/split da periodização |
-| POST / GET / DELETE | `/api/training/plans`, `/{id}`, `/athlete/{athleteId}`, `/athlete/{athleteId}/latest` | `TrainingPlanController` | CRUD/consulta de planos de treino (soft-delete) |
-| POST | `/api/training/plans/{id}/versions` | `TrainingPlanController` | Criar nova versão encadeada do plano |
-| POST | `/api/training/plans/{id}/transition` | `TrainingPlanController` | Transição de status do plano |
-| POST | `/api/training/plans/{id}/generate-weeks` | `TrainingPlanController` | Gerar semanas/sessões a partir do split |
-| GET | `/api/training/plans/{id}/weekly-volume` | `TrainingPlanController` | Consultar volume semanal |
-| POST / GET / DELETE | `/api/training/trainings`, `/{id}`, `/periodization/{periodizationId}`, `/athlete/{athleteId}` | `TrainingController` | Criar, consultar e remover sessões de treino |
-| POST / PUT / DELETE | `/api/training/trainings/{id}/exercises`, `/reorder`, `/{prescriptionId}` | `TrainingController` | Prescrever, reordenar, editar e remover exercícios |
-| POST / DELETE | `/api/training/trainings/{id}/activity-blocks`, `/{blockId}` | `TrainingController` | Gerenciar blocos de cardio/atividade |
-| POST | `/api/training/trainings/{id}/transition` | `TrainingController` | Transição de status da sessão |
-| POST / GET / PUT / DELETE | `/api/library/exercises`, `/{id}` | `ExerciseController` | Catálogo da biblioteca de exercícios |
+| POST / GET | `/api/v1/training/periodizations`, `/{id}`, `/athlete/{athleteId}` | `PeriodizationController` | Criar e consultar periodizações |
+| PUT | `/api/v1/training/periodizations/{id}/schedule` | `PeriodizationController` | Atualizar cronograma/split da periodização |
+| POST / GET / DELETE | `/api/v1/training/plans`, `/{id}`, `/athlete/{athleteId}`, `/athlete/{athleteId}/latest` | `TrainingPlanController` | CRUD/consulta de planos de treino (soft-delete) |
+| POST | `/api/v1/training/plans/{id}/versions` | `TrainingPlanController` | Criar nova versão encadeada do plano |
+| POST | `/api/v1/training/plans/{id}/transition` | `TrainingPlanController` | Transição de status do plano |
+| POST | `/api/v1/training/plans/{id}/generate-weeks` | `TrainingPlanController` | Gerar semanas/sessões a partir do split |
+| GET | `/api/v1/training/plans/{id}/weekly-volume` | `TrainingPlanController` | Consultar volume semanal |
+| POST / GET / DELETE | `/api/v1/training/trainings`, `/{id}`, `/periodization/{periodizationId}`, `/athlete/{athleteId}` | `TrainingController` | Criar, consultar e remover sessões de treino |
+| POST / PUT / DELETE | `/api/v1/training/trainings/{id}/exercises`, `/reorder`, `/{prescriptionId}` | `TrainingController` | Prescrever, reordenar, editar e remover exercícios |
+| POST / DELETE | `/api/v1/training/trainings/{id}/activity-blocks`, `/{blockId}` | `TrainingController` | Gerenciar blocos de cardio/atividade |
+| POST | `/api/v1/training/trainings/{id}/transition` | `TrainingController` | Transição de status da sessão |
+| POST / GET / PUT / DELETE | `/api/v1/library/exercises`, `/{id}` | `ExerciseController` | Catálogo da biblioteca de exercícios |
 
-Comunicação atual do núcleo: **REST/JSON** (`/api/v1`, e temporariamente `/api/training`, `/api/library` até #46).
+Comunicação atual do núcleo: **REST/JSON** (`/api/v1/**`).
 Comunicação Core ↔ RAG: **gRPC read-only** (planejada para o MVP2; no MVP1 ainda não há serviço RAG ativo).
 
 ---
