@@ -1,0 +1,65 @@
+.pc-pwa-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  animation: pc-enter var(--duration-base) var(--ease-out) both;
+}
+
+.pc-pwa-banner__info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1;
+}
+
+.pc-pwa-banner__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pc-pwa-banner__title {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.pc-pwa-banner__desc {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+
+.pc-pwa-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pc-pwa-banner__actions .pc-button {
+  width: auto;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 640px) {
+  .pc-pwa-banner__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .pc-pwa-banner__actions .pc-button {
+    min-height: 44px;
+  }
+}

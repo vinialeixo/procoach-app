@@ -7,8 +7,9 @@
   "display": "standalone",
   "orientation": "portrait-primary",
   "theme_color": "#0f1b2d",
-  "background_color": "#f3f4f0",
+  "background_color": "#f5f6f2",
   "lang": "pt-BR",
+  "categories": ["health", "fitness", "sports"],
   "icons": [
     {
       "src": "/icon.svg",

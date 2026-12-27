@@ -95,6 +95,7 @@ export function AppShell({
           <Button
             variant="ghost"
             fullWidth={false}
+            className="app-shell__password-btn"
             onClick={() => navigate("/alterar-senha")}
           >
             Alterar senha
