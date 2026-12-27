@@ -7,6 +7,13 @@ import { Field } from "@/components/ui/Field";
 import { ProtocolLineageBar } from "@/components/ui/ProtocolLineageBar";
 import { SelectField } from "@/components/ui/SelectField";
 import { useAthletes } from "@/lib/athletes";
+import { useAssessments } from "@/lib/assessments";
+import { useEnergyBalance } from "@/lib/diets";
+import {
+  buildAthleteJourneyLinks,
+  buildClinicalMetrics,
+  findLatestAssessment,
+} from "@/lib/clinical-context";
 import {
   AddActivityBlockPayload,
   AddExercisePayload,
@@ -74,6 +81,9 @@ export function TrainingPage() {
   );
   const athleteId = isAthleteInvalid ? "" : rawAthleteId;
 
+  const assessmentsQuery = useAssessments(athleteId);
+  const energyBalanceQuery = useEnergyBalance(athleteId);
+  const latestAssessment = findLatestAssessment(assessmentsQuery.data);
   const periodizationsQuery = usePeriodizations(athleteId);
   const periodizations = useMemo(() => periodizationsQuery.data ?? [], [periodizationsQuery.data]);
   const plansQuery = useTrainingPlans(athleteId);
@@ -306,10 +316,11 @@ export function TrainingPage() {
                 ? `Plano v${selectedPlan.version} · ${PLAN_STATUS_LABEL[selectedPlan.status]}`
                 : "Sem plano ativo"
             }
-            metrics={[
+            metrics={buildClinicalMetrics(latestAssessment, energyBalanceQuery.data, [
               `Periodização: ${selectedPeriodization?.name ?? "—"}`,
               `Sessões: ${sessions.length}`,
-            ]}
+            ])}
+            journeyLinks={buildAthleteJourneyLinks(athleteId, "treino")}
           />
         )}
 

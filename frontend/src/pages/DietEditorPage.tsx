@@ -18,6 +18,10 @@ import { FormSkeleton } from "@/components/ui/Skeleton";
 import { useAthlete } from "@/lib/athletes";
 import { useAssessments } from "@/lib/assessments";
 import {
+  buildAthleteJourneyLinks,
+  buildClinicalMetrics,
+} from "@/lib/clinical-context";
+import {
   DIET_OBJECTIVES,
   OBJECTIVE_LABEL,
   STATUS_LABEL,
@@ -223,17 +227,10 @@ export function DietEditorPage() {
   const saving = createDiet.isPending || createVersion.isPending;
 
   const weightKg = latestAssessment?.measurements.weightKg ?? null;
-  const lineageMetrics = latestAssessment
-    ? [
-        `Peso: ${formatNumber(latestAssessment.measurements.weightKg, " kg")}`,
-        latestAssessment.metrics.getKcal != null
-          ? `GET: ${formatNumber(latestAssessment.metrics.getKcal, " kcal")}`
-          : "GET: —",
-        latestAssessment.metrics.tmbKcal != null
-          ? `TMB: ${formatNumber(latestAssessment.metrics.tmbKcal, " kcal")}`
-          : "TMB: —",
-      ]
-    : ["Sem avaliação física registrada"];
+  const lineageMetrics = buildClinicalMetrics(
+    latestAssessment,
+    energyBalanceQuery.data
+  );
 
   return (
     <AppShell navItems={COACH_NAV}>
@@ -263,6 +260,7 @@ export function DietEditorPage() {
               }
               title={athlete ? `Referência clínica — ${athlete.name}` : "Referência clínica"}
               metrics={lineageMetrics}
+              journeyLinks={buildAthleteJourneyLinks(athleteId, "dieta")}
             />
             {latestAssessment && (
               <MetabolicPanel

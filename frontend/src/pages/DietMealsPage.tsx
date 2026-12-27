@@ -18,6 +18,10 @@ import { CardsSkeleton } from "@/components/ui/Skeleton";
 import { useAthlete } from "@/lib/athletes";
 import { useAssessments } from "@/lib/assessments";
 import {
+  buildAthleteJourneyLinks,
+  buildClinicalMetrics,
+} from "@/lib/clinical-context";
+import {
   AddMealItemPayload,
   AddMealPayload,
   FOOD_KIND_LABEL,
@@ -1124,19 +1128,11 @@ export function DietMealsPage() {
             <ProtocolLineageBar
               lineageTag={`Dieta v${diet.version}`}
               title={athlete ? `Referência clínica — ${athlete.name}` : "Referência clínica"}
-              metrics={
-                latestAssessment
-                  ? [
-                      `Peso: ${formatNumber(latestAssessment.measurements.weightKg, " kg")}`,
-                      latestAssessment.metrics.getKcal != null
-                        ? `GET: ${formatNumber(latestAssessment.metrics.getKcal, " kcal")}`
-                        : "GET: —",
-                      latestAssessment.metrics.tmbKcal != null
-                        ? `TMB: ${formatNumber(latestAssessment.metrics.tmbKcal, " kcal")}`
-                        : "TMB: —",
-                    ]
-                  : ["Sem avaliação física registrada"]
-              }
+              metrics={buildClinicalMetrics(
+                latestAssessment,
+                energyBalanceQuery.data
+              )}
+              journeyLinks={buildAthleteJourneyLinks(athleteId, "dieta")}
             />
 
             {isReadOnly && (

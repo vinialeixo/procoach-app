@@ -10,6 +10,10 @@ import { Button } from "@/components/ui/Button";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
 import { ProtocolLineageBar } from "@/components/ui/ProtocolLineageBar";
 import { FormSkeleton } from "@/components/ui/Skeleton";
+import {
+  buildAthleteJourneyLinks,
+  buildClinicalMetrics,
+} from "@/lib/clinical-context";
 import { StateMessage } from "@/components/ui/StateMessage";
 import { useAthlete } from "@/lib/athletes";
 import {
@@ -193,11 +197,12 @@ export function AssessmentCreatePage() {
           <ProtocolLineageBar
             title={athlete.name}
             lineageTag={latestAssessment ? `Última: ${latestAssessment.assessmentDate}` : "Primeira avaliação"}
-            metrics={[
-              `Peso anterior: ${latestAssessment ? `${latestAssessment.measurements.weightKg} kg` : "—"}`,
-              `IMC anterior: ${latestAssessment?.metrics.imc != null ? String(latestAssessment.metrics.imc) : "—"}`,
-              `IMC previsto: ${liveBmi != null ? `${liveBmi}` : "—"}`,
-            ]}
+            metrics={buildClinicalMetrics(
+              latestAssessment,
+              undefined,
+              liveBmi != null ? [`IMC previsto: ${liveBmi}`] : undefined
+            )}
+            journeyLinks={buildAthleteJourneyLinks(athlete.id, "avaliacoes")}
           />
         )}
 
