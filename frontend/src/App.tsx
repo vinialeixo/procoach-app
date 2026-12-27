@@ -5,6 +5,7 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { RoleRedirect } from "@/components/RoleRedirect";
 import { GlobalForbiddenBanner } from "@/components/GlobalForbiddenBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { TourProvider } from "@/components/ui/tour/TourProvider";
 import {
   setPasswordChangeRequiredHandler,
   setSessionExpiredHandler,
@@ -184,7 +185,8 @@ function AuthNavigationBridge() {
 export function App() {
   return (
     <BrowserRouter>
-      <AuthNavigationBridge />
+      <TourProvider>
+        <AuthNavigationBridge />
       <GlobalForbiddenBanner />
       <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
@@ -268,6 +270,7 @@ export function App() {
           <MockBanner />
         </Suspense>
       )}
+      </TourProvider>
     </BrowserRouter>
   );
 }

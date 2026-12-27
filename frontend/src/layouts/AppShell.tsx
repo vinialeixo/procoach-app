@@ -3,7 +3,9 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { useTour } from "@/components/ui/tour/TourProvider";
 import { logout } from "@/lib/auth";
+import { navTourId } from "@/lib/tour/definitions";
 import "./AppShell.css";
 
 type NavItem = { label: string; href: string; icon?: IconName };
@@ -30,6 +32,7 @@ export function AppShell({
   children: ReactNode;
 }) {
   const navigate = useNavigate();
+  const { startTour } = useTour();
   const resolvedHomeHref =
     homeHref ??
     (navItems[0]?.href.startsWith("/coach")
@@ -68,6 +71,7 @@ export function AppShell({
                 <NavLink
                   key={item.href}
                   to={item.href}
+                  data-tour={navTourId(item.href)}
                   end={
                     item.href === "/coach" ||
                     item.href === "/athlete" ||
@@ -92,6 +96,17 @@ export function AppShell({
 
         <div className="app-shell__actions">
           {headerActions}
+          <Button
+            variant="ghost"
+            fullWidth={false}
+            data-tour="rail-tour-replay"
+            className="app-shell__tour-btn"
+            aria-label="Rever tour"
+            onClick={() => startTour({ showWelcome: false })}
+          >
+            <Icon name="compass" size={16} />
+            <span className="app-shell__tour-label">Rever tour</span>
+          </Button>
           <Button
             variant="ghost"
             fullWidth={false}

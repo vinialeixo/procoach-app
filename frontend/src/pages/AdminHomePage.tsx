@@ -131,7 +131,12 @@ export function AdminHomePage() {
           <h1>Painel administrativo</h1>
           <p>Visão operacional dos coaches, convites de acesso e volume de atletas na plataforma.</p>
         </div>
-        <Button type="button" fullWidth={false} onClick={() => setCreateOpen(true)}>
+        <Button
+          type="button"
+          fullWidth={false}
+          data-tour="admin-new-coach"
+          onClick={() => setCreateOpen(true)}
+        >
           Novo coach
         </Button>
       </header>
@@ -147,7 +152,7 @@ export function AdminHomePage() {
         </div>
       )}
 
-      <section className="admin-kpi-grid" aria-label="Indicadores da plataforma">
+      <section className="admin-kpi-grid" aria-label="Indicadores da plataforma" data-tour="admin-kpis">
         <Link className="admin-kpi-card" to="/admin/coaches?status=ACTIVE">
           <span className="admin-kpi-card__label">Coaches ativos</span>
           <strong className="admin-kpi-card__value">
@@ -187,7 +192,7 @@ export function AdminHomePage() {
         </Link>
       </section>
 
-      <section className="admin-panel" aria-label="Atenção operacional">
+      <section className="admin-panel" aria-label="Atenção operacional" data-tour="admin-attention">
         <div className="admin-panel__head">
           <h2>Atenção operacional ({attentionItems.length})</h2>
           <Link className="admin-panel__link" to="/admin/coaches">

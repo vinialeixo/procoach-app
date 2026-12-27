@@ -14,6 +14,7 @@ export type IconName =
   | "chevron-right"
   | "shield"
   | "key"
+  | "compass"
   | "log-out";
 
 interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
@@ -131,6 +132,13 @@ function renderPaths(name: IconName) {
           <circle cx="7.5" cy="15.5" r="5.5" />
           <path d="m21 2-9.6 9.6" />
           <path d="m15.5 7.5 3 3L22 7l-3-3" />
+        </>
+      );
+    case "compass":
+      return (
+        <>
+          <circle cx="12" cy="12" r="10" />
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
         </>
       );
     case "log-out":
