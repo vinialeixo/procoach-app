@@ -119,7 +119,7 @@ export function AthleteHomePage() {
                 <Icon name="arrow-right" size={15} className="athlete-home__hero-arrow" />
               </span>
               <strong className="athlete-home__hero-title">
-                {plansQuery.isPending ? (
+                {plansQuery.isPending || (Boolean(activePlan) && sessionsQuery.isPending) ? (
                   <>
                     <span className="sr-only">Carregando treino…</span>
                     <Skeleton variant="dark" width="68%" height={22} />
@@ -183,7 +183,12 @@ export function AthleteHomePage() {
                 <span className="home-cards__title">
                   {section.title}
                   {section.to === "/athlete/avisos" && unreadCount > 0 && (
-                    <span className="athlete-home__badge">{unreadCount}</span>
+                    <span className="athlete-home__badge">
+                      {unreadCount}
+                      <span className="sr-only">
+                        {unreadCount === 1 ? " aviso não lido" : " avisos não lidos"}
+                      </span>
+                    </span>
                   )}
                 </span>
                 <span className="home-cards__text">{section.text}</span>

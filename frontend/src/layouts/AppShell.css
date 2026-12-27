@@ -145,12 +145,16 @@
 .app-shell__actions .pc-button,
 .app-shell__logout {
   width: auto;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 var(--space-3);
   color: var(--color-ink-on-dark-muted);
   border-color: var(--color-border-on-dark);
   background: transparent;
   font-size: var(--text-xs);
+}
+
+.app-shell__password-icon {
+  display: none;
 }
 
 .app-shell__logout:hover:not(:disabled) {
@@ -248,11 +252,20 @@
 
   .app-shell__actions .pc-button,
   .app-shell__logout {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 10px;
   }
 
   .app-shell__actions .app-shell__password-btn {
+    min-width: 44px;
+    padding: 0 10px;
+  }
+
+  .app-shell__password-icon {
+    display: inline-flex;
+  }
+
+  .app-shell__password-label {
     display: none;
   }
 

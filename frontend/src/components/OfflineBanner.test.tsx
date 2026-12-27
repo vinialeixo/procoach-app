@@ -16,21 +16,23 @@ describe("OfflineBanner (#155)", () => {
     setOnlineStatus(originalOnLine);
   });
 
-  it("não renderiza nada quando o dispositivo está online", () => {
+  it("mantém a região viva vazia quando o dispositivo está online", () => {
     setOnlineStatus(true);
-    const { container } = render(<OfflineBanner />);
-    expect(container).toBeEmptyDOMElement();
+    render(<OfflineBanner />);
+    const status = screen.getByRole("status");
+    expect(status).toBeEmptyDOMElement();
   });
 
-  it("exibe aviso de modo offline quando a conexão cai e oculta ao retornar", () => {
+  it("exibe aviso de modo offline quando a conexão cai e limpa ao retornar", () => {
     setOnlineStatus(false);
     render(<OfflineBanner />);
     expect(screen.getByRole("status")).toHaveTextContent(/Modo offline/i);
+    expect(screen.getByRole("status")).toHaveTextContent(/último cache salvo no dispositivo/i);
 
     act(() => {
       setOnlineStatus(true);
       window.dispatchEvent(new Event("online"));
     });
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 });

@@ -28,14 +28,20 @@ export function OfflineBanner() {
     };
   }, []);
 
-  if (online) return null;
-
   return (
-    <div className="pc-offline-banner" role="status" aria-live="polite">
-      <Icon name="alert-triangle" size={16} />
-      <span>
-        <strong>Modo offline:</strong> exibindo o último treino e dieta salvos no dispositivo.
-      </span>
+    <div
+      className={online ? "sr-only" : "pc-offline-banner"}
+      role="status"
+      aria-live="polite"
+    >
+      {!online && (
+        <>
+          <Icon name="alert-triangle" size={16} />
+          <span>
+            <strong>Modo offline:</strong> alguns dados podem vir do último cache salvo no dispositivo.
+          </span>
+        </>
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ export type IconName =
   | "arrow-right"
   | "chevron-right"
   | "shield"
+  | "key"
   | "log-out";
 
 interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
@@ -124,6 +125,14 @@ function renderPaths(name: IconName) {
       return <polyline points="9 18 15 12 9 6" />;
     case "shield":
       return <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />;
+    case "key":
+      return (
+        <>
+          <circle cx="7.5" cy="15.5" r="5.5" />
+          <path d="m21 2-9.6 9.6" />
+          <path d="m15.5 7.5 3 3L22 7l-3-3" />
+        </>
+      );
     case "log-out":
       return (
         <>

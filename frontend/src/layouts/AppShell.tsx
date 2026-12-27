@@ -96,9 +96,11 @@ export function AppShell({
             variant="ghost"
             fullWidth={false}
             className="app-shell__password-btn"
+            aria-label="Alterar senha"
             onClick={() => navigate("/alterar-senha")}
           >
-            Alterar senha
+            <Icon name="key" size={16} className="app-shell__password-icon" />
+            <span className="app-shell__password-label">Alterar senha</span>
           </Button>
           <Button
             variant="ghost"

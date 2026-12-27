@@ -63,12 +63,17 @@ export function PwaInstallBanner() {
 
   async function handleInstall() {
     if (!deferredPrompt) return;
-    await deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === "accepted") {
-      setDeferredPrompt(null);
-    } else {
+    const promptEvent = deferredPrompt;
+    try {
+      await promptEvent.prompt();
+      const { outcome } = await promptEvent.userChoice;
+      if (outcome !== "accepted") {
+        handleDismiss();
+      }
+    } catch {
       handleDismiss();
+    } finally {
+      setDeferredPrompt(null);
     }
   }
 
