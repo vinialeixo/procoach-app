@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import "./Modal.css";
 
 type ModalProps = {
@@ -71,7 +72,7 @@ export function Modal({ open, title, onClose, className, children }: ModalProps)
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       className="pc-modal__backdrop"
       onMouseDown={(event) => {
@@ -96,6 +97,7 @@ export function Modal({ open, title, onClose, className, children }: ModalProps)
         </h2>
         <div className="pc-modal__body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

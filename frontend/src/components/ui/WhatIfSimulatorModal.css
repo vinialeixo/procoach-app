@@ -1,0 +1,421 @@
+.pc-whatif-modal {
+  max-width: 1040px;
+  padding: var(--space-5) var(--space-6);
+}
+
+.pc-whatif {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.pc-whatif__ephemeral {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  background: var(--color-surface-sunken);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.pc-whatif__ephemeral strong {
+  color: var(--color-ink);
+}
+
+.pc-whatif__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.pc-whatif__controls,
+.pc-whatif__result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* ---------- presets ---------- */
+.pc-whatif__presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.pc-whatif__preset {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  font: inherit;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.pc-whatif__preset:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.pc-whatif__preset:active {
+  transform: translateY(1px);
+}
+
+.pc-whatif__preset--active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.pc-whatif__preset-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.pc-whatif__preset-hint {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+
+/* ---------- controles ---------- */
+.pc-whatif__group {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.pc-whatif__group legend {
+  padding: 0 var(--space-2);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+
+.pc-whatif__row {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.pc-whatif__row--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pc-whatif__group .pc-field__input {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-whatif__segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.pc-whatif__segmented button {
+  min-height: 44px;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.pc-whatif__segmented button.is-active {
+  color: var(--color-ink);
+  font-weight: 600;
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  box-shadow: 0 1px 3px rgba(15, 27, 45, 0.08);
+}
+
+/* ---------- resultado ---------- */
+.pc-whatif__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  color: var(--color-ink-on-dark);
+  background:
+    radial-gradient(420px 160px at 100% 0%, rgba(200, 75, 34, 0.22), transparent 66%),
+    var(--color-surface-dark);
+  border: 1px solid var(--color-border-on-dark);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-dark-anchor);
+}
+
+.pc-whatif__hero > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pc-whatif__eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-on-dark-muted);
+}
+
+.pc-whatif__hero-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.pc-whatif__hero-value small {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-ink-on-dark-muted);
+}
+
+.pc-whatif__hero-sub {
+  font-size: var(--text-xs);
+  color: var(--color-ink-on-dark-muted);
+}
+
+.pc-whatif__metric {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.pc-whatif__metric--down {
+  color: var(--color-success-on-dark);
+}
+
+.pc-whatif__metric--up {
+  color: var(--color-accent-on-dark);
+}
+
+.pc-whatif__metric--flat {
+  color: var(--color-ink-on-dark);
+}
+
+.pc-whatif__bar {
+  display: flex;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-surface-sunken);
+}
+
+.pc-whatif__bar-seg {
+  display: block;
+  height: 100%;
+  transition: width var(--duration-base) var(--ease-out);
+}
+
+.pc-whatif__bar-seg--protein,
+.pc-whatif__dot--protein {
+  background: var(--color-primary);
+}
+
+.pc-whatif__bar-seg--carbs,
+.pc-whatif__dot--carbs {
+  background: var(--color-accent);
+}
+
+.pc-whatif__bar-seg--fat,
+.pc-whatif__dot--fat {
+  background: var(--color-success);
+}
+
+.pc-whatif__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: calc(-1 * var(--space-2)) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+
+.pc-whatif__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pc-whatif__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.pc-whatif__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.pc-whatif__table th,
+.pc-whatif__table td {
+  padding: 10px var(--space-3);
+  text-align: right;
+  border-bottom: 1px solid var(--color-border);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-whatif__table thead th {
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+  background: var(--color-surface-sunken);
+}
+
+.pc-whatif__table th:first-child,
+.pc-whatif__table td:first-child {
+  text-align: left;
+}
+
+.pc-whatif__table tbody th {
+  font-family: var(--font-body);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.pc-whatif__table tbody tr:last-child th,
+.pc-whatif__table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.pc-whatif__delta--down {
+  color: var(--color-success);
+}
+
+.pc-whatif__delta--up {
+  color: var(--color-accent-ink);
+}
+
+.pc-whatif__delta--flat {
+  color: var(--color-ink-muted);
+}
+
+.pc-whatif__note,
+.pc-whatif__disclaimer {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--color-ink-muted);
+}
+
+.pc-whatif__warnings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pc-whatif__warning {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+  border: 1px solid rgba(161, 82, 7, 0.24);
+  border-left-width: 3px;
+  border-radius: var(--radius-md);
+}
+
+.pc-whatif__warning--critical {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border-color: rgba(176, 32, 32, 0.28);
+}
+
+.pc-whatif__warning--info {
+  color: var(--color-ink-muted);
+  background: var(--color-surface-sunken);
+  border-color: var(--color-border);
+}
+
+@media (max-width: 900px) {
+  .pc-whatif__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pc-whatif__hero {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pc-whatif__hero-main {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .pc-whatif-modal {
+    padding: var(--space-4);
+  }
+
+  .pc-whatif__presets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pc-whatif__row--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pc-whatif__hero-value {
+    font-size: 1.6rem;
+  }
+
+  .pc-whatif__table th,
+  .pc-whatif__table td {
+    padding: 8px var(--space-2);
+    font-size: var(--text-xs);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-whatif__bar-seg,
+  .pc-whatif__preset {
+    transition: none;
+  }
+}

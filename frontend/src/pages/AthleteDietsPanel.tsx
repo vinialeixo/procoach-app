@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { DataTable, Column } from "@/components/ui/DataTable";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Modal } from "@/components/ui/Modal";
@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
 import { CardsSkeleton } from "@/components/ui/Skeleton";
+import { WhatIfSimulatorModal } from "@/components/ui/WhatIfSimulatorModal";
+import type { WhatIfPrefill } from "@/lib/energy-simulation";
 import { useAssessments } from "@/lib/assessments";
 import {
   DietStatus,
@@ -126,6 +128,8 @@ export function AthleteDietsPanel({ athleteId }: { athleteId: string }) {
   const { data: versions, isLoading, isError } = useDiets(athleteId);
   const { data: assessments } = useAssessments(athleteId);
   const changeStatus = useChangeDietStatus(athleteId);
+  const navigate = useNavigate();
+  const [whatIfOpen, setWhatIfOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [pendingTransition, setPendingTransition] = useState<DietStatus | null>(
     null
@@ -154,6 +158,17 @@ export function AthleteDietsPanel({ athleteId }: { athleteId: string }) {
     : null;
   const energyBalanceMissingAssessment =
     energyBalance.isError && isHttpStatus(energyBalance.error, 409);
+
+  // #315 — handoff: nada é persistido; o editor recebe o cenário via router state.
+  function handleUseSimulation(prefill: WhatIfPrefill) {
+    setWhatIfOpen(false);
+    navigate(
+      current
+        ? `/coach/athletes/${athleteId}/diets/${current.id}/new-version`
+        : `/coach/athletes/${athleteId}/diets/new`,
+      { state: { whatIfPrefill: prefill } }
+    );
+  }
 
   function toggleSelected(id: string) {
     setSelectedIds((prev) =>
@@ -453,6 +468,7 @@ export function AthleteDietsPanel({ athleteId }: { athleteId: string }) {
                   classification={energyBalance.data?.classification}
                   balanceKcal={energyBalance.data?.balanceKcal}
                   missingAssessmentHref={`/coach/athletes/${athleteId}/assessments/new`}
+                  onSimulate={energyBalance.data ? () => setWhatIfOpen(true) : undefined}
                 />
               )}
               {nextTransition && (
@@ -543,6 +559,19 @@ export function AthleteDietsPanel({ athleteId }: { athleteId: string }) {
             </>
           )}
         </>
+      )}
+
+      {energyBalance.data && (
+        <WhatIfSimulatorModal
+          open={whatIfOpen}
+          onClose={() => setWhatIfOpen(false)}
+          baseline={energyBalance.data}
+          currentDiet={current ? current.macros : null}
+          currentBalanceKcal={energyBalance.data.balanceKcal}
+          weightKg={energyBalance.data.weightKg}
+          useLabel={current ? "Usar na nova versão de Dieta" : "Usar na nova dieta (v1)"}
+          onUse={handleUseSimulation}
+        />
       )}
 
       <Modal
