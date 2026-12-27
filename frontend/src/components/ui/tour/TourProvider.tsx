@@ -195,12 +195,19 @@ export function TourProvider({ children }: { children: ReactNode }) {
     autoCheckedKeyRef.current = key;
     if (hasSeenTour(userId)) return;
 
+    let fired = false;
     const timer = window.setTimeout(() => {
+      fired = true;
       if (isTourAutoEligible(pathnameRef.current, getRole(), mustChangePassword())) {
         startTour({ showWelcome: true });
       }
     }, 500);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      if (!fired) {
+        autoCheckedKeyRef.current = null;
+      }
+    };
   }, [pathname, startTour]);
 
   // Mede e acompanha o elemento-alvo do passo atual (atualizações em callbacks externos)
