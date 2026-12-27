@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TourProvider, useTour } from "./TourProvider";
+import { TourProvider } from "./TourProvider";
+import { useTour } from "./tour-context";
 import { hasSeenTour } from "@/lib/tour/persistence";
 
 function encodeFakeJwt(payload: Record<string, unknown>): string {
@@ -112,6 +113,50 @@ describe("TourProvider (#341)", () => {
     expect(screen.getByRole("dialog", { name: "Pulso da carteira" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pular tour" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("aplica focus-trap com Tab, marca #root como inert e restaura o foco ao fechar", () => {
+    const root = document.createElement("div");
+    root.id = "root";
+    document.body.appendChild(root);
+    try {
+      render(
+        <MemoryRouter initialEntries={["/coach"]}>
+          <TourProvider>
+            <Harness />
+          </TourProvider>
+        </MemoryRouter>,
+        { container: root }
+      );
+
+      const replayBtn = screen.getByRole("button", { name: "Rever tour" });
+      replayBtn.focus();
+      fireEvent.click(replayBtn);
+
+      expect(root).toHaveAttribute("inert");
+
+      const closeBtn = screen.getByRole("button", { name: "Fechar tour" });
+      const skipBtn = screen.getByRole("button", { name: "Pular tour" });
+      const nextBtn = screen.getByRole("button", { name: "Próximo" });
+
+      // Shift+Tab no primeiro item deve circular para o último
+      closeBtn.focus();
+      fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+      expect(nextBtn).toHaveFocus();
+
+      // Tab no último item deve circular para o primeiro
+      fireEvent.keyDown(document, { key: "Tab" });
+      expect(closeBtn).toHaveFocus();
+
+      fireEvent.click(skipBtn);
+      act(() => {
+        vi.advanceTimersByTime(10);
+      });
+      expect(root).not.toHaveAttribute("inert");
+      expect(replayBtn).toHaveFocus();
+    } finally {
+      root.remove();
+    }
   });
 
   it("não dispara automaticamente em rotas não elegíveis", () => {

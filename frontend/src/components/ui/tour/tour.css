@@ -1,7 +1,7 @@
 .pc-tour-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: 10000;
   pointer-events: none;
 }
 
@@ -52,7 +52,7 @@
 
 .pc-tour-card {
   position: fixed;
-  z-index: 1201;
+  z-index: 10001;
   width: min(360px, calc(100vw - 32px));
   padding: var(--space-5);
   background: var(--color-surface);

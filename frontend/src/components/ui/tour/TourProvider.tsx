@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -28,23 +26,8 @@ import {
 } from "@/lib/tour/positioning";
 import { TourCard } from "./TourCard";
 import { TourOverlay } from "./TourOverlay";
+import { TourContext, type TourContextValue } from "./tour-context";
 import "./tour.css";
-
-type TourContextValue = {
-  isOpen: boolean;
-  startTour: (options?: { showWelcome?: boolean }) => void;
-  closeTour: () => void;
-};
-
-const TourContext = createContext<TourContextValue>({
-  isOpen: false,
-  startTour: () => {},
-  closeTour: () => {},
-});
-
-export function useTour(): TourContextValue {
-  return useContext(TourContext);
-}
 
 function readViewport(): Viewport {
   if (typeof window === "undefined") return { width: 1280, height: 800 };
@@ -186,6 +169,18 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const handlePrev = useCallback(() => {
     setStepIndex((idx) => Math.max(0, idx - 1));
   }, []);
+
+  // Marca o conteúdo de fundo (#root) como `inert` enquanto o tour estiver ativo
+  useEffect(() => {
+    if (!isOpen || typeof document === "undefined") return;
+    const root = document.getElementById("root");
+    if (!root) return;
+    const hadInert = root.hasAttribute("inert");
+    root.setAttribute("inert", "");
+    return () => {
+      if (!hadInert) root.removeAttribute("inert");
+    };
+  }, [isOpen]);
 
   // Gatilho automático no primeiro acesso da home elegível
   useEffect(() => {

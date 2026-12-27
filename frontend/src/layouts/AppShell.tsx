@@ -3,7 +3,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
 import { Icon, type IconName } from "@/components/ui/Icon";
-import { useTour } from "@/components/ui/tour/TourProvider";
+import { useTour } from "@/components/ui/tour/tour-context";
 import { logout } from "@/lib/auth";
 import { navTourId } from "@/lib/tour/definitions";
 import "./AppShell.css";
