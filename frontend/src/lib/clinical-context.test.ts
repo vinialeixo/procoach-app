@@ -69,6 +69,60 @@ describe("clinical-context (T-124 / #266)", () => {
     ]);
   });
 
+  it("desempata avaliações do mesmo dia por createdAt mais recente", () => {
+    const earlierSameDay: Assessment = {
+      ...sampleAssessment,
+      id: "ass-morning",
+      createdAt: "2026-12-10T08:00:00Z",
+    };
+    const laterSameDay: Assessment = {
+      ...sampleAssessment,
+      id: "ass-evening",
+      createdAt: "2026-12-10T18:00:00Z",
+    };
+    expect(findLatestAssessment([earlierSameDay, laterSameDay])?.id).toBe("ass-evening");
+  });
+
+  it("diferencia energyBalance ausente (GET + Treino: —) de trainingKcal === 0", () => {
+    expect(buildClinicalMetrics(sampleAssessment, null)).toEqual([
+      "Peso: 78,4 kg",
+      "IMC: 24,7",
+      "TMB: 1.780 kcal",
+      "GET: 2.759 kcal/dia",
+      "Treino: —",
+    ]);
+
+    expect(
+      buildClinicalMetrics(sampleAssessment, { ...sampleEnergy, trainingKcal: 0 })
+    ).toEqual([
+      "Peso: 78,4 kg",
+      "IMC: 24,7",
+      "TMB: 1.780 kcal",
+      "GCDT: 2.950 kcal/dia",
+      "Treino: 0 kcal/sem",
+    ]);
+  });
+
+  it("exibe traço quando campos metabólicos da avaliação estão ausentes", () => {
+    const sparse: Assessment = {
+      ...sampleAssessment,
+      metrics: {
+        imc: null,
+        tmbKcal: null,
+        getKcal: null,
+        weightChangeKg: null,
+        weightChangePercent: null,
+      },
+    };
+    expect(buildClinicalMetrics(sparse, undefined)).toEqual([
+      "Peso: 78,4 kg",
+      "IMC: —",
+      "TMB: —",
+      "GET: —",
+      "Treino: —",
+    ]);
+  });
+
   it("exibe estado limpo quando ainda não há avaliação física", () => {
     expect(buildClinicalMetrics(null)).toEqual(["Sem avaliação física registrada"]);
   });
@@ -78,5 +132,8 @@ describe("clinical-context (T-124 / #266)", () => {
     expect(links.map((l) => l.label)).toEqual(["Ficha", "Avaliações", "Treino", "Dieta"]);
     expect(links.find((l) => l.label === "Treino")?.active).toBe(true);
     expect(links.every((l) => l.to.includes("ath-1"))).toBe(true);
+
+    const checkinLinks = buildAthleteJourneyLinks("ath-1", "checkins");
+    expect(checkinLinks.some((l) => l.active)).toBe(false);
   });
 });

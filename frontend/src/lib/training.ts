@@ -888,6 +888,7 @@ function invalidateSessionCaches(
 ) {
   queryClient.invalidateQueries({ queryKey: keys.sessions(periodizationId) });
   queryClient.invalidateQueries({ queryKey: ["training", "athlete-sessions"] });
+  queryClient.invalidateQueries({ queryKey: ["diets", "energy-balance"] });
 }
 
 /** T-073 — edita uma prescrição já criada, inclusive em treino ativo. */

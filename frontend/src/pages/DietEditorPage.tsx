@@ -20,6 +20,7 @@ import { useAssessments } from "@/lib/assessments";
 import {
   buildAthleteJourneyLinks,
   buildClinicalMetrics,
+  findLatestAssessment,
 } from "@/lib/clinical-context";
 import {
   DIET_OBJECTIVES,
@@ -97,9 +98,7 @@ export function DietEditorPage() {
   const createVersion = useCreateDietVersion(athleteId);
   const [warningsAcknowledged, setWarningsAcknowledged] = useState(false);
 
-  const latestAssessment = [...(assessments ?? [])].sort((a, b) =>
-    b.assessmentDate.localeCompare(a.assessmentDate)
-  )[0];
+  const latestAssessment = findLatestAssessment(assessments);
   const latestWeightKg = latestAssessment?.measurements.weightKg ?? null;
   const latestTmbKcal = energyBalanceQuery.data?.tmbKcal ?? latestAssessment?.metrics.tmbKcal ?? null;
   const latestGetKcal = energyBalanceQuery.data?.getKcal ?? latestAssessment?.metrics.getKcal ?? null;

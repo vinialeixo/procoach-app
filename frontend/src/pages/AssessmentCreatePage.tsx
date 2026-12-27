@@ -13,6 +13,7 @@ import { FormSkeleton } from "@/components/ui/Skeleton";
 import {
   buildAthleteJourneyLinks,
   buildClinicalMetrics,
+  findLatestAssessment,
 } from "@/lib/clinical-context";
 import { StateMessage } from "@/components/ui/StateMessage";
 import { useAthlete } from "@/lib/athletes";
@@ -107,9 +108,7 @@ export function AssessmentCreatePage() {
     },
   });
 
-  const latestAssessment = (assessments ?? [])
-    .slice()
-    .sort((a, b) => b.assessmentDate.localeCompare(a.assessmentDate))[0];
+  const latestAssessment = findLatestAssessment(assessments);
 
   const [
     rawWeight,
@@ -202,7 +201,9 @@ export function AssessmentCreatePage() {
             metrics={buildClinicalMetrics(
               latestAssessment,
               energyBalanceQuery.data,
-              liveBmi != null ? [`IMC previsto: ${liveBmi}`] : undefined
+              liveBmi != null
+                ? [`IMC previsto: ${liveBmi.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}`]
+                : undefined
             )}
             journeyLinks={buildAthleteJourneyLinks(athlete.id, "avaliacoes")}
           />

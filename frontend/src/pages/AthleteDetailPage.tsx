@@ -283,12 +283,16 @@ export function AthleteDetailPage() {
     latestAssessment,
     energyBalanceQuery.data
   );
-  const journeyActive: "ficha" | "avaliacoes" | "treino" | "dieta" =
-    activeTab === "dietas"
-      ? "dieta"
-      : activeTab === "treinos"
-        ? "treino"
-        : "avaliacoes";
+  const journeyActive: "ficha" | "avaliacoes" | "treino" | "dieta" | "checkins" =
+    requestedTab === null
+      ? "ficha"
+      : activeTab === "dietas"
+        ? "dieta"
+        : activeTab === "treinos"
+          ? "treino"
+          : activeTab === "checkins"
+            ? "checkins"
+            : "avaliacoes";
 
   return (
     <AppShell navItems={COACH_NAV}>
