@@ -1,12 +1,31 @@
 import {
-  MicrocycleType,
   MuscleGroup,
   NonResistanceBlockType,
   PlanContentChange,
   SplitMuscleGroup,
   TrainingStatus,
-  TrainingTechnique,
 } from "@/lib/training";
+import {
+  BLOCK_TYPE_LABELS,
+  DAY_LABELS,
+  DAY_OPTIONS,
+  MICROCYCLE_LABELS,
+  PLAN_STATUS_LABEL,
+  TECHNIQUE_LABELS,
+  TECHNIQUE_OPTIONS,
+  formatDate,
+} from "@/lib/training-labels";
+
+export {
+  BLOCK_TYPE_LABELS,
+  DAY_LABELS,
+  DAY_OPTIONS,
+  MICROCYCLE_LABELS,
+  PLAN_STATUS_LABEL,
+  TECHNIQUE_LABELS,
+  TECHNIQUE_OPTIONS,
+  formatDate,
+};
 
 export const MUSCLE_LABELS: Record<MuscleGroup, string> = {
   PEITO: "Peito",
@@ -49,28 +68,10 @@ export const INTENSITY_OPTIONS = [
   { value: "ABSOLUTE_LOAD", label: "Carga absoluta" },
 ];
 
-export const DAY_OPTIONS = [
-  { value: "1", label: "Segunda-feira" },
-  { value: "2", label: "Terça-feira" },
-  { value: "3", label: "Quarta-feira" },
-  { value: "4", label: "Quinta-feira" },
-  { value: "5", label: "Sexta-feira" },
-  { value: "6", label: "Sábado" },
-  { value: "7", label: "Domingo" },
-];
-
 export const STATUS_NEXT: Partial<Record<TrainingStatus, TrainingStatus>> = {
   DRAFT: "IN_REVIEW",
   IN_REVIEW: "ACTIVE",
   ACTIVE: "FINISHED",
-};
-
-export const PLAN_STATUS_LABEL: Record<TrainingStatus, string> = {
-  DRAFT: "Rascunho",
-  IN_REVIEW: "Em revisão",
-  ACTIVE: "Ativo",
-  SUPERSEDED: "Substituído",
-  FINISHED: "Finalizado",
 };
 
 export const STATUS_ACTION: Record<TrainingStatus, string> = {
@@ -96,21 +97,12 @@ export const CHANGE_LABEL: Record<PlanContentChange, string> = {
   UNCHANGED: "Sem mudanças",
 };
 
-export const DAY_LABELS = Object.fromEntries(DAY_OPTIONS.map((day) => [day.value, day.label]));
-
-export const MICROCYCLE_OPTIONS: { value: MicrocycleType; label: string }[] = [
+export const MICROCYCLE_OPTIONS: { value: "BASE" | "SHOCK" | "DELOAD" | "REGENERATIVE"; label: string }[] = [
   { value: "BASE", label: "Base" },
   { value: "SHOCK", label: "Choque" },
   { value: "DELOAD", label: "Deload" },
   { value: "REGENERATIVE", label: "Regenerativo" },
 ];
-
-export const MICROCYCLE_LABELS: Record<MicrocycleType, string> = {
-  BASE: "Base",
-  SHOCK: "Choque",
-  DELOAD: "Deload",
-  REGENERATIVE: "Regenerativo",
-};
 
 export const SPLIT_MUSCLE_LABELS: Record<SplitMuscleGroup, string> = {
   ...MUSCLE_LABELS,
@@ -120,39 +112,10 @@ export const SPLIT_MUSCLE_LABELS: Record<SplitMuscleGroup, string> = {
   ALONGAMENTO: "Alongamento",
 };
 
-export const TECHNIQUE_OPTIONS: { value: TrainingTechnique; label: string }[] = [
-  { value: "STRAIGHT_SET", label: "Série tradicional" },
-  { value: "DROP_SET", label: "Drop-set" },
-  { value: "BI_SET", label: "Bi-set" },
-  { value: "TRI_SET", label: "Tri-set" },
-  { value: "SUPER_SET", label: "Super-set" },
-  { value: "REST_PAUSE", label: "Rest-pause" },
-  { value: "MYO_REPS", label: "Myo-reps" },
-  { value: "CLUSTER_SET", label: "Cluster-set" },
-  { value: "FST7", label: "FST-7" },
-  { value: "PYRAMID", label: "Pirâmide" },
-];
-
-export const TECHNIQUE_LABELS: Record<TrainingTechnique, string> = Object.fromEntries(
-  TECHNIQUE_OPTIONS.map((opt) => [opt.value, opt.label])
-) as Record<TrainingTechnique, string>;
-
 export const BLOCK_TYPE_OPTIONS: { value: NonResistanceBlockType; label: string }[] = [
   { value: "CARDIO", label: "Cardio" },
   { value: "STRETCHING", label: "Alongamento" },
 ];
-
-export const BLOCK_TYPE_LABELS: Record<NonResistanceBlockType, string> = {
-  CARDIO: "Cardio",
-  STRETCHING: "Alongamento",
-};
-
-export function formatDate(date: string | null) {
-  if (!date) return "Data não informada";
-  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "UTC" }).format(
-    new Date(`${date}T00:00:00Z`)
-  );
-}
 
 export function movePrescription(ids: string[], index: number, offset: number) {
   const next = [...ids];

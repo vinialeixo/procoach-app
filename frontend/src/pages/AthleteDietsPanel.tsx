@@ -5,7 +5,9 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { CopySummaryButton } from "@/components/ui/CopySummaryButton";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
+import { formatDietSummary, type DietSummaryLevel } from "@/lib/whatsapp-summary";
 import { CardsSkeleton } from "@/components/ui/Skeleton";
 import { WhatIfSimulatorModal } from "@/components/ui/WhatIfSimulatorModal";
 import type { WhatIfPrefill } from "@/lib/energy-simulation";
@@ -124,7 +126,13 @@ function hasDiff(row: CompareRow): boolean {
   return new Set(row.values).size > 1;
 }
 
-export function AthleteDietsPanel({ athleteId }: { athleteId: string }) {
+export function AthleteDietsPanel({
+  athleteId,
+  athleteName,
+}: {
+  athleteId: string;
+  athleteName?: string;
+}) {
   const { data: versions, isLoading, isError } = useDiets(athleteId);
   const { data: assessments } = useAssessments(athleteId);
   const changeStatus = useChangeDietStatus(athleteId);
@@ -478,6 +486,32 @@ export function AthleteDietsPanel({ athleteId }: { athleteId: string }) {
                 </p>
               )}
               <div className="diets__current-actions">
+                <CopySummaryButton<DietSummaryLevel>
+                  title={`Nota de Entrega — Dieta v${current.version}`}
+                  versionTag={`v${current.version}`}
+                  levels={[
+                    { value: "executive", label: "Executivo" },
+                    { value: "full", label: "Completo" },
+                    ...(current.meals.length > 0
+                      ? [{ value: "shopping-list" as const, label: "Lista de compras" }]
+                      : []),
+                  ]}
+                  defaultLevel="executive"
+                  getText={(level) =>
+                    formatDietSummary({
+                      diet: current,
+                      athleteName,
+                      energyBalance: energyBalance.data ?? null,
+                      level,
+                    })
+                  }
+                  getCardData={() => ({
+                    kind: "diet",
+                    diet: current,
+                    athleteName,
+                    energyBalance: energyBalance.data ?? null,
+                  })}
+                />
                 <ButtonLink
                   to={`/coach/athletes/${athleteId}/diets/${current.id}`}
                   variant="ghost"

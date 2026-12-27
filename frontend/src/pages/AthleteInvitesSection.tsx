@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { StateMessage } from "@/components/ui/StateMessage";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { copyTextWithFallback } from "@/lib/clipboard";
+import { formatInviteNote } from "@/lib/whatsapp-summary";
 import {
   formatInviteExpiration,
   getCachedInvitePath,
@@ -24,6 +26,7 @@ export function AthleteInvitesSection({ athlete, onOpenInviteModal }: Props) {
   const { data: serverInvites, isLoading } = useAthleteInvites(athlete.id);
   const revokeMutation = useRevokeAthleteInvite(athlete.id);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedNoteId, setCopiedNoteId] = useState<string | null>(null);
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [revokingInvite, setRevokingInvite] = useState<AthleteInvite | null>(null);
   const [showReissueConfirm, setShowReissueConfirm] = useState(false);
@@ -41,12 +44,31 @@ export function AthleteInvitesSection({ athlete, onOpenInviteModal }: Props) {
     // O token nunca volta na listagem; o link só existe no momento da criação
     // (resposta do POST /auth/invites, guardada em sessionStorage).
     if (!cachedPath) return;
-    try {
-      await navigator.clipboard.writeText(inviteUrl({ invitePath: cachedPath }));
+    const result = await copyTextWithFallback(inviteUrl({ invitePath: cachedPath }));
+    if (result.ok) {
       setCopiedId(cachedPath);
+      setCopiedNoteId(null);
       setTimeout(() => setCopiedId(null), 3000);
-    } catch {
+    } else {
       setCopiedId(null);
+    }
+  }
+
+  async function handleCopyNote(invite: AthleteInvite) {
+    if (!cachedPath) return;
+    const note = formatInviteNote({
+      athleteName: athlete.name,
+      email: invite.email,
+      invitePath: cachedPath,
+      expiresAt: invite.expiresAt,
+    });
+    const result = await copyTextWithFallback(note);
+    if (result.ok) {
+      setCopiedNoteId(invite.id);
+      setCopiedId(null);
+      setTimeout(() => setCopiedNoteId(null), 3000);
+    } else {
+      setCopiedNoteId(null);
     }
   }
 
@@ -149,14 +171,30 @@ export function AthleteInvitesSection({ athlete, onOpenInviteModal }: Props) {
                     </span>
                   </div>
                   <div className="athlete-invites__item-actions">
+                    <span className="sr-only" aria-live="polite">
+                      {copiedId
+                        ? "Link do convite copiado."
+                        : copiedNoteId === inv.id
+                          ? "Nota de convite copiada."
+                          : ""}
+                    </span>
                     {canCopy && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={handleCopy}
-                      >
-                        {copiedId ? "Link copiado!" : "Copiar link"}
-                      </Button>
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => void handleCopyNote(inv)}
+                        >
+                          {copiedNoteId === inv.id ? "Nota copiada!" : "Copiar nota de convite"}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => void handleCopy()}
+                        >
+                          {copiedId ? "Link copiado!" : "Copiar link"}
+                        </Button>
+                      </>
                     )}
                     <Button
                       type="button"

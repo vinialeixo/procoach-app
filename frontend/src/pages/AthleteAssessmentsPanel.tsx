@@ -13,7 +13,12 @@ import { DataTable, Column } from "@/components/ui/DataTable";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Icon } from "@/components/ui/Icon";
+import { CopySummaryButton } from "@/components/ui/CopySummaryButton";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
+import {
+  formatAssessmentComparisonSummary,
+  type AssessmentSummaryLevel,
+} from "@/lib/whatsapp-summary";
 import { StateMessage } from "@/components/ui/StateMessage";
 import { CardsSkeleton } from "@/components/ui/Skeleton";
 import { Assessment, useAssessments } from "@/lib/assessments";
@@ -91,9 +96,11 @@ function hasDiff(row: MetricRow): boolean {
 
 export function AthleteAssessmentsPanel({
   athleteId,
+  athleteName,
   allowCreate = true,
 }: {
   athleteId: string;
+  athleteName?: string;
   allowCreate?: boolean;
 }) {
   const {
@@ -558,14 +565,39 @@ export function AthleteAssessmentsPanel({
                 <h3 className="assessments__section-title">
                   Comparação ({selected.length} avaliações)
                 </h3>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  fullWidth={false}
-                  onClick={() => setSelectedIds([])}
-                >
-                  Limpar seleção
-                </Button>
+                <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
+                  {allowCreate && (
+                    <CopySummaryButton<AssessmentSummaryLevel>
+                      title="Comparativo de Avaliações Físicas"
+                      versionTag={`${selected.length} aval.`}
+                      levels={[
+                        { value: "executive", label: "Executivo" },
+                        { value: "full", label: "Completo" },
+                      ]}
+                      defaultLevel="executive"
+                      getText={(level) =>
+                        formatAssessmentComparisonSummary({
+                          assessments: selected,
+                          athleteName,
+                          level,
+                        })
+                      }
+                      getCardData={() => ({
+                        kind: "assessment",
+                        assessments: selected,
+                        athleteName,
+                      })}
+                    />
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    fullWidth={false}
+                    onClick={() => setSelectedIds([])}
+                  >
+                    Limpar seleção
+                  </Button>
+                </div>
               </div>
               {partitioning && (
                 <section
