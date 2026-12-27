@@ -156,11 +156,48 @@ describe("body-partitioning (#316)", () => {
       },
     ] as TrainingPlan[];
 
-    const milestones = buildProtocolMilestones(points, diets, plans, true);
+    const milestones = buildProtocolMilestones(points, diets, plans);
     expect(milestones).toHaveLength(2);
     expect(milestones[0].label).toBe("Plano v2");
     expect(milestones[0].chartDateLabel).toBe("01/10/26");
+    expect(milestones[0].afterLatestAssessment).toBe(false);
     expect(milestones[1].label).toBe("Dieta v1");
     expect(milestones[1].chartDateLabel).toBe("01/11/26");
+    expect(milestones[1].afterLatestAssessment).toBe(false);
+  });
+
+  it("marca protocolos posteriores à última avaliação sem colapsá-los no gráfico", () => {
+    const points = [
+      { isoDate: "2026-10-01", date: "01/10/26" },
+      { isoDate: "2026-10-15", date: "15/10/26" },
+    ];
+    const diets = [
+      {
+        id: "d-after",
+        version: 2,
+        status: "APPROVED",
+        objective: "HYPERTROPHY",
+        macros: { calories: 2950, protein: 180, carbohydrates: 350, fat: 80 },
+        createdAt: "2026-10-20T10:00:00Z",
+        deleted: false,
+      },
+    ] as DietVersion[];
+    const plans = [
+      {
+        id: "p-sup",
+        version: 1,
+        status: "SUPERSEDED",
+        name: "Base",
+        createdAt: "2026-10-05T10:00:00Z",
+      },
+    ] as TrainingPlan[];
+
+    const milestones = buildProtocolMilestones(points, diets, plans);
+    expect(milestones).toHaveLength(2);
+    expect(milestones[0].label).toBe("Plano v1");
+    expect(milestones[0].chartDateLabel).toBe("15/10/26");
+    expect(milestones[1].label).toBe("Dieta v2");
+    expect(milestones[1].chartDateLabel).toBeNull();
+    expect(milestones[1].afterLatestAssessment).toBe(true);
   });
 });

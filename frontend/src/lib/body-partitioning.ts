@@ -32,6 +32,11 @@ function round(value: number, decimals = 1): number {
 function daysBetweenIso(fromIso: string, toIso: string): number {
   const [fy, fm, fd] = fromIso.slice(0, 10).split("-").map(Number);
   const [ty, tm, td] = toIso.slice(0, 10).split("-").map(Number);
+  if (
+    ![fy, fm, fd, ty, tm, td].every((n) => Number.isFinite(n))
+  ) {
+    return 0;
+  }
   const fromUtc = Date.UTC(fy, fm - 1, fd);
   const toUtc = Date.UTC(ty, tm - 1, td);
   return Math.round((toUtc - fromUtc) / (1000 * 60 * 60 * 24));
@@ -150,7 +155,8 @@ export type ProtocolMilestone = {
   label: string;
   detail: string;
   effectiveDate: string; // yyyy-mm-dd
-  chartDateLabel: string; // alinhado ao eixo X do gráfico
+  chartDateLabel: string | null; // null quando posterior à última avaliação
+  afterLatestAssessment: boolean;
 };
 
 export type ChartPointRef = {
@@ -158,22 +164,29 @@ export type ChartPointRef = {
   date: string;
 };
 
-function findClosestChartDate(isoDate: string, points: ChartPointRef[]): string | null {
-  if (points.length === 0) return null;
-  // Escolhe o primeiro ponto >= data do protocolo, ou o último se for posterior
+function mapDateToChartPoint(
+  isoDate: string,
+  points: ChartPointRef[]
+): { chartDateLabel: string | null; afterLatestAssessment: boolean } {
+  if (points.length === 0) {
+    return { chartDateLabel: null, afterLatestAssessment: false };
+  }
   const match = points.find((p) => p.isoDate >= isoDate);
-  return (match ?? points[points.length - 1]).date;
+  if (!match) {
+    return { chartDateLabel: null, afterLatestAssessment: true };
+  }
+  return { chartDateLabel: match.date, afterLatestAssessment: false };
 }
 
 /**
- * Mapeia marcos de intervenção (Dieta e Plano de Treino) sobre o eixo temporal
- * do gráfico Causa × Efeito. Nunca expõe rascunhos/em revisão ao atleta.
+ * Mapeia apenas marcos liberados/oficiais (Dieta APPROVED/ARCHIVED e Plano
+ * ACTIVE/SUPERSEDED/FINISHED) sobre o eixo temporal do gráfico Causa × Efeito.
+ * Marcos posteriores à última avaliação ficam sinalizados apenas na legenda.
  */
 export function buildProtocolMilestones(
   points: ChartPointRef[],
   diets: DietVersion[],
-  plans: TrainingPlan[],
-  athleteOnly: boolean
+  plans: TrainingPlan[]
 ): ProtocolMilestone[] {
   if (points.length === 0) return [];
 
@@ -181,13 +194,13 @@ export function buildProtocolMilestones(
 
   for (const diet of diets) {
     if (diet.deleted) continue;
-    if (diet.status !== "APPROVED" && diet.status !== "ARCHIVED") {
-      if (athleteOnly) continue;
-      continue;
-    }
-    const isoDate = diet.createdAt.slice(0, 10);
-    const chartDateLabel = findClosestChartDate(isoDate, points);
-    if (!chartDateLabel) continue;
+    if (diet.status !== "APPROVED" && diet.status !== "ARCHIVED") continue;
+    const isoDate = (diet.createdAt ?? "").slice(0, 10);
+    if (!isoDate) continue;
+    const { chartDateLabel, afterLatestAssessment } = mapDateToChartPoint(
+      isoDate,
+      points
+    );
     milestones.push({
       id: `diet-${diet.id}`,
       kind: "DIET",
@@ -195,18 +208,24 @@ export function buildProtocolMilestones(
       detail: `${Math.round(diet.macros.calories).toLocaleString("pt-BR")} kcal · ${OBJECTIVE_LABEL[diet.objective]}`,
       effectiveDate: isoDate,
       chartDateLabel,
+      afterLatestAssessment,
     });
   }
 
   for (const plan of plans) {
-    if (plan.status !== "ACTIVE" && plan.status !== "FINISHED") {
-      if (athleteOnly) continue;
+    if (
+      plan.status !== "ACTIVE" &&
+      plan.status !== "SUPERSEDED" &&
+      plan.status !== "FINISHED"
+    ) {
       continue;
     }
     const isoDate = (plan.createdAt ?? "").slice(0, 10);
     if (!isoDate) continue;
-    const chartDateLabel = findClosestChartDate(isoDate, points);
-    if (!chartDateLabel) continue;
+    const { chartDateLabel, afterLatestAssessment } = mapDateToChartPoint(
+      isoDate,
+      points
+    );
     milestones.push({
       id: `plan-${plan.id}`,
       kind: "TRAINING",
@@ -214,6 +233,7 @@ export function buildProtocolMilestones(
       detail: plan.name,
       effectiveDate: isoDate,
       chartDateLabel,
+      afterLatestAssessment,
     });
   }
 

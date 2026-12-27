@@ -64,17 +64,18 @@ function formatShortDate(iso: string): string {
   return `${d}/${m}/${y.slice(2)}`;
 }
 
-function formatNumber(value: number | null, suffix = ""): string {
+function formatNumber(value: number | null, suffix = "", decimals = 1): string {
   if (value === null) return "—";
-  return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}${suffix}`;
+  return `${value.toLocaleString("pt-BR", { maximumFractionDigits: decimals })}${suffix}`;
 }
 
-function formatSigned(value: number | null, suffix = ""): string {
+function formatSigned(value: number | null, suffix = "", decimals = 1): string {
   if (value === null) return "—";
-  const rounded = Math.round(value * 10) / 10;
+  const factor = 10 ** decimals;
+  const rounded = Math.round(value * factor) / factor;
   const safe = Object.is(rounded, -0) || rounded === 0 ? 0 : rounded;
   const sign = safe > 0 ? "+" : "";
-  return `${sign}${formatNumber(safe, suffix)}`;
+  return `${sign}${formatNumber(safe, suffix, decimals)}`;
 }
 
 type MetricRow = {
@@ -134,12 +135,13 @@ export function AthleteAssessmentsPanel({
   const milestones: ProtocolMilestone[] = buildProtocolMilestones(
     chartData,
     visibleDiets,
-    trainingPlansQuery.data ?? [],
-    !allowCreate
+    trainingPlansQuery.data ?? []
   );
   const milestonesByDate = milestones.reduce<Record<string, ProtocolMilestone[]>>(
     (acc, m) => {
-      (acc[m.chartDateLabel] ??= []).push(m);
+      if (m.chartDateLabel) {
+        (acc[m.chartDateLabel] ??= []).push(m);
+      }
       return acc;
     },
     {}
@@ -386,6 +388,10 @@ export function AthleteAssessmentsPanel({
             </div>
             {chartData.length >= 2 ? (
               <>
+                <div
+                  role="img"
+                  aria-label={`Gráfico de evolução de ${chartMetric.label} de ${chartData[0].date} a ${chartData[chartData.length - 1].date}`}
+                >
                 <ResponsiveContainer width="100%" height={290}>
                   <AreaChart
                     data={chartData}
@@ -393,8 +399,8 @@ export function AthleteAssessmentsPanel({
                   >
                     <defs>
                       <linearGradient id="pcAssessmentArea" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#c84b22" stopOpacity={0.18} />
-                        <stop offset="95%" stopColor="#c84b22" stopOpacity={0.01} />
+                        <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.18} />
+                        <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0.01} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
@@ -412,8 +418,11 @@ export function AthleteAssessmentsPanel({
                       tick={{ fill: "var(--color-ink-muted)", fontSize: 12 }}
                       tickLine={false}
                       axisLine={false}
-                      width={48}
+                      width={52}
                       domain={["auto", "auto"]}
+                      tickFormatter={(v) =>
+                        Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 })
+                      }
                     />
                     {showMilestones &&
                       Object.entries(milestonesByDate).map(([dateLabel, items]) => {
@@ -483,11 +492,12 @@ export function AthleteAssessmentsPanel({
                       stroke="var(--color-accent)"
                       strokeWidth={2.25}
                       fill="url(#pcAssessmentArea)"
-                      dot={{ fill: "#ffffff", stroke: "#c84b22", strokeWidth: 2, r: 4 }}
-                      activeDot={{ r: 6, fill: "#c84b22", stroke: "#ffffff", strokeWidth: 2 }}
+                      dot={{ fill: "var(--color-surface)", stroke: "var(--color-accent)", strokeWidth: 2, r: 4 }}
+                      activeDot={{ r: 6, fill: "var(--color-accent)", stroke: "var(--color-surface)", strokeWidth: 2 }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
+                </div>
                 {showMilestones && milestones.length > 0 && (
                   <div className="assessments__legend" aria-label="Marcos de protocolo no gráfico">
                     {milestones.map((m) => (
@@ -500,6 +510,7 @@ export function AthleteAssessmentsPanel({
                         <strong>{m.label}</strong>
                         <span className="assessments__legend-meta">
                           {formatShortDate(m.effectiveDate)} · {m.detail}
+                          {m.afterLatestAssessment ? " · após últ. aval." : ""}
                         </span>
                       </span>
                     ))}
@@ -569,7 +580,11 @@ export function AthleteAssessmentsPanel({
                       <span className="assessments__partition-sub">
                         {formatShortDate(selected[0].assessmentDate)} →{" "}
                         {formatShortDate(selected[1].assessmentDate)} ·{" "}
-                        {partitioning.daysBetween} dia(s) ({partitioning.weeksBetween} sem)
+                        {partitioning.daysBetween} dia(s) (
+                        {partitioning.weeksBetween.toLocaleString("pt-BR", {
+                          maximumFractionDigits: 2,
+                        })}{" "}
+                        sem)
                       </span>
                     </div>
                     {partitioning.catabolismWarning && (
@@ -585,12 +600,12 @@ export function AthleteAssessmentsPanel({
                       <dt>Velocidade semanal</dt>
                       <dd>
                         {partitioning.weeklyWeightChangeKg != null
-                          ? `${formatSigned(partitioning.weeklyWeightChangeKg, " kg/sem")}`
+                          ? `${formatSigned(partitioning.weeklyWeightChangeKg, " kg/sem", 2)}`
                           : "—"}
                       </dd>
                       <small>
                         {partitioning.weeklyWeightChangePercent != null
-                          ? `${formatSigned(partitioning.weeklyWeightChangePercent, "%/sem")}`
+                          ? `${formatSigned(partitioning.weeklyWeightChangePercent, "%/sem", 2)}`
                           : "Intervalo de mesmo dia"}
                       </small>
                     </div>
@@ -650,12 +665,12 @@ export function AthleteAssessmentsPanel({
                       <dt>Relação Cintura / Altura</dt>
                       <dd>
                         {partitioning.waistToHeightTo != null
-                          ? formatNumber(partitioning.waistToHeightTo)
+                          ? formatNumber(partitioning.waistToHeightTo, "", 2)
                           : "—"}
                       </dd>
                       <small>
                         {partitioning.waistToHeightChange != null
-                          ? `${formatSigned(partitioning.waistToHeightChange)} vs anterior`
+                          ? `${formatSigned(partitioning.waistToHeightChange, "", 2)} vs anterior`
                           : "Registre cintura nas duas"}
                       </small>
                     </div>
@@ -675,7 +690,7 @@ export function AthleteAssessmentsPanel({
                           const leanPct = 100 - fatPct;
                           return (
                             <>
-                              <div className="assessments__partition-track">
+                              <div className="assessments__partition-track" aria-hidden="true">
                                 <span
                                   className="assessments__partition-seg--fat"
                                   style={{ width: `${fatPct}%` }}
