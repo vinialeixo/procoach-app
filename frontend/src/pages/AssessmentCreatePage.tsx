@@ -16,6 +16,7 @@ import {
 } from "@/lib/clinical-context";
 import { StateMessage } from "@/components/ui/StateMessage";
 import { useAthlete } from "@/lib/athletes";
+import { useEnergyBalance } from "@/lib/diets";
 import {
   ACTIVITY_FACTOR_PRESETS,
   BMR_EQUATION_LABEL,
@@ -89,6 +90,7 @@ export function AssessmentCreatePage() {
   const navigate = useNavigate();
   const { data: athlete, isLoading } = useAthlete(athleteId);
   const { data: assessments } = useAssessments(athleteId);
+  const energyBalanceQuery = useEnergyBalance(athleteId);
   const createMutation = useCreateAssessment(athleteId);
   const {
     register,
@@ -199,7 +201,7 @@ export function AssessmentCreatePage() {
             lineageTag={latestAssessment ? `Última: ${latestAssessment.assessmentDate}` : "Primeira avaliação"}
             metrics={buildClinicalMetrics(
               latestAssessment,
-              undefined,
+              energyBalanceQuery.data,
               liveBmi != null ? [`IMC previsto: ${liveBmi}`] : undefined
             )}
             journeyLinks={buildAthleteJourneyLinks(athlete.id, "avaliacoes")}
