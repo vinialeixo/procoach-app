@@ -99,13 +99,17 @@ export function CoachHomePage() {
           <h1>Painel do coach</h1>
           <p>Pulso da carteira, pendências de acesso e atalhos de trabalho.</p>
         </div>
-        <ButtonLink to="/coach/athletes/new" className="coach-home__primary-cta">
+        <ButtonLink
+          to="/coach/athletes/new"
+          className="coach-home__primary-cta"
+          data-tour="coach-new-athlete"
+        >
           <Icon name="user-plus" size={17} />
           Novo atleta
         </ButtonLink>
       </header>
 
-      <section className="coach-home__anchor" aria-label="Pulso clínico">
+      <section className="coach-home__anchor" aria-label="Pulso clínico" data-tour="coach-pulse">
         <div className="coach-home__anchor-head">
           <span className="coach-home__anchor-title">Resumo da carteira</span>
           <Link to="/coach/athletes" className="coach-home__anchor-link">
@@ -188,7 +192,7 @@ export function CoachHomePage() {
           }
         >
           {attentionItems.length > 0 && (
-            <section className="coach-home__panel" aria-label="Inbox de atenção">
+            <section className="coach-home__panel" aria-label="Inbox de atenção" data-tour="coach-inbox">
               <div className="coach-home__panel-head">
                 <h2>
                   Inbox de atenção

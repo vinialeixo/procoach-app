@@ -102,7 +102,7 @@ export function AthleteHomePage() {
       </header>
 
       {athleteId && (
-        <section className="athlete-home__anchor" aria-label="Resumo de hoje">
+        <section className="athlete-home__anchor" aria-label="Resumo de hoje" data-tour="athlete-today">
           <div className="athlete-home__anchor-head">
             <span className="coach-home__anchor-title">Hoje</span>
             <span className="athlete-home__day-pill">{DAY_SHORT[todayDayOfWeek]}</span>

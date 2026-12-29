@@ -3,6 +3,7 @@
   display: grid;
   grid-template-columns: 256px minmax(0, 1fr);
   background: var(--color-bg);
+  overflow-x: clip;
 }
 
 .app-shell__rail {
@@ -142,6 +143,12 @@
   border-top: 1px solid var(--color-border-on-dark);
 }
 
+.app-shell__actions .app-shell__tour-btn {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
 .app-shell__actions .pc-button,
 .app-shell__logout {
   width: auto;
@@ -197,10 +204,21 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
     border-right: none;
     border-bottom: 1px solid var(--color-border-on-dark);
+  }
+
+  .app-shell__brand-row {
+    padding: 0;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .app-shell__wordmark {
+    font-size: 1.05rem;
+    gap: 6px;
   }
 
   .app-shell__edition {
@@ -247,13 +265,15 @@
     padding-top: 0;
     border-top: none;
     flex-wrap: nowrap;
-    gap: 6px;
+    gap: 4px;
+    flex-shrink: 0;
   }
 
   .app-shell__actions .pc-button,
   .app-shell__logout {
     min-height: 44px;
-    padding: 0 10px;
+    padding: 0 8px;
+    font-size: var(--text-xs);
   }
 
   .app-shell__actions .app-shell__password-btn {
@@ -266,6 +286,17 @@
   }
 
   .app-shell__password-label {
+    display: none;
+  }
+
+  .app-shell__actions .app-shell__tour-btn {
+    width: auto;
+    min-width: 44px;
+    justify-content: center;
+    padding: 0 8px;
+  }
+
+  .app-shell__tour-label {
     display: none;
   }
 
