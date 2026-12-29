@@ -1,8 +1,9 @@
 import { useState } from "react";
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -11,11 +12,18 @@ import {
 import { DataTable, Column } from "@/components/ui/DataTable";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { Icon } from "@/components/ui/Icon";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
 import { StateMessage } from "@/components/ui/StateMessage";
 import { CardsSkeleton } from "@/components/ui/Skeleton";
 import { Assessment, useAssessments } from "@/lib/assessments";
-import { useEnergyBalance } from "@/lib/diets";
+import {
+  buildProtocolMilestones,
+  computeBodyPartitioning,
+  type ProtocolMilestone,
+} from "@/lib/body-partitioning";
+import { useCurrentAthleteDiet, useDiets, useEnergyBalance } from "@/lib/diets";
+import { useTrainingPlans } from "@/lib/training";
 import "./AthleteAssessments.css";
 
 // T-027 — Painel "Avaliações" da ficha do atleta (US-007/008/009/010).
@@ -56,15 +64,18 @@ function formatShortDate(iso: string): string {
   return `${d}/${m}/${y.slice(2)}`;
 }
 
-function formatNumber(value: number | null, suffix = ""): string {
+function formatNumber(value: number | null, suffix = "", decimals = 1): string {
   if (value === null) return "—";
-  return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}${suffix}`;
+  return `${value.toLocaleString("pt-BR", { maximumFractionDigits: decimals })}${suffix}`;
 }
 
-function formatSigned(value: number | null, suffix = ""): string {
+function formatSigned(value: number | null, suffix = "", decimals = 1): string {
   if (value === null) return "—";
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${formatNumber(value, suffix)}`;
+  const factor = 10 ** decimals;
+  const rounded = Math.round(value * factor) / factor;
+  const safe = Object.is(rounded, -0) || rounded === 0 ? 0 : rounded;
+  const sign = safe > 0 ? "+" : "";
+  return `${sign}${formatNumber(safe, suffix, decimals)}`;
 }
 
 type MetricRow = {
@@ -92,7 +103,11 @@ export function AthleteAssessmentsPanel({
     refetch,
   } = useAssessments(athleteId);
   const energyBalanceQuery = useEnergyBalance(athleteId);
+  const dietsQuery = useDiets(allowCreate ? athleteId : "");
+  const athleteDietQuery = useCurrentAthleteDiet(!allowCreate ? athleteId : "");
+  const trainingPlansQuery = useTrainingPlans(athleteId);
   const [chartMetricKey, setChartMetricKey] = useState(CHART_METRICS[0].key);
+  const [showMilestones, setShowMilestones] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   // US-007, critério 3: listagem em ordem cronológica (defensivo — o
@@ -106,10 +121,31 @@ export function AthleteAssessmentsPanel({
     CHART_METRICS.find((m) => m.key === chartMetricKey) ?? CHART_METRICS[0];
   const chartData = sorted
     .map((a) => ({
+      isoDate: a.assessmentDate,
       date: formatShortDate(a.assessmentDate),
       value: chartMetric.get(a),
     }))
-    .filter((p): p is { date: string; value: number } => p.value !== null);
+    .filter((p): p is { isoDate: string; date: string; value: number } => p.value !== null);
+
+  const visibleDiets = allowCreate
+    ? (dietsQuery.data ?? [])
+    : athleteDietQuery.data
+      ? [athleteDietQuery.data]
+      : [];
+  const milestones: ProtocolMilestone[] = buildProtocolMilestones(
+    chartData,
+    visibleDiets,
+    trainingPlansQuery.data ?? []
+  );
+  const milestonesByDate = milestones.reduce<Record<string, ProtocolMilestone[]>>(
+    (acc, m) => {
+      if (m.chartDateLabel) {
+        (acc[m.chartDateLabel] ??= []).push(m);
+      }
+      return acc;
+    },
+    {}
+  );
 
   function toggleSelected(id: string) {
     setSelectedIds((prev) =>
@@ -118,6 +154,10 @@ export function AthleteAssessmentsPanel({
   }
 
   const selected = sorted.filter((a) => selectedIds.includes(a.id));
+  const partitioning =
+    selected.length === 2
+      ? computeBodyPartitioning(selected[0], selected[1])
+      : null;
 
   const listColumns: Column<Assessment>[] = [
     {
@@ -320,63 +360,163 @@ export function AthleteAssessmentsPanel({
           )}
           <div className="assessments__chart-card">
             <div className="assessments__chart-head">
-              <h3 className="assessments__section-title">Evolução</h3>
-              <select
-                className="assessments__metric-filter"
-                value={chartMetricKey}
-                onChange={(e) => setChartMetricKey(e.target.value)}
-                aria-label="Métrica do gráfico"
-              >
-                {CHART_METRICS.map((m) => (
-                  <option key={m.key} value={m.key}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+              <h3 className="assessments__section-title">Evolução · Causa × Efeito</h3>
+              <div className="assessments__chart-controls">
+                {milestones.length > 0 && (
+                  <label className="assessments__milestone-toggle">
+                    <input
+                      type="checkbox"
+                      checked={showMilestones}
+                      onChange={(e) => setShowMilestones(e.target.checked)}
+                    />
+                    Mostrar marcos de protocolo
+                  </label>
+                )}
+                <select
+                  className="assessments__metric-filter"
+                  value={chartMetricKey}
+                  onChange={(e) => setChartMetricKey(e.target.value)}
+                  aria-label="Métrica do gráfico"
+                >
+                  {CHART_METRICS.map((m) => (
+                    <option key={m.key} value={m.key}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             {chartData.length >= 2 ? (
-              <ResponsiveContainer width="100%" height={280}>
-                <LineChart
-                  data={chartData}
-                  margin={{ top: 8, right: 16, bottom: 0, left: 0 }}
+              <>
+                <div
+                  role="img"
+                  aria-label={`Gráfico de evolução de ${chartMetric.label} de ${chartData[0].date} a ${chartData[chartData.length - 1].date}`}
                 >
-                  <CartesianGrid
-                    stroke="var(--color-border)"
-                    strokeDasharray="3 3"
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fill: "var(--color-ink-muted)", fontSize: 12 }}
-                    tickLine={false}
-                    axisLine={{ stroke: "var(--color-border)" }}
-                  />
-                  <YAxis
-                    tick={{ fill: "var(--color-ink-muted)", fontSize: 12 }}
-                    tickLine={false}
-                    axisLine={false}
-                    width={48}
-                    domain={["auto", "auto"]}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      background: "var(--color-surface)",
-                      border: "1px solid var(--color-border)",
-                      borderRadius: "var(--radius-sm)",
-                      fontSize: "var(--text-sm)",
-                    }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="value"
-                    name={chartMetric.label}
-                    stroke="var(--color-accent)"
-                    strokeWidth={2}
-                    dot={{ fill: "var(--color-accent)", r: 3 }}
-                    activeDot={{ r: 5 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+                <ResponsiveContainer width="100%" height={290}>
+                  <AreaChart
+                    data={chartData}
+                    margin={{ top: 26, right: 56, bottom: 0, left: 4 }}
+                  >
+                    <defs>
+                      <linearGradient id="pcAssessmentArea" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.18} />
+                        <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0.01} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid
+                      stroke="var(--color-border)"
+                      strokeDasharray="3 3"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fill: "var(--color-ink-muted)", fontSize: 12 }}
+                      tickLine={false}
+                      axisLine={{ stroke: "var(--color-border)" }}
+                    />
+                    <YAxis
+                      tick={{ fill: "var(--color-ink-muted)", fontSize: 12 }}
+                      tickLine={false}
+                      axisLine={false}
+                      width={52}
+                      domain={["auto", "auto"]}
+                      tickFormatter={(v) =>
+                        Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 })
+                      }
+                    />
+                    {showMilestones &&
+                      Object.entries(milestonesByDate).map(([dateLabel, items]) => {
+                        const primary = items[0];
+                        return (
+                          <ReferenceLine
+                            key={dateLabel}
+                            x={dateLabel}
+                            stroke={
+                              primary.kind === "DIET"
+                                ? "var(--color-accent)"
+                                : "var(--color-success)"
+                            }
+                            strokeWidth={1.5}
+                            strokeDasharray="4 4"
+                            label={{
+                              value:
+                                items.length > 1
+                                  ? `${primary.label} +${items.length - 1}`
+                                  : primary.label,
+                              position: "top",
+                              fill:
+                                primary.kind === "DIET"
+                                  ? "#923214"
+                                  : "#157347",
+                              fontSize: 11,
+                              fontWeight: 600,
+                            }}
+                          />
+                        );
+                      })}
+                    <Tooltip
+                      content={({ active, payload, label }) => {
+                        if (!active || !payload || payload.length === 0) return null;
+                        const val = payload[0]?.value;
+                        const aligned = milestonesByDate[String(label)] ?? [];
+                        return (
+                          <div className="assessments__tooltip">
+                            <div className="assessments__tooltip-date">{String(label)}</div>
+                            <div className="assessments__tooltip-value">
+                              {chartMetric.label}: {formatNumber(Number(val))}
+                            </div>
+                            {showMilestones && aligned.length > 0 && (
+                              <div className="assessments__tooltip-milestones">
+                                {aligned.map((m) => (
+                                  <div key={m.id} className="assessments__tooltip-milestone">
+                                    <span
+                                      className={`assessments__legend-dot assessments__legend-dot--${
+                                        m.kind === "DIET" ? "diet" : "training"
+                                      }`}
+                                    />
+                                    <span>
+                                      <strong>{m.label}</strong> · {m.detail}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="value"
+                      name={chartMetric.label}
+                      stroke="var(--color-accent)"
+                      strokeWidth={2.25}
+                      fill="url(#pcAssessmentArea)"
+                      dot={{ fill: "var(--color-surface)", stroke: "var(--color-accent)", strokeWidth: 2, r: 4 }}
+                      activeDot={{ r: 6, fill: "var(--color-accent)", stroke: "var(--color-surface)", strokeWidth: 2 }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+                </div>
+                {showMilestones && milestones.length > 0 && (
+                  <div className="assessments__legend" aria-label="Marcos de protocolo no gráfico">
+                    {milestones.map((m) => (
+                      <span key={m.id} className="assessments__legend-chip">
+                        <span
+                          className={`assessments__legend-dot assessments__legend-dot--${
+                            m.kind === "DIET" ? "diet" : "training"
+                          }`}
+                        />
+                        <strong>{m.label}</strong>
+                        <span className="assessments__legend-meta">
+                          {formatShortDate(m.effectiveDate)} · {m.detail}
+                          {m.afterLatestAssessment ? " · após últ. aval." : ""}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </>
             ) : (
               <p className="assessments__chart-hint">
                 Registre ao menos duas avaliações com "
@@ -427,6 +567,151 @@ export function AthleteAssessmentsPanel({
                   Limpar seleção
                 </Button>
               </div>
+              {partitioning && (
+                <section
+                  className="assessments__partition"
+                  aria-label="Síntese de Particionamento Corporal"
+                >
+                  <div className="assessments__partition-head">
+                    <div>
+                      <h4 className="assessments__partition-title">
+                        Síntese de Particionamento Corporal
+                      </h4>
+                      <span className="assessments__partition-sub">
+                        {formatShortDate(selected[0].assessmentDate)} →{" "}
+                        {formatShortDate(selected[1].assessmentDate)} ·{" "}
+                        {partitioning.daysBetween} dia(s) (
+                        {partitioning.weeksBetween.toLocaleString("pt-BR", {
+                          maximumFractionDigits: 2,
+                        })}{" "}
+                        sem)
+                      </span>
+                    </div>
+                    {partitioning.catabolismWarning && (
+                      <span className="assessments__partition-warn" role="status">
+                        <Icon name="alert-triangle" size={14} />
+                        Alerta de perda magra / ritmo elevado
+                      </span>
+                    )}
+                  </div>
+
+                  <dl className="assessments__partition-grid">
+                    <div className="assessments__partition-kpi">
+                      <dt>Velocidade semanal</dt>
+                      <dd>
+                        {partitioning.weeklyWeightChangeKg != null
+                          ? `${formatSigned(partitioning.weeklyWeightChangeKg, " kg/sem", 2)}`
+                          : "—"}
+                      </dd>
+                      <small>
+                        {partitioning.weeklyWeightChangePercent != null
+                          ? `${formatSigned(partitioning.weeklyWeightChangePercent, "%/sem", 2)}`
+                          : "Intervalo de mesmo dia"}
+                      </small>
+                    </div>
+
+                    <div className="assessments__partition-kpi">
+                      <dt>Δ Massa Gorda</dt>
+                      <dd
+                        className={
+                          partitioning.fatMassChangeKg != null &&
+                          partitioning.fatMassChangeKg < 0
+                            ? "is-good"
+                            : ""
+                        }
+                      >
+                        {partitioning.fatMassChangeKg != null
+                          ? formatSigned(partitioning.fatMassChangeKg, " kg")
+                          : "—"}
+                      </dd>
+                      <small>
+                        {partitioning.fatMassFromKg != null && partitioning.fatMassToKg != null
+                          ? `${formatNumber(partitioning.fatMassFromKg)} → ${formatNumber(partitioning.fatMassToKg)} kg`
+                          : "Registre %GC nas duas"}
+                      </small>
+                    </div>
+
+                    <div className="assessments__partition-kpi">
+                      <dt>
+                        {partitioning.leanSource === "MUSCLE_MASS"
+                          ? "Δ Massa Muscular"
+                          : "Δ Massa Magra (est.)"}
+                      </dt>
+                      <dd
+                        className={
+                          partitioning.leanMassChangeKg != null
+                            ? partitioning.leanMassChangeKg >= 0
+                              ? "is-good"
+                              : partitioning.catabolismWarning
+                                ? "is-warn"
+                                : ""
+                            : ""
+                        }
+                      >
+                        {partitioning.leanMassChangeKg != null
+                          ? formatSigned(partitioning.leanMassChangeKg, " kg")
+                          : "—"}
+                      </dd>
+                      <small>
+                        {partitioning.leanLossSharePercent != null
+                          ? `${partitioning.leanLossSharePercent}% da perda total`
+                          : partitioning.leanSource
+                            ? "Baseado nas medições"
+                            : "Registre %GC ou massa muscular"}
+                      </small>
+                    </div>
+
+                    <div className="assessments__partition-kpi">
+                      <dt>Relação Cintura / Altura</dt>
+                      <dd>
+                        {partitioning.waistToHeightTo != null
+                          ? formatNumber(partitioning.waistToHeightTo, "", 2)
+                          : "—"}
+                      </dd>
+                      <small>
+                        {partitioning.waistToHeightChange != null
+                          ? `${formatSigned(partitioning.waistToHeightChange, "", 2)} vs anterior`
+                          : "Registre cintura nas duas"}
+                      </small>
+                    </div>
+                  </dl>
+
+                  {partitioning.fatMassChangeKg != null &&
+                    partitioning.leanMassChangeKg != null &&
+                    (Math.abs(partitioning.fatMassChangeKg) +
+                      Math.abs(partitioning.leanMassChangeKg) >
+                      0) && (
+                      <div className="assessments__partition-bar">
+                        {(() => {
+                          const absFat = Math.abs(partitioning.fatMassChangeKg);
+                          const absLean = Math.abs(partitioning.leanMassChangeKg);
+                          const total = absFat + absLean;
+                          const fatPct = Math.round((absFat / total) * 100);
+                          const leanPct = 100 - fatPct;
+                          return (
+                            <>
+                              <div className="assessments__partition-track" aria-hidden="true">
+                                <span
+                                  className="assessments__partition-seg--fat"
+                                  style={{ width: `${fatPct}%` }}
+                                />
+                                <span
+                                  className="assessments__partition-seg--lean"
+                                  style={{ width: `${leanPct}%` }}
+                                />
+                              </div>
+                              <div className="assessments__partition-bar-meta">
+                                <span>Gordura: {fatPct}% da mudança</span>
+                                <span>Magra / muscular: {leanPct}% da mudança</span>
+                              </div>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    )}
+                </section>
+              )}
+
               <DataTable
                 columns={compareColumns}
                 rows={compareRows}

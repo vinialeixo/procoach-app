@@ -105,11 +105,11 @@
   border-color: var(--color-border-on-dark);
 }
 
-.pc-metabolic__kpi--highlight dt {
+.pc-metabolic__kpi.pc-metabolic__kpi--highlight dt {
   color: var(--color-ink-on-dark-muted);
 }
 
-.pc-metabolic__kpi--highlight dd {
+.pc-metabolic__kpi.pc-metabolic__kpi--highlight dd {
   color: var(--color-success-on-dark);
 }
 
