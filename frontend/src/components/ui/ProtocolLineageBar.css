@@ -1,18 +1,35 @@
 .pc-lineage-bar {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background:
+    radial-gradient(420px 140px at 0% 50%, rgba(200, 75, 34, 0.06), transparent 65%),
+    var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  margin-bottom: var(--space-5);
+  animation: pc-enter var(--duration-base) var(--ease-out) both;
+}
+
+.pc-lineage-bar--dark {
+  padding: var(--space-4) var(--space-5);
+  background:
+    radial-gradient(480px 180px at 94% 10%, rgba(200, 75, 34, 0.2), transparent 66%),
+    radial-gradient(420px 180px at 6% 96%, rgba(21, 115, 71, 0.16), transparent 66%),
+    var(--color-surface-dark);
+  border-color: var(--color-border-on-dark);
+  color: var(--color-ink-on-dark);
+  box-shadow: var(--shadow-dark-anchor);
+}
+
+.pc-lineage-bar__top {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
   flex-wrap: wrap;
-  padding: var(--space-3) var(--space-4);
-  background:
-    radial-gradient(420px 140px at 0% 50%, rgba(200, 75, 34, 0.07), transparent 65%),
-    var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
-  margin-bottom: var(--space-5);
-  animation: pc-enter var(--duration-base) var(--ease-out) both;
 }
 
 .pc-lineage-bar__left {
@@ -20,6 +37,7 @@
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .pc-lineage-bar__tag {
@@ -29,10 +47,19 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-accent-ink);
   background: var(--color-accent-soft);
-  border: 1px solid rgba(146, 50, 20, 0.28);
+  border: 1px solid rgba(146, 50, 20, 0.24);
   padding: 4px 10px;
   border-radius: var(--radius-sm);
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pc-lineage-bar--dark .pc-lineage-bar__tag {
+  color: var(--color-accent-on-dark);
+  background: rgba(200, 75, 34, 0.16);
+  border-color: rgba(240, 149, 116, 0.34);
 }
 
 .pc-lineage-bar__info {
@@ -47,16 +74,88 @@
   margin: 0;
 }
 
+.pc-lineage-bar--dark .pc-lineage-bar__title {
+  color: var(--color-ink-on-dark);
+}
+
 .pc-lineage-bar__metrics {
-  margin: 2px 0 0;
+  margin: 3px 0 0;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   color: var(--color-ink-muted);
+  line-height: 1.5;
+}
+
+.pc-lineage-bar--dark .pc-lineage-bar__metrics {
+  color: var(--color-success-on-dark);
 }
 
 .pc-lineage-bar__action {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+.pc-lineage-bar__journey {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.pc-lineage-bar--dark .pc-lineage-bar__journey {
+  border-top-color: var(--color-border-on-dark);
+}
+
+.pc-lineage-bar__journey-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.pc-lineage-bar__journey-link:hover {
+  background: var(--color-surface-sunken);
+  color: var(--color-ink);
+}
+
+.pc-lineage-bar__journey-link--active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  border-color: rgba(15, 27, 45, 0.16);
+}
+
+.pc-lineage-bar--dark .pc-lineage-bar__journey-link {
+  color: var(--color-ink-on-dark-muted);
+}
+
+.pc-lineage-bar--dark .pc-lineage-bar__journey-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-ink-on-dark);
+}
+
+.pc-lineage-bar--dark .pc-lineage-bar__journey-link--active {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--color-ink-on-dark);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+@media (max-width: 640px) {
+  .pc-lineage-bar__journey-link {
+    min-height: 44px;
+    padding: 0 14px;
+  }
 }

@@ -14,7 +14,15 @@ import { Button } from "@/components/ui/Button";
 import { CopyableIdBadge } from "@/components/ui/CopyableIdBadge";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { StateMessage } from "@/components/ui/StateMessage";
+import { ProtocolLineageBar } from "@/components/ui/ProtocolLineageBar";
 import { DetailSkeleton, CardsSkeleton } from "@/components/ui/Skeleton";
+import { useAssessments } from "@/lib/assessments";
+import { useEnergyBalance } from "@/lib/diets";
+import {
+  buildAthleteJourneyLinks,
+  buildClinicalMetrics,
+  findLatestAssessment,
+} from "@/lib/clinical-context";
 import {
   GOALS,
   GOAL_LABEL,
@@ -112,6 +120,8 @@ export function AthleteDetailPage() {
   const dietVersionCreated = navState.dietVersionCreated ?? null;
   const athleteQuery = useAthlete(id);
   const { data: athlete, isLoading, isError } = athleteQuery;
+  const assessmentsQuery = useAssessments(id);
+  const energyBalanceQuery = useEnergyBalance(id);
   const periodizationsQuery = usePeriodizations(id);
   const trainingPlansQuery = useTrainingPlans(id);
   const periodizations = periodizationsQuery.data;
@@ -268,6 +278,22 @@ export function AthleteDetailPage() {
     );
   }
 
+  const latestAssessment = findLatestAssessment(assessmentsQuery.data);
+  const clinicalMetrics = buildClinicalMetrics(
+    latestAssessment,
+    energyBalanceQuery.data
+  );
+  const journeyActive: "ficha" | "avaliacoes" | "treino" | "dieta" | "checkins" =
+    requestedTab === null
+      ? "ficha"
+      : activeTab === "dietas"
+        ? "dieta"
+        : activeTab === "treinos"
+          ? "treino"
+          : activeTab === "checkins"
+            ? "checkins"
+            : "avaliacoes";
+
   return (
     <AppShell navItems={COACH_NAV}>
       <div className="athlete-detail">
@@ -338,6 +364,33 @@ export function AthleteDetailPage() {
         <AthleteInvitesSection
           athlete={athlete}
           onOpenInviteModal={() => setInviteModalOpen(true)}
+        />
+
+        <ProtocolLineageBar
+          variant="dark"
+          lineageTag={
+            activePlan
+              ? `Treino v${activePlan.version}`
+              : latestAssessment
+                ? `Aval. ${latestAssessment.assessmentDate}`
+                : "Sem protocolo"
+          }
+          title="Contexto clínico vivo"
+          metrics={clinicalMetrics}
+          journeyLinks={buildAthleteJourneyLinks(athlete.id, journeyActive)}
+          action={
+            <ButtonLink
+              to={`/coach/training?athlete=${athlete.id}${
+                activePlan
+                  ? `&periodization=${activePlan.periodizationId}&plan=${activePlan.id}`
+                  : ""
+              }`}
+              variant="ghost"
+              className="athlete-detail__lineage-cta"
+            >
+              Editor de treino
+            </ButtonLink>
+          }
         />
 
         <div

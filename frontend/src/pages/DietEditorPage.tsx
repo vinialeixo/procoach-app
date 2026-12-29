@@ -18,6 +18,11 @@ import { FormSkeleton } from "@/components/ui/Skeleton";
 import { useAthlete } from "@/lib/athletes";
 import { useAssessments } from "@/lib/assessments";
 import {
+  buildAthleteJourneyLinks,
+  buildClinicalMetrics,
+  findLatestAssessment,
+} from "@/lib/clinical-context";
+import {
   DIET_OBJECTIVES,
   OBJECTIVE_LABEL,
   STATUS_LABEL,
@@ -93,9 +98,7 @@ export function DietEditorPage() {
   const createVersion = useCreateDietVersion(athleteId);
   const [warningsAcknowledged, setWarningsAcknowledged] = useState(false);
 
-  const latestAssessment = [...(assessments ?? [])].sort((a, b) =>
-    b.assessmentDate.localeCompare(a.assessmentDate)
-  )[0];
+  const latestAssessment = findLatestAssessment(assessments);
   const latestWeightKg = latestAssessment?.measurements.weightKg ?? null;
   const latestTmbKcal = energyBalanceQuery.data?.tmbKcal ?? latestAssessment?.metrics.tmbKcal ?? null;
   const latestGetKcal = energyBalanceQuery.data?.getKcal ?? latestAssessment?.metrics.getKcal ?? null;
@@ -223,17 +226,10 @@ export function DietEditorPage() {
   const saving = createDiet.isPending || createVersion.isPending;
 
   const weightKg = latestAssessment?.measurements.weightKg ?? null;
-  const lineageMetrics = latestAssessment
-    ? [
-        `Peso: ${formatNumber(latestAssessment.measurements.weightKg, " kg")}`,
-        latestAssessment.metrics.getKcal != null
-          ? `GET: ${formatNumber(latestAssessment.metrics.getKcal, " kcal")}`
-          : "GET: —",
-        latestAssessment.metrics.tmbKcal != null
-          ? `TMB: ${formatNumber(latestAssessment.metrics.tmbKcal, " kcal")}`
-          : "TMB: —",
-      ]
-    : ["Sem avaliação física registrada"];
+  const lineageMetrics = buildClinicalMetrics(
+    latestAssessment,
+    energyBalanceQuery.data
+  );
 
   return (
     <AppShell navItems={COACH_NAV}>
@@ -263,6 +259,7 @@ export function DietEditorPage() {
               }
               title={athlete ? `Referência clínica — ${athlete.name}` : "Referência clínica"}
               metrics={lineageMetrics}
+              journeyLinks={buildAthleteJourneyLinks(athleteId, "dieta")}
             />
             {latestAssessment && (
               <MetabolicPanel

@@ -10,8 +10,14 @@ import { Button } from "@/components/ui/Button";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
 import { ProtocolLineageBar } from "@/components/ui/ProtocolLineageBar";
 import { FormSkeleton } from "@/components/ui/Skeleton";
+import {
+  buildAthleteJourneyLinks,
+  buildClinicalMetrics,
+  findLatestAssessment,
+} from "@/lib/clinical-context";
 import { StateMessage } from "@/components/ui/StateMessage";
 import { useAthlete } from "@/lib/athletes";
+import { useEnergyBalance } from "@/lib/diets";
 import {
   ACTIVITY_FACTOR_PRESETS,
   BMR_EQUATION_LABEL,
@@ -85,6 +91,7 @@ export function AssessmentCreatePage() {
   const navigate = useNavigate();
   const { data: athlete, isLoading } = useAthlete(athleteId);
   const { data: assessments } = useAssessments(athleteId);
+  const energyBalanceQuery = useEnergyBalance(athleteId);
   const createMutation = useCreateAssessment(athleteId);
   const {
     register,
@@ -101,9 +108,7 @@ export function AssessmentCreatePage() {
     },
   });
 
-  const latestAssessment = (assessments ?? [])
-    .slice()
-    .sort((a, b) => b.assessmentDate.localeCompare(a.assessmentDate))[0];
+  const latestAssessment = findLatestAssessment(assessments);
 
   const [
     rawWeight,
@@ -193,11 +198,14 @@ export function AssessmentCreatePage() {
           <ProtocolLineageBar
             title={athlete.name}
             lineageTag={latestAssessment ? `Última: ${latestAssessment.assessmentDate}` : "Primeira avaliação"}
-            metrics={[
-              `Peso anterior: ${latestAssessment ? `${latestAssessment.measurements.weightKg} kg` : "—"}`,
-              `IMC anterior: ${latestAssessment?.metrics.imc != null ? String(latestAssessment.metrics.imc) : "—"}`,
-              `IMC previsto: ${liveBmi != null ? `${liveBmi}` : "—"}`,
-            ]}
+            metrics={buildClinicalMetrics(
+              latestAssessment,
+              energyBalanceQuery.data,
+              liveBmi != null
+                ? [`IMC previsto: ${liveBmi.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}`]
+                : undefined
+            )}
+            journeyLinks={buildAthleteJourneyLinks(athlete.id, "avaliacoes")}
           />
         )}
 
