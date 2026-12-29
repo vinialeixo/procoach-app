@@ -60,7 +60,7 @@ class ExerciseCatalogSeedIntegrationTest {
 		assertTrue(expectedSize >= 40 && expectedSize <= 60,
 				"Catálogo base deve ter entre 40 e 60 exercícios, mas tem " + expectedSize);
 
-		MvcResult result = mockMvc.perform(get("/api/library/exercises")
+		MvcResult result = mockMvc.perform(get("/api/v1/library/exercises")
 					.header("Authorization", bearer(coachToken)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$", hasSize(expectedSize)))
@@ -130,7 +130,7 @@ class ExerciseCatalogSeedIntegrationTest {
 		String coachA = registerCoach(mockMvc, uniqueEmail("seed-edit-a"));
 		String coachB = registerCoach(mockMvc, uniqueEmail("seed-edit-b"));
 
-		MvcResult searchResult = mockMvc.perform(get("/api/library/exercises")
+		MvcResult searchResult = mockMvc.perform(get("/api/v1/library/exercises")
 					.header("Authorization", bearer(coachA))
 					.param("name", "Supino Reto com Barra")
 					.param("muscleGroup", "PEITO"))
@@ -143,12 +143,12 @@ class ExerciseCatalogSeedIntegrationTest {
 		String seededId = JsonPath.read(searchResult.getResponse().getContentAsString(), "$[0].id");
 
 		// Coach B não enxerga exercício do Coach A (visibilidade preservada)
-		mockMvc.perform(get("/api/library/exercises/{id}", seededId)
+		mockMvc.perform(get("/api/v1/library/exercises/{id}", seededId)
 					.header("Authorization", bearer(coachB)))
 				.andExpect(status().isNotFound());
 
 		// Coach A edita o exercício base → cria versão 2
-		MvcResult updated = mockMvc.perform(put("/api/library/exercises/{id}", seededId)
+		MvcResult updated = mockMvc.perform(put("/api/v1/library/exercises/{id}", seededId)
 					.header("Authorization", bearer(coachA))
 					.contentType(MediaType.APPLICATION_JSON)
 					.content("""

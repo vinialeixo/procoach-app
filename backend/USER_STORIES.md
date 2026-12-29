@@ -425,6 +425,7 @@ Critérios de aceite: 1) Todos os campos (nome, grupos musculares, equipamento, 
 | US-038 | Como atleta, quero visualizar apenas meus próprios dados, para garantir minha privacidade. | Must Have | 8 | Sprint 1-2 | RF-38 | BR-901 |
 | US-039 | Como administrador, quero gerenciar papéis e permissões (RBAC: Coach x Atleta), para controlar o acesso ao sistema. | Must Have | 8 | Sprint 1-2 | RF-39 | — |
 | US-043 | Como administrador, quero gerenciar coaches e consultar os atletas de cada um, para operar a plataforma com segurança. | Must Have | 13 | Adendo admin | RF-39 | — |
+| US-044 | Como coach, quero convidar atletas por link de uso único para que criem a própria senha e acessem apenas seus dados. | Must Have | 5 | Adendo T-081 | RF-01, RF-02 | RN-01, RN-05 |
 
 <details><summary>Critérios de aceitação — E9 – Segurança & Permissões</summary>
 
@@ -458,6 +459,13 @@ Critérios de aceite: 1) O admin deve poder criar, editar e desativar papéis. 2
 Como administrador, quero gerenciar coaches e consultar os atletas de cada um, para operar a plataforma com segurança.
 
 Critérios de aceite: 1) O admin autentica com papel próprio (`ADMIN`), é direcionado a `/admin` e não acessa endpoints de coach/atleta. 2) O primeiro boot cria `admin`/`procoach` apenas se não houver admin e exige troca de senha no primeiro login. 3) O admin lista coaches com nome, e-mail, status, quantidade de atletas e estado de acesso. 4) O admin adiciona coach apenas por convite de uso único (7 dias); o coach define a própria senha e o cadastro público de coach não existe. 5) O detalhe do coach lista os atletas da carteira (identidade, status, objetivo e acesso), sem conteúdo clínico. 6) O admin suspende, reativa e arquiva coaches com motivo; coach suspenso/arquivado não loga nem renova token. 7) Arquivamento é soft-delete (`CANCELLED`), sem DELETE físico, e é bloqueado com atletas ativos (409). 8) O admin cria outros admins, altera a própria senha (exigindo a atual) e reseta a senha de outro admin, com auditoria. 9) Toda escrita administrativa gera `AuditLog`; leituras não são auditadas.
+
+
+**US-044** (Adendo Convite / Credencial do Atleta — T-081) — RF-01 / RF-02
+
+Como coach, quero convidar atletas por link de uso único para que criem a própria senha e acessem apenas seus dados.
+
+Critérios de aceite: 1) O coach gera o convite via `POST /api/v1/auth/invites` informando `athleteId` (da própria carteira; `404` caso contrário) e `email`. 2) O token aleatório (32 bytes Base64URL) tem uso único, validade de 7 dias e é persistido apenas como hash `SHA-256`; só é devolvido na criação/reenvio (`emailSent=false` permite repasse manual quando o SMTP falha). 3) Convites pendentes anteriores do mesmo atleta são revogados automaticamente ao emitir ou reenviar novo convite. 4) Duplicidade retorna `409 Conflict` se o atleta já possuir credencial vinculada (`users.athlete_id`) ou se o e-mail já estiver em uso. 5) O preview público (`GET /api/v1/auth/invites/{token}`) e o aceite (`POST /api/v1/auth/invites/{token}/accept`) são protegidos por rate limit e retornam `404` genérico para token inexistente, expirado, revogado ou já usado. 6) O aceite utiliza lock pessimista (`findByTokenHashForUpdate`), vincula `users.athlete_id`, consome o convite e devolve os tokens JWT (auto-login). 7) O coach pode listar o histórico sem expor o token (`GET /api/v1/athletes/{athleteId}/invites`), reenviar (`POST .../resend`) e revogar convites pendentes (`POST .../{inviteId}/revoke`; `409` se não estiver pendente). 8) Toda emissão, reenvio, revogação e aceite gera registro append-only no `AuditLog` (`ATHLETE_INVITED`, `ATHLETE_INVITE_RESENT`, `ATHLETE_INVITE_REVOKED`, `ATHLETE_INVITE_ACCEPTED`).
 
 
 </details>

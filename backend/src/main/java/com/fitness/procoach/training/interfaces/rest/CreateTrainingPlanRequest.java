@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 @Schema(description = "Dados para criação da primeira versão (v1) de um plano de treino. O plano nunca é "
-		+ "sobrescrito — alterações posteriores geram uma nova versão (POST /api/training/plans/{id}/versions).")
+		+ "sobrescrito — alterações posteriores geram uma nova versão (POST /api/v1/training/plans/{id}/versions).")
 public record CreateTrainingPlanRequest(
 		@Schema(description = "Identificador do atleta",
 				example = "8c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f")

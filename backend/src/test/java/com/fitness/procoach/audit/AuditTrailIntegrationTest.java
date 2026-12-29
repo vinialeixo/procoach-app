@@ -163,7 +163,7 @@ class AuditTrailIntegrationTest {
 	void exerciciosDoTreinoSaoRegistradosComAntesEDepoisDaOrdem() throws Exception {
 		String coach = registerCoach(mockMvc, uniqueEmail("coach"));
 		String athleteId = registerAthlete(mockMvc, coach);
-		MvcResult periodization = mockMvc.perform(post("/api/training/periodizations")
+		MvcResult periodization = mockMvc.perform(post("/api/v1/training/periodizations")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"athleteId\": \"%s\", \"name\": \"Macrociclo\", \"startDate\": \"2026-09-07\", \"endDate\": \"2026-11-29\" }"
@@ -171,7 +171,7 @@ class AuditTrailIntegrationTest {
 				.andExpect(status().isCreated())
 				.andReturn();
 		String periodizationId = JsonPath.read(periodization.getResponse().getContentAsString(), "$.id");
-		MvcResult plan = mockMvc.perform(post("/api/training/plans")
+		MvcResult plan = mockMvc.perform(post("/api/v1/training/plans")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"athleteId\": \"%s\", \"periodizationId\": \"%s\", \"name\": \"Plano 1\" }"
@@ -179,7 +179,7 @@ class AuditTrailIntegrationTest {
 				.andExpect(status().isCreated())
 				.andReturn();
 		String planId = JsonPath.read(plan.getResponse().getContentAsString(), "$.id");
-		MvcResult training = mockMvc.perform(post("/api/training/trainings")
+		MvcResult training = mockMvc.perform(post("/api/v1/training/trainings")
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -194,19 +194,19 @@ class AuditTrailIntegrationTest {
 				  "load": 60.0, "intensityType": "RPE", "intensityValue": 8.0, "restSeconds": 90,
 				  "notes": "texto livre que não deve ir para o histórico" }
 				""";
-		mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(exercise.formatted("Supino", 0)))
 				.andExpect(status().isOk());
-		MvcResult withTwo = mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+		MvcResult withTwo = mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(exercise.formatted("Agachamento", 1)))
 				.andExpect(status().isOk())
 				.andReturn();
 		java.util.List<String> ids = JsonPath.read(withTwo.getResponse().getContentAsString(), "$.exercises[*].id");
-		mockMvc.perform(put("/api/training/trainings/{id}/exercises/reorder", trainingId)
+		mockMvc.perform(put("/api/v1/training/trainings/{id}/exercises/reorder", trainingId)
 						.header("Authorization", bearer(coach))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"orderedPrescriptionIds\": [\"%s\", \"%s\"] }".formatted(ids.get(1), ids.get(0))))

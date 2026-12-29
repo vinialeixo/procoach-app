@@ -120,7 +120,7 @@ No build em container, mantemos o padrão **`VITE_API_BASE_URL=/api/v1`** (relat
 
 | Abordagem | Trade-off |
 | :--- | :--- |
-| **Same-origin (`/api/v1` + proxy Nginx)** *(adotada)* | Elimina CORS no backend; mantém paridade exata com o proxy do Vite em dev (inclusive `/api/training/*` e `/api/library/*`); preserva o cache offline do Service Worker (`sw.js`); permite trocar `BACKEND_ORIGIN` em **runtime** sem rebuildar a imagem. |
+| **Same-origin (`/api/v1` + proxy Nginx)** *(adotada)* | Elimina CORS no backend; mantém paridade exata com o proxy do Vite em dev (inclusive `/api/v1/training/*` e `/api/v1/library/*`); preserva o cache offline do Service Worker (`sw.js`); permite trocar `BACKEND_ORIGIN` em **runtime** sem rebuildar a imagem. |
 | **URL absoluta via build arg (`VITE_API_BASE_URL=https://...`)** | Fica congelada no bundle em **build-time**; exige configuração de CORS no Spring Security e impede o cache same-origin do `sw.js`. Útil apenas em hospedagem estática sem proxy reverso. |
 
 - **Mocks em produção:** `VITE_USE_MOCKS` tem padrão `false` no `Dockerfile` e `dist/mockServiceWorker.js` é removido do artefato final quando mocks não estão habilitados.

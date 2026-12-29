@@ -222,7 +222,7 @@ class VersioningNoOverwriteTest {
         String v2 = newVersion(coach, v1);
 
         // v2 tem cópias das sessões (mesmos nomes, prescrições), em DRAFT
-        mockMvc.perform(get("/api/training/trainings/athlete/{id}", athleteId).param("planId", v2)
+        mockMvc.perform(get("/api/v1/training/trainings/athlete/{id}", athleteId).param("planId", v2)
                         .header("Authorization", bearer(coach)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
@@ -232,7 +232,7 @@ class VersioningNoOverwriteTest {
                 .andExpect(jsonPath("$[?(@.name=='Treino A')].planId").value(hasItem(v2)));
 
         // v1 continua intacta com as mesmas sessões e prescrições originais
-        mockMvc.perform(get("/api/training/trainings/athlete/{id}", athleteId).param("planId", v1)
+        mockMvc.perform(get("/api/v1/training/trainings/athlete/{id}", athleteId).param("planId", v1)
                         .header("Authorization", bearer(coach)))
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[?(@.name=='Treino A')].exercises.length()").value(hasItem(2)))
@@ -250,11 +250,11 @@ class VersioningNoOverwriteTest {
         String v3 = newVersion(coach, v2);
 
         // v3 referencia v2, v2 referencia v1
-        mockMvc.perform(get("/api/training/plans/{id}", v3).header("Authorization", bearer(coach)))
+        mockMvc.perform(get("/api/v1/training/plans/{id}", v3).header("Authorization", bearer(coach)))
                 .andExpect(jsonPath("$.previousVersionId").value(v2));
-        mockMvc.perform(get("/api/training/plans/{id}", v2).header("Authorization", bearer(coach)))
+        mockMvc.perform(get("/api/v1/training/plans/{id}", v2).header("Authorization", bearer(coach)))
                 .andExpect(jsonPath("$.previousVersionId").value(v1));
-        mockMvc.perform(get("/api/training/plans/{id}", v1).header("Authorization", bearer(coach)))
+        mockMvc.perform(get("/api/v1/training/plans/{id}", v1).header("Authorization", bearer(coach)))
                 .andExpect(jsonPath("$.previousVersionId").doesNotExist());
     }
 
@@ -268,14 +268,14 @@ class VersioningNoOverwriteTest {
         addExercise(coach, a, "Supino", 0);
         String v2 = newVersion(coach, v1);
 
-        MvcResult v2Sessions = mockMvc.perform(get("/api/training/trainings/athlete/{id}", athleteId).param("planId", v2)
+        MvcResult v2Sessions = mockMvc.perform(get("/api/v1/training/trainings/athlete/{id}", athleteId).param("planId", v2)
                         .header("Authorization", bearer(coach)))
                 .andExpect(jsonPath("$.length()").value(1)).andReturn();
         String v2Training = JsonPath.read(v2Sessions.getResponse().getContentAsString(), "$[0].id");
         String v2Prescription = JsonPath.read(v2Sessions.getResponse().getContentAsString(), "$[0].exercises[0].id");
 
         // Edita prescrição na v2
-        mockMvc.perform(put("/api/training/trainings/{id}/exercises/{pid}", v2Training, v2Prescription)
+        mockMvc.perform(put("/api/v1/training/trainings/{id}/exercises/{pid}", v2Training, v2Prescription)
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -285,11 +285,11 @@ class VersioningNoOverwriteTest {
                 .andExpect(status().isOk());
 
         // v1 inalterada
-        mockMvc.perform(get("/api/training/trainings/{id}", a).header("Authorization", bearer(coach)))
+        mockMvc.perform(get("/api/v1/training/trainings/{id}", a).header("Authorization", bearer(coach)))
                 .andExpect(jsonPath("$.exercises[0].sets").value(4))
                 .andExpect(jsonPath("$.exercises[0].repetitions").value(10));
         // v2 alterada
-        mockMvc.perform(get("/api/training/trainings/{id}", v2Training).header("Authorization", bearer(coach)))
+        mockMvc.perform(get("/api/v1/training/trainings/{id}", v2Training).header("Authorization", bearer(coach)))
                 .andExpect(jsonPath("$.exercises[0].sets").value(6));
     }
 
@@ -307,17 +307,17 @@ class VersioningNoOverwriteTest {
         activatePlan(coach, v2);
 
         // v1 vira histórico (SUPERSEDED)
-        mockMvc.perform(get("/api/training/plans/{id}", v1).header("Authorization", bearer(coach)))
+        mockMvc.perform(get("/api/v1/training/plans/{id}", v1).header("Authorization", bearer(coach)))
                 .andExpect(jsonPath("$.status").value("SUPERSEDED"));
         // v2 passa a valer (ACTIVE)
-        mockMvc.perform(get("/api/training/plans/{id}", v2).header("Authorization", bearer(coach)))
+        mockMvc.perform(get("/api/v1/training/plans/{id}", v2).header("Authorization", bearer(coach)))
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
         // Sessões da v1 SUPERSEDED
-        mockMvc.perform(get("/api/training/trainings/athlete/{id}", athleteId).param("planId", v1)
+        mockMvc.perform(get("/api/v1/training/trainings/athlete/{id}", athleteId).param("planId", v1)
                         .header("Authorization", bearer(athlete)))
                 .andExpect(jsonPath("$[*].status").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("SUPERSEDED"))));
         // Sessões da v2 ACTIVE
-        mockMvc.perform(get("/api/training/trainings/athlete/{id}", athleteId).param("planId", v2)
+        mockMvc.perform(get("/api/v1/training/trainings/athlete/{id}", athleteId).param("planId", v2)
                         .header("Authorization", bearer(athlete)))
                 .andExpect(jsonPath("$[*].status").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("ACTIVE"))));
     }
@@ -416,7 +416,7 @@ class VersioningNoOverwriteTest {
     }
 
     private String createPeriodization(String coach, String athleteId) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/training/periodizations")
+        MvcResult result = mockMvc.perform(post("/api/v1/training/periodizations")
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"athleteId\": \"%s\", \"name\": \"Macrociclo\", \"startDate\": \"2026-09-07\", \"endDate\": \"2026-11-29\" }"
@@ -426,7 +426,7 @@ class VersioningNoOverwriteTest {
     }
 
     private String createPlan(String coach, String athleteId, String periodizationId) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/training/plans")
+        MvcResult result = mockMvc.perform(post("/api/v1/training/plans")
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"athleteId\": \"%s\", \"periodizationId\": \"%s\", \"name\": \"Plano de hipertrofia\" }"
@@ -437,7 +437,7 @@ class VersioningNoOverwriteTest {
 
     private String createTraining(String coach, String athleteId, String periodizationId, String planId,
             String name, int dayOfWeek) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/training/trainings")
+        MvcResult result = mockMvc.perform(post("/api/v1/training/trainings")
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -449,7 +449,7 @@ class VersioningNoOverwriteTest {
     }
 
     private void addExercise(String coach, String trainingId, String name, int orderIndex) throws Exception {
-        mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+        mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -461,7 +461,7 @@ class VersioningNoOverwriteTest {
     }
 
     private String newVersion(String coach, String planId) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/training/plans/{id}/versions", planId)
+        MvcResult result = mockMvc.perform(post("/api/v1/training/plans/{id}/versions", planId)
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"newName\": \"Plano v2\", \"newDescription\": \"ajuste\" }"))
@@ -470,12 +470,12 @@ class VersioningNoOverwriteTest {
     }
 
     private void activatePlan(String coach, String planId) throws Exception {
-        mockMvc.perform(post("/api/training/plans/{id}/transition", planId)
+        mockMvc.perform(post("/api/v1/training/plans/{id}/transition", planId)
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"targetStatus\": \"IN_REVIEW\" }"))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/api/training/plans/{id}/transition", planId)
+        mockMvc.perform(post("/api/v1/training/plans/{id}/transition", planId)
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"targetStatus\": \"ACTIVE\" }"))

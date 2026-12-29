@@ -28,7 +28,7 @@ test("a tela T-040 consulta a biblioteca e grava uma prescrição no backend", a
   expect(athleteResponse.status()).toBe(201);
   const athlete = await athleteResponse.json();
 
-  const exerciseResponse = await request.post(`${backendUrl}/api/library/exercises`, {
+  const exerciseResponse = await request.post(`${backendUrl}/api/v1/library/exercises`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     data: {
       name: libraryExerciseName,
@@ -81,7 +81,7 @@ test("a tela T-040 consulta a biblioteca e grava uma prescrição no backend", a
   await page.getByLabel("Grupo muscular").selectOption("PEITO");
   const libraryRequest = page.waitForRequest((requestEvent) => {
     const url = new URL(requestEvent.url());
-    return url.pathname === "/api/library/exercises"
+    return url.pathname === "/api/v1/library/exercises"
       && url.searchParams.get("name") === libraryExerciseName
       && url.searchParams.get("muscleGroup") === "PEITO";
   });

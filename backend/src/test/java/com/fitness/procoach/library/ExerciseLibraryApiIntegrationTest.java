@@ -36,7 +36,7 @@ class ExerciseLibraryApiIntegrationTest {
 	}
 
 	private String createExercise(String coach, String name) throws Exception {
-		return id(mockMvc.perform(post("/api/library/exercises")
+		return id(mockMvc.perform(post("/api/v1/library/exercises")
 					.header("Authorization", bearer(coach))
 					.contentType(MediaType.APPLICATION_JSON)
 					.content("""
@@ -54,7 +54,7 @@ class ExerciseLibraryApiIntegrationTest {
 		String coach = registerCoach(mockMvc, uniqueEmail("training-library"));
 		String exerciseId = createExercise(coach, "Supino customizado T040");
 
-		mockMvc.perform(get("/api/library/exercises")
+		mockMvc.perform(get("/api/v1/library/exercises")
 					.header("Authorization", bearer(coach))
 					.param("name", "customizado T040")
 					.param("muscleGroup", "PEITO"))

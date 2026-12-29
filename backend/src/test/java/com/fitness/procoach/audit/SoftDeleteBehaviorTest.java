@@ -74,12 +74,12 @@ class SoftDeleteBehaviorTest {
         String planId = createPlan(coach, athleteId, periodizationId);
 
         // Soft-delete do plano
-        mockMvc.perform(delete("/api/training/plans/{id}", planId)
+        mockMvc.perform(delete("/api/v1/training/plans/{id}", planId)
                         .header("Authorization", bearer(coach)))
                 .andExpect(status().isNoContent());
 
         // Não aparece na listagem (busca por atleta)
-        mockMvc.perform(get("/api/training/plans/athlete/{id}", athleteId)
+        mockMvc.perform(get("/api/v1/training/plans/athlete/{id}", athleteId)
                         .header("Authorization", bearer(coach)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(planId))));
@@ -99,7 +99,7 @@ class SoftDeleteBehaviorTest {
         String trainingId = createTraining(coach, athleteId, periodizationId, planId, "Treino A", 1);
 
         // Soft-delete do treino
-        mockMvc.perform(delete("/api/training/trainings/{id}", trainingId)
+        mockMvc.perform(delete("/api/v1/training/trainings/{id}", trainingId)
                         .header("Authorization", bearer(coach)))
                 .andExpect(status().isNoContent());
 
@@ -114,7 +114,7 @@ class SoftDeleteBehaviorTest {
         String coach = registerCoach(mockMvc, uniqueEmail("coach"));
 
         // Cria exercício com equipment válido
-        MvcResult ex = mockMvc.perform(post("/api/library/exercises")
+        MvcResult ex = mockMvc.perform(post("/api/v1/library/exercises")
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -128,12 +128,12 @@ class SoftDeleteBehaviorTest {
         String exerciseId = JsonPath.read(ex.getResponse().getContentAsString(), "$.id");
 
         // Soft-delete (archive)
-        mockMvc.perform(delete("/api/library/exercises/{id}", exerciseId)
+        mockMvc.perform(delete("/api/v1/library/exercises/{id}", exerciseId)
                         .header("Authorization", bearer(coach)))
                 .andExpect(status().isNoContent());
 
         // Não aparece na listagem padrão (apenas versões correntes)
-        mockMvc.perform(get("/api/library/exercises").header("Authorization", bearer(coach)))
+        mockMvc.perform(get("/api/v1/library/exercises").header("Authorization", bearer(coach)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(exerciseId))));
     }
@@ -161,7 +161,7 @@ class SoftDeleteBehaviorTest {
     // ---- Helpers ----
 
     private String createPeriodization(String coach, String athleteId) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/training/periodizations")
+        MvcResult result = mockMvc.perform(post("/api/v1/training/periodizations")
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"athleteId\": \"%s\", \"name\": \"Macrociclo\", \"startDate\": \"2026-09-07\", \"endDate\": \"2026-11-29\" }"
@@ -171,7 +171,7 @@ class SoftDeleteBehaviorTest {
     }
 
     private String createPlan(String coach, String athleteId, String periodizationId) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/training/plans")
+        MvcResult result = mockMvc.perform(post("/api/v1/training/plans")
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"athleteId\": \"%s\", \"periodizationId\": \"%s\", \"name\": \"Plano de hipertrofia\" }"
@@ -182,7 +182,7 @@ class SoftDeleteBehaviorTest {
 
     private String createTraining(String coach, String athleteId, String periodizationId, String planId,
             String name, int dayOfWeek) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/training/trainings")
+        MvcResult result = mockMvc.perform(post("/api/v1/training/trainings")
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

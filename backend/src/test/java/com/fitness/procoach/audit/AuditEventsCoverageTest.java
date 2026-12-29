@@ -261,7 +261,7 @@ class AuditEventsCoverageTest {
         String periodizationId = createPeriodization(coach, athleteId);
         String planId = createPlan(coach, athleteId, periodizationId);
         String trainingId = createTraining(coach, athleteId, periodizationId, planId, "Treino A", 1);
-        MvcResult ex = mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+        MvcResult ex = mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -273,7 +273,7 @@ class AuditEventsCoverageTest {
         String prescriptionId = JsonPath.read(ex.getResponse().getContentAsString(), "$.exercises[0].id");
 
         // Edita a prescrição (antes/depois no audit log)
-        mockMvc.perform(put("/api/training/trainings/{id}/exercises/{pid}", trainingId, prescriptionId)
+        mockMvc.perform(put("/api/v1/training/trainings/{id}/exercises/{pid}", trainingId, prescriptionId)
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -298,7 +298,7 @@ class AuditEventsCoverageTest {
         String periodizationId = createPeriodization(coach, athleteId);
         String planId = createPlan(coach, athleteId, periodizationId);
         String trainingId = createTraining(coach, athleteId, periodizationId, planId, "Treino A", 1);
-        MvcResult ex1 = mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+        MvcResult ex1 = mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -308,7 +308,7 @@ class AuditEventsCoverageTest {
                                 """))
                 .andExpect(status().isOk()).andReturn();
         String id1 = JsonPath.read(ex1.getResponse().getContentAsString(), "$.exercises[0].id");
-        MvcResult ex2 = mockMvc.perform(post("/api/training/trainings/{id}/exercises", trainingId)
+        MvcResult ex2 = mockMvc.perform(post("/api/v1/training/trainings/{id}/exercises", trainingId)
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -320,7 +320,7 @@ class AuditEventsCoverageTest {
         String id2 = JsonPath.read(ex2.getResponse().getContentAsString(), "$.exercises[1].id");
 
         // Reordena
-        mockMvc.perform(put("/api/training/trainings/{id}/exercises/reorder", trainingId)
+        mockMvc.perform(put("/api/v1/training/trainings/{id}/exercises/reorder", trainingId)
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"orderedPrescriptionIds\": [\"%s\", \"%s\"] }".formatted(id2, id1)))
@@ -411,7 +411,7 @@ class AuditEventsCoverageTest {
     // ---- Helpers ----
 
     private String createPeriodization(String coach, String athleteId) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/training/periodizations")
+        MvcResult result = mockMvc.perform(post("/api/v1/training/periodizations")
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"athleteId\": \"%s\", \"name\": \"Macrociclo\", \"startDate\": \"2026-09-07\", \"endDate\": \"2026-11-29\" }"
@@ -421,7 +421,7 @@ class AuditEventsCoverageTest {
     }
 
     private String createPlan(String coach, String athleteId, String periodizationId) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/training/plans")
+        MvcResult result = mockMvc.perform(post("/api/v1/training/plans")
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"athleteId\": \"%s\", \"periodizationId\": \"%s\", \"name\": \"Plano de hipertrofia\" }"
@@ -432,7 +432,7 @@ class AuditEventsCoverageTest {
 
     private String createTraining(String coach, String athleteId, String periodizationId, String planId,
             String name, int dayOfWeek) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/training/trainings")
+        MvcResult result = mockMvc.perform(post("/api/v1/training/trainings")
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -444,7 +444,7 @@ class AuditEventsCoverageTest {
     }
 
     private String newVersion(String coach, String planId) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/training/plans/{id}/versions", planId)
+        MvcResult result = mockMvc.perform(post("/api/v1/training/plans/{id}/versions", planId)
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"newName\": \"Plano v2\", \"newDescription\": \"ajuste\" }"))
@@ -453,12 +453,12 @@ class AuditEventsCoverageTest {
     }
 
     private void activatePlan(String coach, String planId) throws Exception {
-        mockMvc.perform(post("/api/training/plans/{id}/transition", planId)
+        mockMvc.perform(post("/api/v1/training/plans/{id}/transition", planId)
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"targetStatus\": \"IN_REVIEW\" }"))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/api/training/plans/{id}/transition", planId)
+        mockMvc.perform(post("/api/v1/training/plans/{id}/transition", planId)
                         .header("Authorization", bearer(coach))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"targetStatus\": \"ACTIVE\" }"))

@@ -57,7 +57,7 @@ type ReorderBody = {
 };
 
 export const trainingHandlers = [
-  http.get("/api/library/exercises", ({ request }) => {
+  http.get("/api/v1/library/exercises", ({ request }) => {
     const url = new URL(request.url);
     const name = url.searchParams.get("name")?.trim().toLowerCase() ?? "";
     const muscleGroup = url.searchParams.get("muscleGroup") as MuscleGroup | null;
@@ -72,7 +72,7 @@ export const trainingHandlers = [
     return HttpResponse.json(list);
   }),
 
-  http.post("/api/library/exercises", async ({ request }) => {
+  http.post("/api/v1/library/exercises", async ({ request }) => {
     const body = (await request.json()) as SaveExercisePayload;
     if (!body.name?.trim() || !body.muscleGroups?.length || !body.equipment || !body.execution?.trim()) {
       return HttpResponse.json({ message: "Campos obrigatórios ausentes." }, { status: 400 });
@@ -95,7 +95,7 @@ export const trainingHandlers = [
     return HttpResponse.json(created, { status: 201 });
   }),
 
-  http.put("/api/library/exercises/:id", async ({ params, request }) => {
+  http.put("/api/v1/library/exercises/:id", async ({ params, request }) => {
     const current = mockDb.exercises.find((item) => item.id === params.id);
     if (!current) {
       return HttpResponse.json({ message: "Exercício não encontrado." }, { status: 404 });
@@ -140,7 +140,7 @@ export const trainingHandlers = [
     return HttpResponse.json(nextVersion);
   }),
 
-  http.get("/api/library/exercises/:id", ({ params }) => {
+  http.get("/api/v1/library/exercises/:id", ({ params }) => {
     const exercise = mockDb.exercises.find((item) => item.id === params.id);
     if (!exercise) {
       return HttpResponse.json({ message: "Exercício não encontrado." }, { status: 404 });
@@ -148,14 +148,14 @@ export const trainingHandlers = [
     return HttpResponse.json(exercise);
   }),
 
-  http.get("/api/training/periodizations/athlete/:athleteId", ({ params }) => {
+  http.get("/api/v1/training/periodizations/athlete/:athleteId", ({ params }) => {
     const list = mockDb.periodizations.filter(
       (item) => item.athleteId === params.athleteId && !item.deleted
     );
     return HttpResponse.json(list);
   }),
 
-  http.post("/api/training/periodizations", async ({ request }) => {
+  http.post("/api/v1/training/periodizations", async ({ request }) => {
     const body = (await request.json()) as CreatePeriodizationBody;
     const created: Periodization = {
       id: nextMockId("per"),
@@ -174,7 +174,7 @@ export const trainingHandlers = [
     return HttpResponse.json(created, { status: 201 });
   }),
 
-  http.put("/api/training/periodizations/:id/schedule", async ({ params, request }) => {
+  http.put("/api/v1/training/periodizations/:id/schedule", async ({ params, request }) => {
     const body = (await request.json()) as {
       microcycles: Microcycle[] | null;
       weeklySplits: WeeklySplit[] | null;
@@ -194,14 +194,14 @@ export const trainingHandlers = [
     return HttpResponse.json(periodization);
   }),
 
-  http.get("/api/training/plans/athlete/:athleteId", ({ params }) => {
+  http.get("/api/v1/training/plans/athlete/:athleteId", ({ params }) => {
     const list = mockDb.plans.filter(
       (item) => item.athleteId === params.athleteId && !item.deleted
     );
     return HttpResponse.json(list);
   }),
 
-  http.post("/api/training/plans", async ({ request }) => {
+  http.post("/api/v1/training/plans", async ({ request }) => {
     const body = (await request.json()) as CreatePlanBody;
     const now = new Date().toISOString();
     const created: TrainingPlan = {
@@ -221,7 +221,7 @@ export const trainingHandlers = [
     return HttpResponse.json(created, { status: 201 });
   }),
 
-  http.post("/api/training/plans/:planId/versions", async ({ params, request }) => {
+  http.post("/api/v1/training/plans/:planId/versions", async ({ params, request }) => {
     const body = (await request.json()) as CreatePlanVersionBody;
     const source = mockDb.plans.find((item) => item.id === params.planId && !item.deleted);
     if (!source) {
@@ -270,7 +270,7 @@ export const trainingHandlers = [
     return HttpResponse.json(created, { status: 201 });
   }),
 
-  http.post("/api/training/plans/:planId/transition", async ({ params, request }) => {
+  http.post("/api/v1/training/plans/:planId/transition", async ({ params, request }) => {
     const body = (await request.json()) as TransitionBody;
     const plan = mockDb.plans.find((item) => item.id === params.planId && !item.deleted);
     if (!plan) {
@@ -281,7 +281,7 @@ export const trainingHandlers = [
     return HttpResponse.json(plan);
   }),
 
-  http.post("/api/training/plans/:planId/generate-weeks", async ({ params, request }) => {
+  http.post("/api/v1/training/plans/:planId/generate-weeks", async ({ params, request }) => {
     const body = ((await request.json().catch(() => ({}))) ?? {}) as {
       fromWeek?: number;
       toWeek?: number;
@@ -327,14 +327,14 @@ export const trainingHandlers = [
     return HttpResponse.json(created, { status: 201 });
   }),
 
-  http.get("/api/training/trainings/periodization/:periodizationId", ({ params }) => {
+  http.get("/api/v1/training/trainings/periodization/:periodizationId", ({ params }) => {
     const list = mockDb.sessions.filter(
       (item) => item.periodizationId === params.periodizationId && !item.deleted
     );
     return HttpResponse.json(list);
   }),
 
-  http.get("/api/training/trainings/athlete/:athleteId", ({ params, request }) => {
+  http.get("/api/v1/training/trainings/athlete/:athleteId", ({ params, request }) => {
     const url = new URL(request.url);
     const planId = url.searchParams.get("planId");
     const list = mockDb.sessions.filter(
@@ -346,7 +346,7 @@ export const trainingHandlers = [
     return HttpResponse.json(list);
   }),
 
-  http.post("/api/training/trainings", async ({ request }) => {
+  http.post("/api/v1/training/trainings", async ({ request }) => {
     const body = (await request.json()) as CreateSessionBody;
     const created: TrainingSession = {
       id: nextMockId("sess"),
@@ -365,7 +365,7 @@ export const trainingHandlers = [
     return HttpResponse.json(created, { status: 201 });
   }),
 
-  http.post("/api/training/trainings/:sessionId/transition", async ({ params, request }) => {
+  http.post("/api/v1/training/trainings/:sessionId/transition", async ({ params, request }) => {
     const body = (await request.json()) as TransitionBody;
     const session = mockDb.sessions.find((item) => item.id === params.sessionId && !item.deleted);
     if (!session) {
@@ -375,7 +375,7 @@ export const trainingHandlers = [
     return HttpResponse.json(session);
   }),
 
-  http.post("/api/training/trainings/:sessionId/exercises", async ({ params, request }) => {
+  http.post("/api/v1/training/trainings/:sessionId/exercises", async ({ params, request }) => {
     const body = (await request.json()) as AddExercisePayload & {
       customExercise?: boolean;
       notes?: string | null;
@@ -412,7 +412,7 @@ export const trainingHandlers = [
     return HttpResponse.json(session, { status: 201 });
   }),
 
-  http.put("/api/training/trainings/:sessionId/exercises/reorder", async ({ params, request }) => {
+  http.put("/api/v1/training/trainings/:sessionId/exercises/reorder", async ({ params, request }) => {
     const body = (await request.json()) as ReorderBody;
     const session = mockDb.sessions.find((item) => item.id === params.sessionId && !item.deleted);
     if (!session) {
@@ -433,7 +433,7 @@ export const trainingHandlers = [
   }),
 
   http.put(
-    "/api/training/trainings/:sessionId/exercises/:prescriptionId",
+    "/api/v1/training/trainings/:sessionId/exercises/:prescriptionId",
     async ({ params, request }) => {
       const body = (await request.json()) as UpdateExercisePrescriptionPayload;
       const session = mockDb.sessions.find(
@@ -479,7 +479,7 @@ export const trainingHandlers = [
     }
   ),
 
-  http.post("/api/training/trainings/:sessionId/activity-blocks", async ({ params, request }) => {
+  http.post("/api/v1/training/trainings/:sessionId/activity-blocks", async ({ params, request }) => {
     const body = (await request.json()) as AddActivityBlockPayload & { durationSeconds?: number };
     const session = mockDb.sessions.find(
       (item) => item.id === params.sessionId && !item.deleted
@@ -500,7 +500,7 @@ export const trainingHandlers = [
   }),
 
   http.delete(
-    "/api/training/trainings/:sessionId/activity-blocks/:blockId",
+    "/api/v1/training/trainings/:sessionId/activity-blocks/:blockId",
     ({ params }) => {
       const session = mockDb.sessions.find(
         (item) => item.id === params.sessionId && !item.deleted
@@ -516,7 +516,7 @@ export const trainingHandlers = [
   ),
 
   http.delete(
-    "/api/training/trainings/:sessionId/exercises/:prescriptionId",
+    "/api/v1/training/trainings/:sessionId/exercises/:prescriptionId",
     ({ params }) => {
       const session = mockDb.sessions.find(
         (item) => item.id === params.sessionId && !item.deleted
@@ -533,7 +533,7 @@ export const trainingHandlers = [
     }
   ),
 
-  http.post("/api/training/trainings/:sessionId/activity-blocks", async ({ params, request }) => {
+  http.post("/api/v1/training/trainings/:sessionId/activity-blocks", async ({ params, request }) => {
     const body = (await request.json()) as AddActivityBlockPayload & { durationSeconds?: number };
     const session = mockDb.sessions.find(
       (item) => item.id === params.sessionId && !item.deleted
@@ -554,7 +554,7 @@ export const trainingHandlers = [
   }),
 
   http.delete(
-    "/api/training/trainings/:sessionId/activity-blocks/:blockId",
+    "/api/v1/training/trainings/:sessionId/activity-blocks/:blockId",
     ({ params }) => {
       const session = mockDb.sessions.find(
         (item) => item.id === params.sessionId && !item.deleted

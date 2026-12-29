@@ -13,7 +13,7 @@ server {
     }
 
     # Paridade com o proxy do Vite em dev (/api -> backend)
-    # Cobre /api/v1/*, /api/training/* e /api/library/* sem CORS
+    # Cobre /api/v1/*, /api/v1/training/* e /api/v1/library/* sem CORS
     location /api/ {
         proxy_pass ${BACKEND_ORIGIN};
         proxy_http_version 1.1;

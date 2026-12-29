@@ -7,18 +7,7 @@ import { apiClient } from "./api-client";
  * Interface for screens: athlete -> periodization -> plan version -> sessions
  * -> exercise prescriptions. HTTP paths, backend DTOs and query invalidation
  * stay here so pages do not need to know the transport contract.
- *
- * The training controllers are mounted under /api/training and /api/library,
- * while the rest of this frontend uses /api/v1. Keep the authenticated
- * apiClient adapter (including its 401 handling), overriding only its base URL
- * for these routes. VITE_API_BASE_URL may point either at the server root or
- * at its /api/v1 prefix.
  */
-
-const configuredApiBase = import.meta.env.VITE_API_BASE_URL;
-const apiRootBaseURL = configuredApiBase
-  ? configuredApiBase.replace(/\/api\/v1\/?$/, "") || "/"
-  : "/";
 
 export const MUSCLE_GROUPS = [
   "PEITO",
@@ -630,17 +619,12 @@ const keys = {
     ["training", "exercises", name, muscleGroup],
 };
 
-function rootRequestConfig() {
-  return { baseURL: apiRootBaseURL };
-}
-
 async function listExercises(
   name: string,
   muscleGroup: MuscleGroup | "",
   signal?: AbortSignal
 ): Promise<Exercise[]> {
-  const { data } = await apiClient.get<Exercise[]>("/api/library/exercises", {
-    ...rootRequestConfig(),
+  const { data } = await apiClient.get<Exercise[]>("/library/exercises", {
     params: { name: name || undefined, muscleGroup: muscleGroup || undefined },
     signal,
   });
@@ -649,24 +633,21 @@ async function listExercises(
 
 async function listPeriodizations(athleteId: string): Promise<Periodization[]> {
   const { data } = await apiClient.get<Periodization[]>(
-    `/api/training/periodizations/athlete/${athleteId}`,
-    rootRequestConfig()
+    `/training/periodizations/athlete/${athleteId}`
   );
   return data.filter((periodization) => !periodization.deleted);
 }
 
 async function listPlans(athleteId: string): Promise<TrainingPlan[]> {
   const { data } = await apiClient.get<TrainingPlan[]>(
-    `/api/training/plans/athlete/${athleteId}`,
-    rootRequestConfig()
+    `/training/plans/athlete/${athleteId}`
   );
   return data.filter((plan) => !plan.deleted);
 }
 
 async function listSessions(periodizationId: string): Promise<TrainingSession[]> {
   const { data } = await apiClient.get<TrainingSession[]>(
-    `/api/training/trainings/periodization/${periodizationId}`,
-    rootRequestConfig()
+    `/training/trainings/periodization/${periodizationId}`
   );
   return data.filter((session) => !session.deleted);
 }
@@ -676,8 +657,8 @@ async function listAthleteSessions(
   planId: string
 ): Promise<TrainingSession[]> {
   const { data } = await apiClient.get<TrainingSession[]>(
-    `/api/training/trainings/athlete/${athleteId}`,
-    { ...rootRequestConfig(), params: { planId } }
+    `/training/trainings/athlete/${athleteId}`,
+    { params: { planId } }
   );
   return data.filter((session) => !session.deleted);
 }
@@ -699,9 +680,8 @@ export function useCreateExercise() {
   return useMutation({
     mutationFn: async (payload: SaveExercisePayload) => {
       const { data } = await apiClient.post<Exercise>(
-        "/api/library/exercises",
-        payload,
-        { baseURL: apiRootBaseURL }
+        "/library/exercises",
+        payload
       );
       return data;
     },
@@ -722,9 +702,8 @@ export function useUpdateExercise() {
       payload: SaveExercisePayload;
     }) => {
       const { data } = await apiClient.put<Exercise>(
-        `/api/library/exercises/${id}`,
-        payload,
-        { baseURL: apiRootBaseURL }
+        `/library/exercises/${id}`,
+        payload
       );
       return data;
     },
@@ -784,9 +763,8 @@ export function useCreatePeriodization(athleteId: string) {
   return useMutation({
     mutationFn: async (payload: Omit<CreatePeriodizationPayload, "athleteId">) => {
       const { data } = await apiClient.post<Periodization>(
-        "/api/training/periodizations",
-        { ...payload, athleteId },
-        rootRequestConfig()
+        "/training/periodizations",
+        { ...payload, athleteId }
       );
       return data;
     },
@@ -799,9 +777,8 @@ export function useCreateTrainingPlan(athleteId: string) {
   return useMutation({
     mutationFn: async (payload: Omit<CreatePlanPayload, "athleteId">) => {
       const { data } = await apiClient.post<TrainingPlan>(
-        "/api/training/plans",
-        { ...payload, athleteId },
-        rootRequestConfig()
+        "/training/plans",
+        { ...payload, athleteId }
       );
       return data;
     },
@@ -814,9 +791,8 @@ export function useCreateTrainingSession(athleteId: string, periodizationId: str
   return useMutation({
     mutationFn: async (payload: Omit<CreateSessionPayload, "athleteId" | "periodizationId">) => {
       const { data } = await apiClient.post<TrainingSession>(
-        "/api/training/trainings",
-        { ...payload, athleteId, periodizationId },
-        rootRequestConfig()
+        "/training/trainings",
+        { ...payload, athleteId, periodizationId }
       );
       return data;
     },
@@ -829,13 +805,12 @@ export function useAddExerciseToSession(periodizationId: string, sessionId: stri
   return useMutation({
     mutationFn: async (payload: AddExercisePayload) => {
       const { data } = await apiClient.post<TrainingSession>(
-        `/api/training/trainings/${sessionId}/exercises`,
+        `/training/trainings/${sessionId}/exercises`,
         {
           ...payload,
           customExercise: false,
           notes: null,
-        },
-        rootRequestConfig()
+        }
       );
       return data;
     },
@@ -848,9 +823,8 @@ export function useReorderSessionExercises(periodizationId: string, sessionId: s
   return useMutation({
     mutationFn: async (orderedPrescriptionIds: string[]) => {
       const { data } = await apiClient.put<TrainingSession>(
-        `/api/training/trainings/${sessionId}/exercises/reorder`,
-        { orderedPrescriptionIds },
-        rootRequestConfig()
+        `/training/trainings/${sessionId}/exercises/reorder`,
+        { orderedPrescriptionIds }
       );
       return data;
     },
@@ -864,9 +838,8 @@ async function updatePrescription(
   payload: UpdateExercisePrescriptionPayload
 ): Promise<TrainingSession> {
   const { data } = await apiClient.put<TrainingSession>(
-    `/api/training/trainings/${sessionId}/exercises/${prescriptionId}`,
-    payload,
-    rootRequestConfig()
+    `/training/trainings/${sessionId}/exercises/${prescriptionId}`,
+    payload
   );
   return data;
 }
@@ -876,8 +849,7 @@ async function removePrescription(
   prescriptionId: string
 ): Promise<TrainingSession> {
   const { data } = await apiClient.delete<TrainingSession>(
-    `/api/training/trainings/${sessionId}/exercises/${prescriptionId}`,
-    rootRequestConfig()
+    `/training/trainings/${sessionId}/exercises/${prescriptionId}`
   );
   return data;
 }
@@ -937,8 +909,7 @@ export function useApplyCurrentExerciseVersion(
         throw new Error("Este exercício não tem uma versão mais nova.");
       }
       const { data: currentExercise } = await apiClient.get<Exercise>(
-        `/api/library/exercises/${prescription.currentExerciseId}`,
-        rootRequestConfig()
+        `/library/exercises/${prescription.currentExerciseId}`
       );
       return updatePrescription(
         sessionId,
@@ -973,9 +944,8 @@ export function useCreateTrainingPlanVersion(
       copySessions?: boolean;
     }) => {
       const { data } = await apiClient.post<TrainingPlan>(
-        `/api/training/plans/${planId}/versions`,
-        { newName, newDescription, copySessions },
-        rootRequestConfig()
+        `/training/plans/${planId}/versions`,
+        { newName, newDescription, copySessions }
       );
       return data;
     },
@@ -994,9 +964,8 @@ export function useTransitionTrainingPlan(athleteId: string, periodizationId: st
   return useMutation({
     mutationFn: async ({ planId, targetStatus }: { planId: string; targetStatus: TrainingStatus }) => {
       const { data } = await apiClient.post<TrainingPlan>(
-        `/api/training/plans/${planId}/transition`,
-        { targetStatus },
-        rootRequestConfig()
+        `/training/plans/${planId}/transition`,
+        { targetStatus }
       );
       return data;
     },
@@ -1015,9 +984,8 @@ export function useTransitionTrainingSession(
   return useMutation({
     mutationFn: async (targetStatus: TrainingStatus) => {
       const { data } = await apiClient.post<TrainingSession>(
-        `/api/training/trainings/${sessionId}/transition`,
-        { targetStatus },
-        rootRequestConfig()
+        `/training/trainings/${sessionId}/transition`,
+        { targetStatus }
       );
       return data;
     },
@@ -1034,9 +1002,8 @@ export function useUpdatePeriodizationSchedule(athleteId: string, periodizationI
       weeklySplits: WeeklySplit[] | null;
     }) => {
       const { data } = await apiClient.put<Periodization>(
-        `/api/training/periodizations/${periodizationId}/schedule`,
-        payload,
-        rootRequestConfig()
+        `/training/periodizations/${periodizationId}/schedule`,
+        payload
       );
       return data;
     },
@@ -1056,9 +1023,8 @@ export function useGenerateWeeklyTrainings(
   return useMutation({
     mutationFn: async (payload?: { fromWeek?: number; toWeek?: number }) => {
       const { data } = await apiClient.post<TrainingSession[]>(
-        `/api/training/plans/${planId}/generate-weeks`,
-        payload ?? {},
-        rootRequestConfig()
+        `/training/plans/${planId}/generate-weeks`,
+        payload ?? {}
       );
       return data;
     },
@@ -1075,9 +1041,8 @@ export function useAddActivityBlock(periodizationId: string, sessionId: string) 
   return useMutation({
     mutationFn: async (payload: AddActivityBlockPayload) => {
       const { data } = await apiClient.post<TrainingSession>(
-        `/api/training/trainings/${sessionId}/activity-blocks`,
-        payload,
-        rootRequestConfig()
+        `/training/trainings/${sessionId}/activity-blocks`,
+        payload
       );
       return data;
     },
@@ -1091,8 +1056,7 @@ export function useRemoveActivityBlock(periodizationId: string, sessionId: strin
   return useMutation({
     mutationFn: async (blockId: string) => {
       const { data } = await apiClient.delete<TrainingSession>(
-        `/api/training/trainings/${sessionId}/activity-blocks/${blockId}`,
-        rootRequestConfig()
+        `/training/trainings/${sessionId}/activity-blocks/${blockId}`
       );
       return data;
     },
@@ -1118,7 +1082,7 @@ export function useReplicateWeekSessions(
       const created: TrainingSession[] = [];
       for (const source of sourceSessions) {
         const { data: session } = await apiClient.post<TrainingSession>(
-          "/api/training/trainings",
+          "/training/trainings",
           {
             athleteId,
             periodizationId,
@@ -1127,13 +1091,12 @@ export function useReplicateWeekSessions(
             description: source.description ?? "",
             weekNumber: targetWeek,
             dayOfWeek: source.dayOfWeek,
-          },
-          rootRequestConfig()
+          }
         );
         for (const ex of source.exercises) {
           if (!ex.exerciseId) continue;
           await apiClient.post<TrainingSession>(
-            `/api/training/trainings/${session.id}/exercises`,
+            `/training/trainings/${session.id}/exercises`,
             {
               exerciseId: ex.exerciseId,
               exerciseName: ex.exerciseName,
@@ -1150,21 +1113,19 @@ export function useReplicateWeekSessions(
               restSeconds: ex.restSeconds,
               customExercise: ex.customExercise,
               notes: ex.notes ?? null,
-            },
-            rootRequestConfig()
+            }
           );
         }
         for (const block of source.activityBlocks ?? []) {
           await apiClient.post<TrainingSession>(
-            `/api/training/trainings/${session.id}/activity-blocks`,
+            `/training/trainings/${session.id}/activity-blocks`,
             {
               type: block.type,
               description: block.description,
               durationSeconds: block.durationSeconds,
               met: block.met,
               orderIndex: block.orderIndex,
-            },
-            rootRequestConfig()
+            }
           );
         }
         created.push(session);
