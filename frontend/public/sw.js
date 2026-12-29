@@ -1,6 +1,15 @@
 /* global self, caches, fetch, URL */
-const STATIC_CACHE = "procoach-static-v1";
+const STATIC_CACHE = "procoach-static-v2";
 const API_CACHE = "procoach-api-v1";
+const STATIC_ASSETS = [
+  "/",
+  "/manifest.webmanifest",
+  "/icon.svg",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon-maskable-512.png",
+  "/apple-touch-icon.png",
+];
 
 // Endpoints de leitura do atleta elegíveis para cache offline (treino e dieta atuais)
 const OFFLINE_API_PREFIXES = [
@@ -12,7 +21,7 @@ const OFFLINE_API_PREFIXES = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => cache.addAll(["/", "/manifest.webmanifest", "/icon.svg"]))
+    caches.open(STATIC_CACHE).then((cache) => cache.addAll(STATIC_ASSETS))
   );
   self.skipWaiting();
 });
@@ -67,7 +76,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Assets estáticos (/assets/*, ícones): stale-while-revalidate
-  if (url.pathname.startsWith("/assets/") || url.pathname === "/icon.svg") {
+  if (
+    url.pathname.startsWith("/assets/") ||
+    STATIC_ASSETS.includes(url.pathname)
+  ) {
     event.respondWith(
       caches.match(request).then((cached) => {
         const networkFetch = fetch(request).then((response) => {

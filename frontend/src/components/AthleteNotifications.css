@@ -126,3 +126,15 @@
     width: auto;
   }
 }
+
+@media (max-width: 420px) {
+  .athlete-notifications__label {
+    display: none;
+  }
+
+  .athlete-notifications__trigger {
+    min-width: 44px;
+    justify-content: center;
+    padding: 0 0.6rem;
+  }
+}
