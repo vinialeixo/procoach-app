@@ -1,6 +1,8 @@
 import { FormEvent, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { CopySummaryButton } from "@/components/ui/CopySummaryButton";
 import { Column, DataTable } from "@/components/ui/DataTable";
+import { formatTrainingSummary, type TrainingSummaryLevel } from "@/lib/whatsapp-summary";
 import { Field } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
 import { SelectField } from "@/components/ui/SelectField";
@@ -29,6 +31,7 @@ import {
 
 interface PlanOverviewViewProps {
   athleteId: string;
+  athleteName?: string;
   periodizationId: string;
   planId: string;
   sessionId: string;
@@ -94,6 +97,7 @@ const SHORT_DAY_LABELS: Record<number, string> = {
 };
 
 export function PlanOverviewView({
+  athleteName,
   selectedPeriodization,
   plans,
   selectedPlan,
@@ -250,6 +254,49 @@ export function PlanOverviewView({
           </div>
           <div className="training-page__plan-actions">
             <StatusBadge status={selectedPlan.status} />
+            <CopySummaryButton<TrainingSummaryLevel>
+              title={`Nota de Entrega — ${selectedPlan.name}`}
+              versionTag={
+                previousPlan
+                  ? `v${previousPlan.version} → v${selectedPlan.version}`
+                  : `v${selectedPlan.version}`
+              }
+              levels={[
+                { value: "executive", label: "Executivo" },
+                { value: "full", label: "Completo" },
+              ]}
+              defaultLevel="executive"
+              weekOptions={
+                sessionWeeks.length > 1
+                  ? [
+                      { value: "all", label: "Todas as semanas" },
+                      ...sessionWeeks.map((week) => ({
+                        value: week,
+                        label: `Semana ${week}`,
+                      })),
+                    ]
+                  : undefined
+              }
+              defaultWeek={sessionWeeks.length > 1 ? sessionWeeks[0] : "all"}
+              getText={(level, weekNumber) =>
+                formatTrainingSummary({
+                  plan: selectedPlan,
+                  periodization: selectedPeriodization ?? null,
+                  sessions,
+                  athleteName,
+                  weekNumber,
+                  level,
+                })
+              }
+              getCardData={(weekNumber) => ({
+                kind: "training",
+                plan: selectedPlan,
+                periodization: selectedPeriodization ?? null,
+                sessions,
+                athleteName,
+                weekNumber,
+              })}
+            />
             {previousPlan && (
               <Button
                 variant="ghost"

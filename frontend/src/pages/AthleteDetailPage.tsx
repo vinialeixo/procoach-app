@@ -447,9 +447,9 @@ export function AthleteDetailPage() {
           aria-labelledby={`tab-${activeTab}`}
         >
           {activeTab === "avaliacoes" ? (
-            <AthleteAssessmentsPanel athleteId={athlete.id} />
+            <AthleteAssessmentsPanel athleteId={athlete.id} athleteName={athlete.name} />
           ) : activeTab === "dietas" ? (
-            <AthleteDietsPanel athleteId={athlete.id} />
+            <AthleteDietsPanel athleteId={athlete.id} athleteName={athlete.name} />
           ) : activeTab === "treinos" ? (
             <div className="athlete-detail__training-summary">
               {periodizationsQuery.isLoading || trainingPlansQuery.isLoading ? (

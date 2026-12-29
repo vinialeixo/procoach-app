@@ -5,7 +5,9 @@ import { z } from "zod";
 import { Modal } from "@/components/ui/Modal";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
+import { copyTextWithFallback } from "@/lib/clipboard";
 import { getInviteErrorMessage, inviteUrl, useCreateInvite, type Invite } from "@/lib/invites";
+import { formatInviteNote } from "@/lib/whatsapp-summary";
 
 // Coach gera o convite do atleta (primeira credencial). Não há envio de
 // e-mail: o link aparece uma única vez e o coach o repassa ao atleta. Gerar
@@ -27,7 +29,7 @@ type Props = {
 export function InviteAthleteModal({ open, athleteId, athleteName, defaultEmail, onClose }: Props) {
   const createInvite = useCreateInvite();
   const [invite, setInvite] = useState<Invite | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"idle" | "link" | "note">("idle");
   const {
     register,
     handleSubmit,
@@ -47,7 +49,7 @@ export function InviteAthleteModal({ open, athleteId, athleteName, defaultEmail,
 
   function close() {
     setInvite(null);
-    setCopied(false);
+    setCopied("idle");
     createInvite.reset();
     reset();
     onClose();
@@ -65,12 +67,20 @@ export function InviteAthleteModal({ open, athleteId, athleteName, defaultEmail,
 
   async function copy() {
     if (!invite) return;
-    try {
-      await navigator.clipboard.writeText(inviteUrl(invite));
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    const result = await copyTextWithFallback(inviteUrl(invite));
+    setCopied(result.ok ? "link" : "idle");
+  }
+
+  async function copyNote() {
+    if (!invite) return;
+    const note = formatInviteNote({
+      athleteName,
+      email: invite.email,
+      invitePath: invite.invitePath,
+      expiresAt: invite.expiresAt,
+    });
+    const result = await copyTextWithFallback(note);
+    setCopied(result.ok ? "note" : "idle");
   }
 
   return (
@@ -82,12 +92,22 @@ export function InviteAthleteModal({ open, athleteId, athleteName, defaultEmail,
             ele vale por 7 dias, só pode ser usado uma vez e não será exibido de novo.
           </p>
           <Field label="Link do convite" value={inviteUrl(invite)} readOnly />
+          <span className="sr-only" aria-live="polite">
+            {copied === "link"
+              ? "Link do convite copiado."
+              : copied === "note"
+                ? "Nota de convite copiada."
+                : ""}
+          </span>
           <div className="pc-modal__actions">
             <Button type="button" variant="ghost" onClick={close}>
               Fechar
             </Button>
-            <Button type="button" onClick={copy}>
-              {copied ? "Link copiado" : "Copiar link"}
+            <Button type="button" variant="ghost" onClick={() => void copyNote()}>
+              {copied === "note" ? "Nota copiada!" : "Copiar nota de convite"}
+            </Button>
+            <Button type="button" onClick={() => void copy()}>
+              {copied === "link" ? "Link copiado" : "Copiar link"}
             </Button>
           </div>
         </div>

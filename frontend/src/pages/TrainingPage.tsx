@@ -438,6 +438,7 @@ export function TrainingPage() {
 
           <PlanOverviewView
             athleteId={athleteId}
+            athleteName={(athletesQuery.data ?? []).find((a) => a.id === athleteId)?.name}
             periodizationId={periodizationId}
             planId={planId}
             sessionId={sessionId}

@@ -5,7 +5,9 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { CopyableIdBadge } from "@/components/ui/CopyableIdBadge";
+import { CopySummaryButton } from "@/components/ui/CopySummaryButton";
 import { MetabolicPanel } from "@/components/ui/MetabolicPanel";
+import { formatDietSummary, type DietSummaryLevel } from "@/lib/whatsapp-summary";
 import { DetailSkeleton } from "@/components/ui/Skeleton";
 import { useAthlete } from "@/lib/athletes";
 import { useAssessments } from "@/lib/assessments";
@@ -193,6 +195,37 @@ export function DietDetailPage() {
             {diet.readOnly && <span className="diets__ver diets__ver--frozen">Somente leitura</span>}
           </div>
           <div className="diet-detail__header-actions no-print">
+            <CopySummaryButton<DietSummaryLevel>
+              title={`Nota de Entrega — Dieta v${diet.version}`}
+              versionTag={
+                previousVersion
+                  ? `v${previousVersion.version} → v${diet.version}`
+                  : `v${diet.version}`
+              }
+              levels={[
+                { value: "executive", label: "Executivo" },
+                { value: "full", label: "Completo" },
+                ...(sortedMeals.length > 0
+                  ? [{ value: "shopping-list" as const, label: "Lista de compras" }]
+                  : []),
+              ]}
+              defaultLevel="executive"
+              getText={(level) =>
+                formatDietSummary({
+                  diet,
+                  athleteName: athlete?.name,
+                  energyBalance: energyBalanceQuery.data ?? null,
+                  level,
+                })
+              }
+              getCardData={() => ({
+                kind: "diet",
+                diet,
+                athleteName: athlete?.name,
+                energyBalance: energyBalanceQuery.data ?? null,
+                deltaKcal: versionDiff?.macroDeltas.calories ?? null,
+              })}
+            />
             <Button
               type="button"
               variant="ghost"
