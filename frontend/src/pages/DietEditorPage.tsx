@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { AppShell } from "@/layouts/AppShell";
 import { COACH_NAV } from "@/lib/coach-nav";
 import { Field } from "@/components/ui/Field";
@@ -15,6 +15,8 @@ import { ProtocolLineageBar } from "@/components/ui/ProtocolLineageBar";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { DietWarningsPanel } from "@/components/ui/DietWarningsPanel";
 import { FormSkeleton } from "@/components/ui/Skeleton";
+import { WhatIfSimulatorModal } from "@/components/ui/WhatIfSimulatorModal";
+import type { WhatIfPrefill } from "@/lib/energy-simulation";
 import { useAthlete } from "@/lib/athletes";
 import { useAssessments } from "@/lib/assessments";
 import {
@@ -87,6 +89,12 @@ export function DietEditorPage() {
   // Rotas distintas => modo fixo por montagem (nunca alterna no meio).
   const isNewVersion = Boolean(versionId);
   const navigate = useNavigate();
+  const location = useLocation();
+  // #315 — cenário vindo do laboratório What-If (efêmero, só pré-preenche o form).
+  const whatIfPrefill =
+    (location.state as { whatIfPrefill?: WhatIfPrefill } | null)?.whatIfPrefill ?? null;
+  const prefillApplied = useRef(false);
+  const [whatIfOpen, setWhatIfOpen] = useState(false);
 
   const { data: athlete, isLoading: athleteLoading, isError: athleteFailed } =
     useAthlete(athleteId);
@@ -221,6 +229,26 @@ export function DietEditorPage() {
     }
   }
 
+  const applyWhatIf = (prefill: WhatIfPrefill) => {
+    const opts = { shouldDirty: true, shouldValidate: true } as const;
+    setValue("objective", prefill.objective, opts);
+    setValue("calories", prefill.calories, opts);
+    setValue("protein", prefill.protein, opts);
+    setValue("carbohydrates", prefill.carbohydrates, opts);
+    setValue("fat", prefill.fat, opts);
+    if (isNewVersion) {
+      setValue("changeReason", prefill.changeReason, opts);
+    }
+  };
+
+  const prefillReady = !loading && !loadFailed && (!isNewVersion || Boolean(previous));
+  useEffect(() => {
+    if (!whatIfPrefill || prefillApplied.current || !prefillReady) return;
+    prefillApplied.current = true;
+    applyWhatIf(whatIfPrefill);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [whatIfPrefill, prefillReady]);
+
   const nextVersion = previous ? previous.version + 1 : 1;
   const submitLabel = isNewVersion ? `Criar v${nextVersion}` : "Criar dieta (v1)";
   const saving = createDiet.isPending || createVersion.isPending;
@@ -274,7 +302,16 @@ export function DietEditorPage() {
                 trainingKcal={energyBalanceQuery.data?.trainingKcal}
                 getKcal={latestGetKcal}
                 assessmentDate={latestAssessment.assessmentDate}
+                onSimulate={energyBalanceQuery.data ? () => setWhatIfOpen(true) : undefined}
               />
+            )}
+            {whatIfPrefill && (
+              <p className="diet-editor__notice" role="status">
+                <span>
+                  Valores pré-preenchidos pela simulação What-If. Revise e ajuste: nada
+                  foi salvo até você confirmar.
+                </span>
+              </p>
             )}
           </>
         )}
@@ -548,6 +585,21 @@ export function DietEditorPage() {
           </form>
         )}
       </div>
+      {energyBalanceQuery.data && (
+        <WhatIfSimulatorModal
+          open={whatIfOpen}
+          onClose={() => setWhatIfOpen(false)}
+          baseline={energyBalanceQuery.data}
+          currentDiet={(previous ?? current)?.macros ?? null}
+          currentBalanceKcal={energyBalanceQuery.data.balanceKcal}
+          weightKg={energyBalanceQuery.data.weightKg}
+          useLabel="Aplicar ao formulário"
+          onUse={(prefill) => {
+            applyWhatIf(prefill);
+            setWhatIfOpen(false);
+          }}
+        />
+      )}
     </AppShell>
   );
 }

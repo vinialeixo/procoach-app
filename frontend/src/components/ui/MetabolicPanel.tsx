@@ -27,6 +27,8 @@ type MetabolicPanelProps = {
   onRetry?: () => void;
   missingAssessmentHref?: string;
   defaultExpanded?: boolean;
+  /** Quando informado, exibe o CTA "Simular ajuste (What-If)" (#315). */
+  onSimulate?: () => void;
 };
 
 const CLASSIFICATION_LABEL: Record<EnergyClassification, string> = {
@@ -71,6 +73,7 @@ export function MetabolicPanel({
   onRetry,
   missingAssessmentHref,
   defaultExpanded = false,
+  onSimulate,
 }: MetabolicPanelProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
 
@@ -148,19 +151,31 @@ export function MetabolicPanel({
             </span>
           )}
         </div>
-        <button
-          type="button"
-          className="pc-metabolic__toggle"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((prev) => !prev)}
-        >
-          <span>{expanded ? "Ocultar decomposição" : "Ver decomposição do GCDT"}</span>
-          <Icon
-            name="chevron-right"
-            size={14}
-            className={`pc-metabolic__chevron${expanded ? " pc-metabolic__chevron--open" : ""}`}
-          />
-        </button>
+        <div className="pc-metabolic__head-actions">
+          {onSimulate && (
+            <button
+              type="button"
+              className="pc-metabolic__simulate"
+              onClick={onSimulate}
+            >
+              <Icon name="activity" size={14} />
+              <span>Simular ajuste (What-If)</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="pc-metabolic__toggle"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+          >
+            <span>{expanded ? "Ocultar decomposição" : "Ver decomposição do GCDT"}</span>
+            <Icon
+              name="chevron-right"
+              size={14}
+              className={`pc-metabolic__chevron${expanded ? " pc-metabolic__chevron--open" : ""}`}
+            />
+          </button>
+        </div>
       </div>
 
       <dl className="pc-metabolic__kpis">
