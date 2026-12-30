@@ -550,4 +550,165 @@ class DietTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("IN_REVIEW");
     }
+
+    // ===== T-035 (#74): Cadeia v1->v2->v3, transições de status e auditoria de domínio =====
+
+    @Test
+    void createNewVersion_shouldChainV1ToV2ToV3PreservingPreviousVersionsImmutable() {
+        UUID author1 = UUID.randomUUID();
+        UUID author2 = UUID.randomUUID();
+        UUID author3 = UUID.randomUUID();
+
+        Diet v1 = Diet.create(COACH, ATHLETE, DietObjective.CUTTING, MACROS, author1);
+        Meal v1Meal = Meal.create("Café da manhã", 1, "07:00", "Pré-treino", null);
+        v1Meal.addItem(MealItem.create("food1", "Ovo", FoodSource.TACO, FoodKind.FOOD,
+                FoodState.RAW, 100, "2 un", "cozido", EGG_MACROS));
+        v1.addMeal(v1Meal);
+        v1.addSupplement(Supplement.create("Creatina", "5g", "Pós-treino", false));
+
+        Macronutrients v2Macros = Macronutrients.of(2200, 190, 210, 65);
+        Diet v2 = v1.createNewVersion(DietObjective.MAINTENANCE, v2Macros, "Reavaliação mês 2", author2);
+        v2.addMeal(Meal.create("Almoço", 2, "12:30", null, null));
+
+        Macronutrients v3Macros = Macronutrients.of(2800, 200, 320, 80);
+        Diet v3 = v2.createNewVersion(DietObjective.BULKING, v3Macros, "Início de superávit", author3);
+        v3.addSupplement(Supplement.create("Ômega 3", "2g", "Jantar", false));
+
+        // Cadeia encadeada v1 -> v2 -> v3
+        assertThat(v1.version()).isEqualTo(1);
+        assertThat(v1.previousVersionId()).isNull();
+        assertThat(v1.isReadOnly()).isTrue();
+
+        assertThat(v2.version()).isEqualTo(2);
+        assertThat(v2.previousVersionId()).isEqualTo(v1.id());
+        assertThat(v2.isReadOnly()).isTrue();
+        assertThat(v2.changeReason()).isEqualTo("Reavaliação mês 2");
+        assertThat(v2.createdBy()).isEqualTo(author2);
+
+        assertThat(v3.version()).isEqualTo(3);
+        assertThat(v3.previousVersionId()).isEqualTo(v2.id());
+        assertThat(v3.isReadOnly()).isFalse();
+        assertThat(v3.status()).isEqualTo(DietStatus.DRAFT);
+        assertThat(v3.changeReason()).isEqualTo("Início de superávit");
+        assertThat(v3.createdBy()).isEqualTo(author3);
+
+        // Versões anteriores permanecem intactas (sem sobrescrita)
+        assertThat(v1.objective()).isEqualTo(DietObjective.CUTTING);
+        assertThat(v1.targetMacros()).isEqualTo(MACROS);
+        assertThat(v1.meals()).hasSize(1);
+        assertThat(v1.supplements()).hasSize(1);
+        assertThat(v1.createdBy()).isEqualTo(author1);
+
+        assertThat(v2.objective()).isEqualTo(DietObjective.MAINTENANCE);
+        assertThat(v2.targetMacros()).isEqualTo(v2Macros);
+        assertThat(v2.meals()).hasSize(2);
+        assertThat(v2.supplements()).hasSize(1);
+
+        assertThat(v3.objective()).isEqualTo(DietObjective.BULKING);
+        assertThat(v3.targetMacros()).isEqualTo(v3Macros);
+        assertThat(v3.meals()).hasSize(2);
+        assertThat(v3.supplements()).hasSize(2);
+
+        // Eventos DietVersioned carregam metadados de quem/quando/motivo
+        DietVersioned v2Event = (DietVersioned) v2.domainEvents().get(0);
+        assertThat(v2Event.dietId()).isEqualTo(v2.id());
+        assertThat(v2Event.previousVersionId()).isEqualTo(v1.id());
+        assertThat(v2Event.version()).isEqualTo(2);
+        assertThat(v2Event.changeReason()).isEqualTo("Reavaliação mês 2");
+        assertThat(v2Event.changedBy()).isEqualTo(author2);
+        assertThat(v2Event.occurredAt()).isNotNull();
+
+        DietVersioned v3Event = (DietVersioned) v3.domainEvents().get(0);
+        assertThat(v3Event.dietId()).isEqualTo(v3.id());
+        assertThat(v3Event.previousVersionId()).isEqualTo(v2.id());
+        assertThat(v3Event.version()).isEqualTo(3);
+        assertThat(v3Event.changeReason()).isEqualTo("Início de superávit");
+        assertThat(v3Event.changedBy()).isEqualTo(author3);
+        assertThat(v3Event.occurredAt()).isNotNull();
+
+        // Versões congeladas (v1 e v2) bloqueiam novas versões e alterações de status
+        assertThatThrownBy(() -> v1.createNewVersion(DietObjective.CUTTING, MACROS, "Tentativa", author3))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("read-only");
+        assertThatThrownBy(() -> v2.createNewVersion(DietObjective.CUTTING, MACROS, "Tentativa", author3))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("read-only");
+        assertThatThrownBy(() -> v2.changeStatus(DietStatus.IN_REVIEW))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("read-only");
+    }
+
+    @Test
+    void createNewVersion_shouldRejectNullChangeReason() {
+        Diet v1 = Diet.create(COACH, ATHLETE, DietObjective.CUTTING, MACROS, AUTHOR);
+
+        assertThatThrownBy(() -> v1.createNewVersion(DietObjective.CUTTING, MACROS, null, AUTHOR))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("changeReason");
+    }
+
+    @Test
+    void changeStatus_shouldBlockAllInvalidTransitionsAcrossLifecycle() {
+        // A partir de DRAFT: apenas IN_REVIEW é válida
+        Diet draft = Diet.create(COACH, ATHLETE, DietObjective.CUTTING, MACROS, AUTHOR);
+        for (DietStatus invalid : new DietStatus[]{DietStatus.DRAFT, DietStatus.APPROVED, DietStatus.ARCHIVED}) {
+            assertThatThrownBy(() -> draft.changeStatus(invalid))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("Invalid status transition");
+        }
+
+        // A partir de IN_REVIEW: apenas APPROVED é válida
+        draft.changeStatus(DietStatus.IN_REVIEW);
+        for (DietStatus invalid : new DietStatus[]{DietStatus.DRAFT, DietStatus.IN_REVIEW, DietStatus.ARCHIVED}) {
+            assertThatThrownBy(() -> draft.changeStatus(invalid))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("Invalid status transition");
+        }
+
+        // A partir de APPROVED: apenas ARCHIVED é válida
+        draft.changeStatus(DietStatus.APPROVED);
+        for (DietStatus invalid : new DietStatus[]{DietStatus.DRAFT, DietStatus.IN_REVIEW, DietStatus.APPROVED}) {
+            assertThatThrownBy(() -> draft.changeStatus(invalid))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("Invalid status transition");
+        }
+
+        // A partir de ARCHIVED (estado terminal): nenhuma transição é válida
+        draft.changeStatus(DietStatus.ARCHIVED);
+        for (DietStatus invalid : DietStatus.values()) {
+            assertThatThrownBy(() -> draft.changeStatus(invalid))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("Invalid status transition");
+        }
+    }
+
+    @Test
+    void changeStatus_shouldRejectNullStatusAndDeletedDiet() {
+        Diet diet = Diet.create(COACH, ATHLETE, DietObjective.CUTTING, MACROS, AUTHOR);
+
+        assertThatThrownBy(() -> diet.changeStatus(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("newStatus");
+
+        diet.softDelete(AUTHOR);
+        assertThatThrownBy(() -> diet.changeStatus(DietStatus.IN_REVIEW))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("deleted");
+    }
+
+    @Test
+    void archiveSuperseded_shouldIgnoreNonApprovedOrDeletedDiets() {
+        Diet draft = Diet.create(COACH, ATHLETE, DietObjective.CUTTING, MACROS, AUTHOR);
+        draft.archiveSuperseded();
+        assertThat(draft.status()).isEqualTo(DietStatus.DRAFT);
+
+        draft.changeStatus(DietStatus.IN_REVIEW);
+        draft.archiveSuperseded();
+        assertThat(draft.status()).isEqualTo(DietStatus.IN_REVIEW);
+
+        draft.changeStatus(DietStatus.APPROVED);
+        draft.softDelete(AUTHOR);
+        draft.archiveSuperseded();
+        assertThat(draft.status()).isEqualTo(DietStatus.APPROVED);
+    }
 }
