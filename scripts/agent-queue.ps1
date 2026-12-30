@@ -13,12 +13,13 @@
     .\scripts\agent-queue.ps1 list
     .\scripts\agent-queue.ps1 list -Limit 5 -Json
     .\scripts\agent-queue.ps1 claim -Issue 42
+    .\scripts\agent-queue.ps1 review -Issue 42
     .\scripts\agent-queue.ps1 release -Issue 42 -Reason "Bloqueada por definicao de contrato"
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('list', 'claim', 'release')]
+    [ValidateSet('list', 'claim', 'review', 'release')]
     [string]$Action,
 
     [int]$Issue,
@@ -116,6 +117,47 @@ function Ensure-LabelExists {
     }
     if (-not $DryRun) {
         Invoke-Gh -Arguments @('label', 'create', $LabelName, '--color', 'FBCA04', '--description', 'Issue atualmente em execucao por um agente') | Out-Null
+    }
+}
+
+function Set-ProjectBoardStatus {
+    param(
+        [string]$Repo,
+        [int]$IssueNumber,
+        [ValidateSet('Backlog', 'Blocked', 'Ready', 'In progress', 'In review', 'Done')]
+        [string]$StatusName
+    )
+    $projectId = 'PVT_kwHOBIlPGc4BwFuj'
+    $statusFieldId = 'PVTSSF_lAHOBIlPGc4BwFujzhuDYc8'
+    $optIds = @{
+        'Backlog'     = 'f49646ae'
+        'Blocked'     = 'e88ed8fc'
+        'Ready'       = 'c63ed44d'
+        'In progress' = 'fbebe2dc'
+        'In review'   = '0b3f9a06'
+        'Done'        = '9bf7dcf3'
+    }
+    $parts = $Repo -split '/'
+    if ($parts.Count -ne 2) { return }
+    $owner = $parts[0]
+    $name = $parts[1]
+
+    $q = "query { repository(owner: `"$owner`", name: `"$name`") { issue(number: $IssueNumber) { projectItems(first: 10) { nodes { id project { id } } } } } }"
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $raw = (@{ query = $q } | ConvertTo-Json -Compress | & gh api graphql --input - 2>$null) -join "`n"
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($raw)) { return }
+        $parsed = $raw | ConvertFrom-Json
+        $item = @($parsed.data.repository.issue.projectItems.nodes | Where-Object { $_.project.id -eq $projectId }) | Select-Object -First 1
+        if (-not $item) { return }
+
+        $optId = $optIds[$StatusName]
+        $mut = "mutation { updateProjectV2ItemFieldValue(input: { projectId: `"$projectId`", itemId: `"$($item.id)`", fieldId: `"$statusFieldId`", value: { singleSelectOptionId: `"$optId`" } }) { projectV2Item { id } } }"
+        @{ query = $mut } | ConvertTo-Json -Compress | & gh api graphql --input - 2>$null | Out-Null
+    }
+    finally {
+        $ErrorActionPreference = $prevPref
     }
 }
 
@@ -225,6 +267,7 @@ switch ($Action) {
             if ($editRes.ExitCode -ne 0) {
                 throw "Falha ao fazer claim da issue #$Issue."
             }
+            Set-ProjectBoardStatus -Repo $repo -IssueNumber $Issue -StatusName 'In progress'
         }
 
         $slug = ConvertTo-BranchSlug -Title $issueObj.title
@@ -252,18 +295,32 @@ switch ($Action) {
         }
     }
 
+    'review' {
+        if ($Issue -le 0) {
+            throw "Informe -Issue <numero> para mover a issue para In review."
+        }
+
+        if (-not $DryRun) {
+            Invoke-Gh -Arguments @('issue', 'edit', "$Issue", '--remove-label', $InProgressLabel) | Out-Null
+            Set-ProjectBoardStatus -Repo $repo -IssueNumber $Issue -StatusName 'In review'
+        }
+
+        Write-Host "Issue #$Issue movida para 'In review' no board." -ForegroundColor Magenta
+    }
+
     'release' {
         if ($Issue -le 0) {
             throw "Informe -Issue <numero> para liberar uma issue."
         }
 
         if (-not $DryRun) {
-            & gh issue edit $Issue --remove-label $InProgressLabel 2>$null | Out-Null
+            Invoke-Gh -Arguments @('issue', 'edit', "$Issue", '--remove-label', $InProgressLabel) | Out-Null
+            Set-ProjectBoardStatus -Repo $repo -IssueNumber $Issue -StatusName 'Ready'
             if (-not [string]::IsNullOrWhiteSpace($Reason)) {
-                & gh issue comment $Issue --body "Execucao liberada pelo agente: $Reason" | Out-Null
+                Invoke-Gh -Arguments @('issue', 'comment', "$Issue", '--body', "Execucao liberada pelo agente: $Reason") | Out-Null
             }
         }
 
-        Write-Host "Issue #$Issue liberada (label '$InProgressLabel' removida)." -ForegroundColor Cyan
+        Write-Host "Issue #$Issue liberada (label '$InProgressLabel' removida e card devolvido para 'Ready')." -ForegroundColor Cyan
     }
 }

@@ -81,7 +81,11 @@ Se algum teste ou lint falhar, corrija antes de commitar.
 ## Verificacao
 - [x] Testes executados e aprovados"
    ```
-4. Informe ao usuario o link do PR e um resumo curto.
+4. Mova o card da issue para **In review** no board (Project #5):
+   ```powershell
+   .\scripts\agent-queue.ps1 review -Issue <n>
+   ```
+5. Informe ao usuario o link do PR e um resumo curto.
 
 ### Se ficar bloqueado
 Nunca deixe a issue presa em `in-progress`:
