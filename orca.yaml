@@ -1,0 +1,20 @@
+# Configuracao do Orca (stablyai/orca) para execucao multi-agente com Git worktrees.
+# Cada worktree herda frontend/node_modules (compartilhado) e recebe copia de
+# graphify-out/ e .env via .worktreeinclude.
+
+worktree:
+  sharedDirectories:
+    - frontend/node_modules
+
+scripts:
+  setup: |
+    powershell -NoProfile -Command "if (-not (Test-Path frontend/node_modules)) { Push-Location frontend; npm ci; Pop-Location }"
+
+setupAgentStartupPolicy: wait-for-setup
+
+defaultTabs:
+  - title: Agent
+  - title: Queue
+    command: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/agent-queue.ps1 list
+  - title: Git status
+    command: git status --short

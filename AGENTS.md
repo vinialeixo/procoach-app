@@ -34,3 +34,7 @@ Standard 5-label triage vocabulary (`needs-triage`, `needs-info`, `ready-for-age
 ### Domain docs
 
 Single-context layout (`GLOSSARY.md` and `docs/adr/` at the repo root). See `docs/agents/domain.md`.
+
+### Task queue & multi-agent orchestration
+
+To pull unblocked `ready-for-agent` issues (single task or parallel batch), claim them (`in-progress`), validate, and open a PR with `Closes #<n>`, follow `.agents/skills/pull-task/SKILL.md` and use `scripts/agent-queue.ps1` (`list` / `claim` / `release`). Worktree defaults for Orca live in `orca.yaml` and `.worktreeinclude`.

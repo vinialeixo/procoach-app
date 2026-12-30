@@ -1,0 +1,4 @@
+# Arquivos e diretorios gitignored copiados automaticamente para novos worktrees no Orca.
+.env
+frontend/.env
+graphify-out/
